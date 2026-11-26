@@ -37,7 +37,7 @@
       "front_delt",
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Butterfly",
@@ -72,7 +72,7 @@
     ],
     "muscle_group": "chest",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Shoulder_Press",
@@ -110,7 +110,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Side_Lateral_Raise",
@@ -144,7 +144,7 @@
     ],
     "muscle_group": "shoulders",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Triceps_Pushdown",
@@ -179,7 +179,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Close-Grip_Front_Lat_Pulldown",
@@ -217,7 +217,7 @@
     "secondary_muscles": [
       "biceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Seated_Cable_Rows",
@@ -255,7 +255,7 @@
       "lats",
       "biceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Upright_Barbell_Row",
@@ -291,7 +291,7 @@
     "secondary_muscles": [
       "side_delt"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Reverse_Machine_Flyes",
@@ -327,7 +327,7 @@
     "secondary_muscles": [
       "mid_back"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Hammer_Curls",
@@ -364,7 +364,7 @@
     "secondary_muscles": [
       "forearms"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Two-Arm_Dumbbell_Preacher_Curl",
@@ -398,7 +398,7 @@
     ],
     "muscle_group": "biceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Squat",
@@ -437,7 +437,7 @@
       "glutes",
       "lower_back"
     ],
-    "default_rest_s": 150
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Hip_Thrust",
@@ -472,7 +472,7 @@
     "secondary_muscles": [
       "hamstrings"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Seated_Leg_Curl",
@@ -507,7 +507,7 @@
     ],
     "muscle_group": "hamstrings",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Leg_Extensions",
@@ -541,7 +541,7 @@
     ],
     "muscle_group": "quads",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Seated_Calf_Raise",
@@ -577,7 +577,7 @@
     ],
     "muscle_group": "calves",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Bench_Press",
@@ -608,7 +608,7 @@
       "triceps",
       "front_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Incline_Barbell_Bench_Press",
@@ -639,7 +639,7 @@
       "front_delt",
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Decline_Barbell_Bench_Press",
@@ -669,7 +669,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Bench_Press",
@@ -700,7 +700,7 @@
       "triceps",
       "front_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Flyes",
@@ -730,7 +730,7 @@
     "secondary_muscles": [
       "front_delt"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Incline_Dumbbell_Flyes",
@@ -760,7 +760,7 @@
     "secondary_muscles": [
       "front_delt"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Crossover",
@@ -790,7 +790,7 @@
     "secondary_muscles": [
       "front_delt"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Low_Cable_Crossover",
@@ -820,7 +820,7 @@
     "secondary_muscles": [
       "front_delt"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Machine_Chest_Press",
@@ -851,7 +851,7 @@
       "triceps",
       "front_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Smith_Machine_Bench_Press",
@@ -881,7 +881,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Push-Up",
@@ -913,7 +913,7 @@
       "front_delt",
       "abs"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Incline_Push-Up",
@@ -943,7 +943,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Chest_Dip",
@@ -974,7 +974,7 @@
       "triceps",
       "front_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Pec_Deck_Fly",
@@ -1002,7 +1002,7 @@
     ],
     "muscle_group": "chest",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Wide-Grip_Lat_Pulldown",
@@ -1033,7 +1033,7 @@
       "biceps",
       "rear_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Pull-Up",
@@ -1064,7 +1064,7 @@
       "biceps",
       "mid_back"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Chin-Up",
@@ -1094,7 +1094,7 @@
     "secondary_muscles": [
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Bent_Over_Barbell_Row",
@@ -1126,7 +1126,7 @@
       "biceps",
       "lower_back"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "One-Arm_Dumbbell_Row",
@@ -1157,7 +1157,7 @@
       "mid_back",
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Chest-Supported_Dumbbell_Row",
@@ -1188,7 +1188,7 @@
       "rear_delt",
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "T-Bar_Row",
@@ -1219,7 +1219,7 @@
       "lats",
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Seated_Machine_Row",
@@ -1250,7 +1250,7 @@
       "lats",
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Straight-Arm_Pulldown",
@@ -1278,7 +1278,7 @@
     ],
     "muscle_group": "back",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Deadlift",
@@ -1310,7 +1310,7 @@
       "hamstrings",
       "upper_traps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Shrug",
@@ -1338,7 +1338,7 @@
     ],
     "muscle_group": "back",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Shrug",
@@ -1366,7 +1366,7 @@
     ],
     "muscle_group": "back",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Back_Extension",
@@ -1397,7 +1397,7 @@
       "glutes",
       "hamstrings"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Inverted_Row",
@@ -1428,7 +1428,7 @@
       "biceps",
       "rear_delt"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Single-Arm_Cable_Row",
@@ -1459,7 +1459,7 @@
       "mid_back",
       "biceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Overhead_Press",
@@ -1490,7 +1490,7 @@
       "triceps",
       "upper_chest"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Arnold_Press",
@@ -1521,7 +1521,7 @@
       "side_delt",
       "triceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Machine_Shoulder_Press",
@@ -1551,7 +1551,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Lateral_Raise",
@@ -1579,7 +1579,7 @@
     ],
     "muscle_group": "shoulders",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Machine_Lateral_Raise",
@@ -1607,7 +1607,7 @@
     ],
     "muscle_group": "shoulders",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Front_Dumbbell_Raise",
@@ -1635,7 +1635,7 @@
     ],
     "muscle_group": "shoulders",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Bent_Over_Reverse_Fly",
@@ -1665,7 +1665,7 @@
     "secondary_muscles": [
       "mid_back"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Rear_Delt_Fly",
@@ -1695,7 +1695,7 @@
     "secondary_muscles": [
       "mid_back"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Face_Pull",
@@ -1726,7 +1726,7 @@
       "mid_back",
       "upper_traps"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Pike_Push-Up",
@@ -1756,7 +1756,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Upright_Row",
@@ -1786,7 +1786,7 @@
     "secondary_muscles": [
       "upper_traps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Curl",
@@ -1816,7 +1816,7 @@
     "secondary_muscles": [
       "forearms"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "EZ-Bar_Curl",
@@ -1846,7 +1846,7 @@
     "secondary_muscles": [
       "forearms"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Bicep_Curl",
@@ -1876,7 +1876,7 @@
     "secondary_muscles": [
       "forearms"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Incline_Dumbbell_Curl",
@@ -1904,7 +1904,7 @@
     ],
     "muscle_group": "biceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Concentration_Curl",
@@ -1932,7 +1932,7 @@
     ],
     "muscle_group": "biceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Curl",
@@ -1960,7 +1960,7 @@
     ],
     "muscle_group": "biceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Machine_Preacher_Curl",
@@ -1988,7 +1988,7 @@
     ],
     "muscle_group": "biceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Rope_Hammer_Curl",
@@ -2018,7 +2018,7 @@
     "secondary_muscles": [
       "forearms"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Rope_Triceps_Pushdown",
@@ -2046,7 +2046,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Overhead_Cable_Triceps_Extension",
@@ -2074,7 +2074,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Overhead_Triceps_Extension",
@@ -2102,7 +2102,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "EZ-Bar_Skullcrusher",
@@ -2130,7 +2130,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Close-Grip_Bench_Press",
@@ -2161,7 +2161,7 @@
       "mid_chest",
       "front_delt"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Triceps_Dip",
@@ -2192,7 +2192,7 @@
       "mid_chest",
       "front_delt"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Bench_Dip",
@@ -2220,7 +2220,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Triceps_Kickback",
@@ -2248,7 +2248,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Machine_Triceps_Extension",
@@ -2276,7 +2276,7 @@
     ],
     "muscle_group": "triceps",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Wrist_Curl",
@@ -2304,7 +2304,7 @@
     ],
     "muscle_group": "forearms",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Reverse_Grip_EZ-Bar_Curl",
@@ -2334,7 +2334,7 @@
     "secondary_muscles": [
       "brachialis"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Front_Squat",
@@ -2365,7 +2365,7 @@
       "glutes",
       "abs"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Leg_Press",
@@ -2396,7 +2396,7 @@
       "glutes",
       "hamstrings"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Hack_Squat",
@@ -2426,7 +2426,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Smith_Machine_Squat",
@@ -2456,7 +2456,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Goblet_Squat",
@@ -2487,7 +2487,7 @@
       "glutes",
       "abs"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Bulgarian_Split_Squat",
@@ -2517,7 +2517,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Walking_Lunge",
@@ -2548,7 +2548,7 @@
       "glutes",
       "hamstrings"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Reverse_Lunge",
@@ -2578,7 +2578,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Step-Up",
@@ -2608,7 +2608,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Bodyweight_Squat",
@@ -2638,7 +2638,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Sissy_Squat",
@@ -2666,7 +2666,7 @@
     ],
     "muscle_group": "quads",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Romanian_Deadlift",
@@ -2697,7 +2697,7 @@
       "glutes",
       "lower_back"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Romanian_Deadlift",
@@ -2727,7 +2727,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Lying_Leg_Curl",
@@ -2757,7 +2757,7 @@
     "secondary_muscles": [
       "calves"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Standing_Leg_Curl",
@@ -2785,7 +2785,7 @@
     ],
     "muscle_group": "hamstrings",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Good_Morning",
@@ -2816,7 +2816,7 @@
       "lower_back",
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Nordic_Hamstring_Curl",
@@ -2844,7 +2844,7 @@
     ],
     "muscle_group": "hamstrings",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Single-Leg_Romanian_Deadlift",
@@ -2874,7 +2874,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Glute_Bridge",
@@ -2904,7 +2904,7 @@
     "secondary_muscles": [
       "hamstrings"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Barbell_Glute_Bridge",
@@ -2934,7 +2934,7 @@
     "secondary_muscles": [
       "hamstrings"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Hip_Abduction_Machine",
@@ -2962,7 +2962,7 @@
     ],
     "muscle_group": "glutes",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Hip_Adduction_Machine",
@@ -2990,7 +2990,7 @@
     ],
     "muscle_group": "glutes",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Glute_Kickback",
@@ -3018,7 +3018,7 @@
     ],
     "muscle_group": "glutes",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Pull-Through",
@@ -3048,7 +3048,7 @@
     "secondary_muscles": [
       "hamstrings"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Kettlebell_Swing",
@@ -3079,7 +3079,7 @@
       "hamstrings",
       "lower_back"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Sumo_Deadlift",
@@ -3111,7 +3111,7 @@
       "hamstrings",
       "lower_back"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Standing_Calf_Raise",
@@ -3139,7 +3139,7 @@
     ],
     "muscle_group": "calves",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Leg_Press_Calf_Raise",
@@ -3167,7 +3167,7 @@
     ],
     "muscle_group": "calves",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Single-Leg_Dumbbell_Calf_Raise",
@@ -3195,7 +3195,7 @@
     ],
     "muscle_group": "calves",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Smith_Machine_Calf_Raise",
@@ -3223,7 +3223,7 @@
     ],
     "muscle_group": "calves",
     "secondary_muscles": [],
-    "default_rest_s": 60
+    "default_rest_s": 180
   },
   {
     "id": "Crunch",
@@ -3251,7 +3251,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Hanging_Leg_Raise",
@@ -3279,7 +3279,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Lying_Leg_Raise",
@@ -3307,7 +3307,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Crunch",
@@ -3335,7 +3335,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Ab_Crunch_Machine",
@@ -3363,7 +3363,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Russian_Twist",
@@ -3391,7 +3391,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Ab_Wheel_Rollout",
@@ -3419,7 +3419,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Bicycle_Crunch",
@@ -3449,7 +3449,7 @@
     "secondary_muscles": [
       "abs"
     ],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Pallof_Press",
@@ -3479,7 +3479,7 @@
     "secondary_muscles": [
       "abs"
     ],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Cable_Woodchopper",
@@ -3507,7 +3507,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Decline_Sit-Up",
@@ -3535,7 +3535,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Dead_Bug",
@@ -3563,7 +3563,7 @@
     ],
     "muscle_group": "core",
     "secondary_muscles": [],
-    "default_rest_s": 45
+    "default_rest_s": 180
   },
   {
     "id": "Trap_Bar_Deadlift",
@@ -3595,7 +3595,7 @@
       "hamstrings",
       "upper_traps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Dumbbell_Thruster",
@@ -3627,7 +3627,7 @@
       "triceps",
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Burpee",
@@ -3658,7 +3658,7 @@
       "mid_chest",
       "abs"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Kettlebell_Goblet_Squat",
@@ -3688,7 +3688,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Kettlebell_Deadlift",
@@ -3718,7 +3718,7 @@
     "secondary_muscles": [
       "glutes"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Landmine_Press",
@@ -3749,7 +3749,7 @@
       "upper_chest",
       "triceps"
     ],
-    "default_rest_s": 90
+    "default_rest_s": 180
   },
   {
     "id": "Neutral-Grip_Dumbbell_Press",
@@ -3779,7 +3779,7 @@
     "secondary_muscles": [
       "triceps"
     ],
-    "default_rest_s": 120
+    "default_rest_s": 180
   },
   {
     "id": "Resistance_Band_Pull-Apart",
@@ -3809,6 +3809,6 @@
     "secondary_muscles": [
       "mid_back"
     ],
-    "default_rest_s": 60
+    "default_rest_s": 180
   }
 ]

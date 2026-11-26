@@ -18,7 +18,7 @@ function slotFrom(it) {
     exercise_id: it.exercise_id || it.id, name: it.name, muscle_group: it.muscle_group, equipment: it.equipment,
     image: it.image || '', has_engine: !!it.has_engine, own: !!it.own,
     sets: auto ? null : it.sets ?? 3, reps_low: auto ? null : it.reps_low ?? (it.equipment ? 8 : 10),
-    reps_high: auto ? null : it.reps_high ?? (it.equipment ? 12 : 15), rest_s: it.rest_s ?? it.default_rest_s ?? 90,
+    reps_high: auto ? null : it.reps_high ?? (it.equipment ? 12 : 15), rest_s: it.rest_s ?? it.default_rest_s ?? 180,
   };
 }
 

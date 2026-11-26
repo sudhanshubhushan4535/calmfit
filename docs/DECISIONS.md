@@ -909,7 +909,11 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
     adds once met and never breaks the streak while it is still running. Missed days don't matter;
     only the weekly count does. The copy never says "missed" or "broke".
   - **Rest timer:** client-only (`timer.js`), a deadline rather than a counter. It starts after each
-    logged set with the slot's rest; Skip and ±15 s are available. It needs no API call.
+    logged set with the slot's rest; Skip and ±15 s are available. It needs no API call. Every
+    library exercise (and a user's own) defaults to **3 min** rest (user decision); a custom
+    routine can still set its own. **Skipping** a running timer turns it off for that exercise for
+    the rest of the session (kept in sessionStorage, so a reload keeps it); the next exercise has
+    its timer again.
   - **Duration estimate:** per exercise, 1 min setup + 40 s per set + the slot's rest between sets,
     rounded to 5 min (`estimateMinutes`).
 - **Why:** These need only the existing tables. At pilot scale, computing on read stays well

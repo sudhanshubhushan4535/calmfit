@@ -31,6 +31,8 @@ const (
 	maxQueryLen  = 60
 	maxNameLen   = 60
 	maxBodyBytes = 4 << 10
+	// DefaultRestS is the rest between sets for a user's own exercise (the library uses the same 3 min).
+	DefaultRestS = 180
 	// CustomPrefix starts every user-made exercise id, so it can never collide with the library.
 	CustomPrefix = "custom_"
 )
@@ -184,7 +186,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it := Item{ID: CustomPrefix + hex.EncodeToString(b), Name: body.Name, MuscleGroup: body.MuscleGroup,
-		Equipment: body.Equipment, DefaultRestS: 90, Own: true}
+		Equipment: body.Equipment, DefaultRestS: DefaultRestS, Own: true}
 	if _, err := h.DB.Exec(r.Context(), `
 		INSERT INTO exercises (id, name, owner_id, muscle_group, equipment, default_rest_s)
 		VALUES ($1, $2, $3::uuid, $4, $5, $6)`, it.ID, it.Name, uid, it.MuscleGroup, it.Equipment, it.DefaultRestS); err != nil {

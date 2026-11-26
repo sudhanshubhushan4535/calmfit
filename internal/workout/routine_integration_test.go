@@ -84,7 +84,7 @@ func TestCustomRoutineRotationSwitchingAndSharedHistory(t *testing.T) {
 			{"exercise_id":%q},
 			{"exercise_id":%q,"sets":3,"reps_low":10,"reps_high":15}]}]}`, inclinePress, dbBench, squat, own.ID)
 	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines", body, http.StatusCreated))
-	if rt.Active || len(rt.Days) != 2 || rt.NextDayIndex != 0 || *rt.Days[1].Exercises[1].RestS != 90 {
+	if rt.Active || len(rt.Days) != 2 || rt.NextDayIndex != 0 || *rt.Days[1].Exercises[1].RestS != library.DefaultRestS {
 		t.Fatalf("created: %+v", rt)
 	}
 	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)

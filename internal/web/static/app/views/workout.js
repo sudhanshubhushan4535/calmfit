@@ -65,16 +65,32 @@ function targetFor(ex, n) {
 
 // ---- Rest timer: a deadline kept in sessionStorage, so a reload keeps it. ----
 const REST_KEY = () => 'calmfit.rest.' + st.wo.id;
+const REST_OFF_KEY = () => 'calmfit.restoff.' + st.wo.id; // exercises whose timer was skipped
 function saveRest() {
-  try { st.rest ? sessionStorage.setItem(REST_KEY(), JSON.stringify(st.rest)) : sessionStorage.removeItem(REST_KEY()); } catch {}
+  try {
+    st.rest ? sessionStorage.setItem(REST_KEY(), JSON.stringify(st.rest)) : sessionStorage.removeItem(REST_KEY());
+    sessionStorage.setItem(REST_OFF_KEY(), JSON.stringify(st.restOff));
+  } catch {}
 }
 function startRest(ex, n) {
-  const secs = ex.rest_s ?? 90;
+  const secs = ex.rest_s ?? 180;
   const total = st.wo.exercises.reduce((a, e) => a + setsOf(e), 0);
-  if (secs <= 0 || loggedCount() >= total) { st.rest = null; saveRest(); return; }
+  if (secs <= 0 || loggedCount() >= total || timer.isOff(st.restOff, ex.id)) { st.rest = null; saveRest(); return; }
   const nextLabel = n < setsOf(ex) ? `Set ${n + 1} of ${ex.name}` : nextExerciseName(ex);
-  st.rest = { ...timer.start(secs, Date.now()), label: nextLabel, done: false };
+  st.rest = { ...timer.start(secs, Date.now()), exerciseId: ex.id, label: nextLabel, done: false };
   saveRest();
+}
+// skipRest ends this rest; skipping a running timer also turns it off for this exercise this session.
+function skipRest() {
+  const r = st.rest;
+  if (r && r.exerciseId && timer.remaining(r, Date.now()) > 0) {
+    st.restOff = timer.turnOff(st.restOff, r.exerciseId);
+    const ex = st.wo.exercises.find(e => e.id === r.exerciseId);
+    if (ex && ex.sets.length < setsOf(ex)) toast(`Rest timer off for ${ex.name} today.`);
+  }
+  st.rest = null;
+  saveRest();
+  paintDock();
 }
 function nextExerciseName(ex) {
   const i = st.wo.exercises.findIndex(e => e.id === ex.id);
@@ -96,7 +112,7 @@ function restDock() {
     el('div', { class: 'rest-acts' },
       left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds less', onclick: () => set(-15) }, '−15') : null,
       left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds more', onclick: () => set(15) }, '+15') : null,
-      el('button', { type: 'button', class: 'rest-btn skip', onclick: () => { st.rest = null; saveRest(); paintDock(); } }, left > 0 ? 'Skip' : 'Done')));
+      el('button', { type: 'button', class: 'rest-btn skip', onclick: skipRest }, left > 0 ? 'Skip' : 'Done')));
 }
 
 function paintDock() {
@@ -299,8 +315,11 @@ function render() {
 
 export default async function workout(app) {
   const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
-  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, last: new Map() };
-  try { st.rest = JSON.parse(sessionStorage.getItem(REST_KEY()) || 'null'); } catch {}
+  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, restOff: [], last: new Map() };
+  try {
+    st.rest = JSON.parse(sessionStorage.getItem(REST_KEY()) || 'null');
+    st.restOff = JSON.parse(sessionStorage.getItem(REST_OFF_KEY()) || '[]');
+  } catch {}
   startTick();
   await sync(); // sets left unsaved before a refresh or crash go first
 }

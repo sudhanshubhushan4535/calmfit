@@ -18,6 +18,9 @@ ENGINE_EQUIPMENT = {"barbell", "dumbbell", "machine", "cable"}
 STEP = {"barbell": 2500, "dumbbell": 2500, "machine": 5000, "cable": 5000, "ez_bar": 2500, "kettlebell": 4000}
 SMALL_GROUPS = {"shoulders", "biceps", "triceps", "forearms", "core"}
 HIGH_REP_GROUPS = {"calves", "core"}
+# Rest between sets for every library exercise (user decision: 3 min). A custom routine can still
+# set its own rest per exercise.
+DEFAULT_REST_S = 180
 
 # The original 16 keep everything they had; only the new library fields are added.
 ORIGINAL = {
@@ -384,11 +387,7 @@ LIB = [
 
 
 def rest_for(group, movement):
-    if group == "core":
-        return 45
-    if movement == "compound":
-        return 120 if group not in SMALL_GROUPS else 90
-    return 60
+    return DEFAULT_REST_S
 
 
 def entry(ex_id, name, equip, group, target, movement, secondary, steps, cues):
@@ -408,12 +407,14 @@ def entry(ex_id, name, equip, group, target, movement, secondary, steps, cues):
 
 
 def main():
-    original = json.loads(OUT.read_text())
+    # Re-runnable: keep the 16 originals from the current file, regenerate the library from LIB.
+    original = [e for e in json.loads(OUT.read_text()) if e["id"] in ORIGINAL]
+    assert len(original) == len(ORIGINAL), "an original exercise is missing from exercises.json"
     out = []
     for e in original:
         e = {k: v for k, v in e.items() if k not in ("muscle_group", "secondary_muscles", "default_rest_s")}
-        group, secondary, rest = ORIGINAL[e["id"]]
-        e.update(muscle_group=group, secondary_muscles=secondary, default_rest_s=rest)
+        group, secondary, _ = ORIGINAL[e["id"]]
+        e.update(muscle_group=group, secondary_muscles=secondary, default_rest_s=DEFAULT_REST_S)
         out.append(e)
     seen = {e["id"] for e in out}
     for row in LIB:

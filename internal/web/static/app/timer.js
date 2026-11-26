@@ -30,3 +30,12 @@ export function clock(s) {
   s = Math.max(0, Math.round(s));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// Skipping the rest turns the timer off for that exercise for the rest of the session; other
+// exercises keep theirs. The list of exercise ids is kept per workout in sessionStorage.
+export function turnOff(off, exerciseId) {
+  return off.includes(exerciseId) ? off : [...off, exerciseId];
+}
+export function isOff(off, exerciseId) {
+  return off.includes(exerciseId);
+}

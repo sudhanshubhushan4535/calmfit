@@ -175,3 +175,13 @@ test('completion copy, records and dates', () => {
   assert.equal(setLabel({ weight_g: 60000, reps: 12 }), '60 kg × 12');
   assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');
 });
+
+test('skipping the rest turns the timer off for that exercise only', () => {
+  let off = [];
+  assert.equal(timer.isOff(off, 'Barbell_Squat'), false);
+  off = timer.turnOff(off, 'Barbell_Squat');
+  off = timer.turnOff(off, 'Barbell_Squat'); // twice is the same as once
+  assert.deepEqual(off, ['Barbell_Squat']);
+  assert.equal(timer.isOff(off, 'Barbell_Squat'), true);
+  assert.equal(timer.isOff(off, 'Leg_Extensions'), false, 'the next exercise keeps its timer');
+});

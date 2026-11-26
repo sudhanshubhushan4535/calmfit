@@ -78,7 +78,7 @@ export function estimateMinutes(exercises) {
   let s = 0;
   for (const ex of exercises) {
     const sets = ex.planned_sets || 3;
-    s += SETUP_S + sets * WORK_S + Math.max(0, sets - 1) * (ex.rest_s ?? 90);
+    s += SETUP_S + sets * WORK_S + Math.max(0, sets - 1) * (ex.rest_s ?? 180);
   }
   return Math.max(5, Math.round(s / 300) * 5);
 }
