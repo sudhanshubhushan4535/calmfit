@@ -124,3 +124,51 @@ test('standalone detection: display-mode on Android/desktop, navigator.standalon
   assert.equal(isStandalone(win(false, true)), true);
   assert.equal(isStandalone(win(false, undefined)), false);
 });
+
+import * as timer from './static/app/timer.js';
+test('rest timer is a deadline: counts down, adjusts, never negative', () => {
+  const t = timer.start(90, 1_000_000);
+  assert.equal(timer.remaining(t, 1_000_000), 90);
+  assert.equal(timer.remaining(t, 1_000_000 + 30_500), 60); // rounds up: 59.5 s left shows 60
+  assert.equal(timer.remaining(t, 1_000_000 + 200_000), 0);
+  const longer = timer.adjust(t, 15, 1_000_000 + 30_000);
+  assert.equal(timer.remaining(longer, 1_000_000 + 30_000), 75);
+  const skipped = timer.adjust(t, -600, 1_000_000);
+  assert.equal(timer.remaining(skipped, 1_000_000), 0);
+  assert.equal(timer.progress(t, 1_000_000 + 45_000), 0.5);
+  assert.equal(timer.clock(75), '1:15');
+  assert.equal(timer.clock(5), '0:05');
+});
+
+import { estimateMinutes, plannedSets, duration, volume, weekLine, streakLine, doneMessage, recordLine, shortDate, setLabel } from './static/app/format.js';
+test('workout overview: planned sets and a simple duration estimate', () => {
+  const exs = [{ planned_sets: 3, rest_s: 120 }, { planned_sets: 4, rest_s: 60 }];
+  assert.equal(plannedSets(exs), 7);
+  // 2×60 setup + 7×40 work + 2×120 + 3×60 rest = 820 s ≈ 15 min
+  assert.equal(estimateMinutes(exs), 15);
+  assert.equal(estimateMinutes([]), 5);
+  assert.equal(duration(48 * 60), '48 min');
+  assert.equal(duration(65 * 60), '1 h 05 min');
+  assert.equal(volume(6_996_400), '6,996 kg');
+});
+
+test('weekly target copy is forgiving', () => {
+  assert.equal(weekLine({ done: 2, target: 3 }), '2 of 3 workouts this week. Just 1 more to hit your target.');
+  assert.equal(weekLine({ done: 1, target: 4 }), '1 of 4 workouts this week. 3 more to hit your target.');
+  assert.match(weekLine({ done: 0, target: 3 }), /starts with one workout/);
+  assert.match(weekLine({ done: 4, target: 3 }), /Target hit.*Bonus/);
+  assert.equal(streakLine(0), 'Hit your weekly target to start a streak.');
+  assert.equal(streakLine(3), '3 weeks in a row on target');
+  for (const s of [weekLine({ done: 0, target: 3 }), streakLine(0)]) assert.doesNotMatch(s, /miss|fail|broke|lost/i);
+});
+
+test('completion copy, records and dates', () => {
+  assert.match(doneMessage({ completion_pct: 40 }, []), /showed up/);
+  assert.match(doneMessage({ completion_pct: 100 }, []), /Every set done/);
+  assert.match(doneMessage({ completion_pct: 50 }, [{}]), /personal record/);
+  assert.equal(recordLine({ kind: 'heaviest', weight_g: 27500, reps: 6, prev_best: { weight_g: 25000, reps: 8 } }), 'Heaviest ever: 27.5 kg × 6 (was 25 kg)');
+  assert.equal(recordLine({ kind: 'reps_at_weight', weight_g: 0, reps: 18, prev_best: { weight_g: 0, reps: 15 } }), 'Bodyweight: 18 reps (best was 15)');
+  assert.equal(shortDate('2026-11-26'), 'Nov 26');
+  assert.equal(setLabel({ weight_g: 60000, reps: 12 }), '60 kg × 12');
+  assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');
+});

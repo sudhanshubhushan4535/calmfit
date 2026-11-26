@@ -65,6 +65,10 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("GET /review/weekly", requireUser(http.HandlerFunc(h.weeklyReview)))
 	mux.Handle("GET /progress/weekly", requireUser(http.HandlerFunc(h.weeklyProgress)))
 	mux.Handle("GET /progress/{exerciseID}", requireUser(http.HandlerFunc(h.exerciseProgress)))
+	mux.Handle("GET /exercises/{id}/history", requireUser(http.HandlerFunc(h.exerciseHistory)))
+	mux.Handle("GET /workouts/recent", requireUser(http.HandlerFunc(h.recentWorkouts)))
+	mux.Handle("GET /records", requireUser(http.HandlerFunc(h.allRecords)))
+	mux.Handle("GET /week", requireUser(http.HandlerFunc(h.week)))
 	if h.Voice != nil {
 		mux.Handle("POST /workouts/{id}/voice/parse", requireUser(http.HandlerFunc(h.voiceParse)))
 	}
@@ -149,10 +153,15 @@ type SummaryExercise struct {
 // Summary is the "next time" screen returned by POST /workouts/{id}/complete.
 type Summary struct {
 	WorkoutID   string            `json:"workout_id"`
+	RoutineName string            `json:"routine_name"`
 	Day         string            `json:"day"`
 	DayIndex    int               `json:"day_index"`
+	StartedAt   time.Time         `json:"started_at"`
 	CompletedAt time.Time         `json:"completed_at"`
 	Exercises   []SummaryExercise `json:"exercises"`
+	Stats       Stats             `json:"stats"`
+	Records     []NewRecord       `json:"records"` // records set in this workout (D56)
+	Week        *WeekTarget       `json:"week"`    // as of the completion date
 }
 
 func newExercise(sl slot, plan *progression.Plan) (Exercise, error) {
@@ -702,7 +711,7 @@ func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// Already completed: no writes; the summary is recomputed and is the same (history is bounded by completed_at).
-		sum, err = summarize(ctx, tx, uid, id)
+		sum, err = summarize(ctx, tx, h.Cfg, uid, id)
 		return err
 	})
 	if err != nil {
@@ -713,7 +722,7 @@ func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
 }
 
 // summarize builds the "next time" screen: per exercise, this session vs the engine's next plan.
-func summarize(ctx context.Context, q querier, uid, id string) (Summary, error) {
+func summarize(ctx context.Context, q querier, cfg config.Config, uid, id string) (Summary, error) {
 	wo, infos, err := loadWorkout(ctx, q, uid, id)
 	if err != nil {
 		return Summary{}, err
@@ -721,7 +730,18 @@ func summarize(ctx context.Context, q querier, uid, id string) (Summary, error) 
 	if wo.CompletedAt == nil {
 		return Summary{}, fmt.Errorf("summarize: workout %s is not completed", id)
 	}
-	sum := Summary{WorkoutID: wo.ID, Day: wo.Day, DayIndex: wo.DayIndex, CompletedAt: *wo.CompletedAt, Exercises: []SummaryExercise{}}
+	sum := Summary{WorkoutID: wo.ID, RoutineName: wo.RoutineName, Day: wo.Day, DayIndex: wo.DayIndex,
+		StartedAt: wo.StartedAt, CompletedAt: *wo.CompletedAt, Exercises: []SummaryExercise{}, Stats: stats(wo)}
+	if sum.Records, err = newRecords(ctx, q, cfg, uid, wo); err != nil {
+		return Summary{}, err
+	}
+	wt, ok, err := weekTarget(ctx, q, cfg, uid, cfg.Today(*wo.CompletedAt))
+	if err != nil {
+		return Summary{}, err
+	}
+	if ok {
+		sum.Week = &wt
+	}
 	for _, ex := range wo.Exercises {
 		se := SummaryExercise{ID: ex.ID, Name: ex.Name}
 		if len(ex.Sets) == 0 || ex.Plan == nil {

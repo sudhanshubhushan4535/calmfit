@@ -890,3 +890,28 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** The pilot asked for user-built programs without losing anything already logged. Keeping
   the template path untouched means existing users and the engine behave exactly as before, and
   the new tables only add.
+
+### D56. How are exercise history, records, the weekly target and the rest timer computed?
+- **Choice:** everything is read from completed workouts and the sets the user logged. There is no
+  new table and no background job; `internal/records` is pure and tested.
+  - **History:** `GET /exercises/{id}/history` lists completed sessions of one exercise id from every
+    routine (newest first, 30 shown) with routine and day, plus all-time records. It is available
+    mid-workout; the open workout isn't in it.
+  - **Records:** heaviest weight (most reps at it as the tie-break), most reps in a set, and best
+    reps at each weight. A workout's new record is at most one per exercise: a weight never lifted
+    before, else the heaviest weight with more reps than ever. A first session sets none, because
+    there is nothing to beat. `GET /records` lists each trained exercise's heaviest set.
+  - **Completion summary:** `POST /workouts/{id}/complete` now also returns volume, sets done/planned,
+    total reps, duration (start → finish), completion %, new records and the week's target. Partial
+    workouts are still allowed, with the confirmation for skipped exercises.
+  - **Weekly target:** the target is `days_per_week`. `GET /week` returns this week's done/target and
+    the streak: consecutive Mon–Sun weeks that met the target (52-week look-back). The current week
+    adds once met and never breaks the streak while it is still running. Missed days don't matter;
+    only the weekly count does. The copy never says "missed" or "broke".
+  - **Rest timer:** client-only (`timer.js`), a deadline rather than a counter. It starts after each
+    logged set with the slot's rest; Skip and ±15 s are available. It needs no API call.
+  - **Duration estimate:** per exercise, 1 min setup + 40 s per set + the slot's rest between sets,
+    rounded to 5 min (`estimateMinutes`).
+- **Why:** These need only the existing tables. At pilot scale, computing on read stays well
+  inside the request budget, and it is consistent with the data by construction, with nothing to
+  replay.
