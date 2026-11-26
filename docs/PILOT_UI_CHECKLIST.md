@@ -11,6 +11,7 @@ Phones: Android ______________ · iPhone ______________
 - [ ] Google sign-in works with one tap (no forms). A second visit signs in without asking again.
 - [ ] Install: Android shows "Install CalmFit" (or the ⋮ menu steps work); iPhone Share → Add to Home Screen.
 - [ ] The installed app opens full-screen with the CalmFit icon and name; the guide is gone on Today.
+- [ ] In the installed app: Account → Log out shows sign-in; "Continue with Google" signs in again without leaving the app (D54).
 
 ## First session (the aha)
 - [ ] Onboarding: tap a number of gym days, see the Push → Pull → Legs explainer.

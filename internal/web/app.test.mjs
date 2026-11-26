@@ -103,3 +103,24 @@ test('review lines, week shifting and chart scaling', () => {
   assert.equal(scale(0, 0, 10, 20, 120), 120, 'min at the bottom');
   assert.equal(scale(5, 5, 5, 20, 120), 70, 'flat series in the middle');
 });
+
+import { gisOptions, isStandalone } from './static/app/views/signin.js';
+test('installed app signs in with redirect mode; a browser tab keeps the popup', () => {
+  const callback = () => {};
+  const tab = gisOptions({ clientId: 'c', standalone: false, origin: 'https://x.test', callback });
+  assert.equal(tab.ux_mode, undefined, 'browser tab: default popup');
+  assert.equal(tab.login_uri, undefined);
+  assert.equal(tab.callback, callback);
+  const app = gisOptions({ clientId: 'c', standalone: true, origin: 'https://x.test', callback });
+  assert.equal(app.ux_mode, 'redirect');
+  assert.equal(app.login_uri, 'https://x.test/auth/google/redirect');
+  assert.equal(app.callback, callback, 'One Tap still uses the callback');
+  assert.equal(app.client_id, 'c');
+});
+
+test('standalone detection: display-mode on Android/desktop, navigator.standalone on iPhone', () => {
+  const win = (mm, st) => ({ matchMedia: () => ({ matches: mm }), navigator: { standalone: st } });
+  assert.equal(isStandalone(win(true, undefined)), true);
+  assert.equal(isStandalone(win(false, true)), true);
+  assert.equal(isStandalone(win(false, undefined)), false);
+});

@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -45,6 +48,7 @@ type Me struct {
 // Register adds the auth routes to mux.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/google", h.googleLogin)
+	mux.HandleFunc("POST /auth/google/redirect", h.googleRedirect)
 	mux.HandleFunc("POST /auth/logout", h.logout)
 	mux.Handle("GET /me", h.RequireUser(http.HandlerFunc(h.me)))
 }
@@ -92,40 +96,84 @@ func (h *Handler) googleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := h.Verifier.Verify(r.Context(), body.Credential)
+	u, err := h.signIn(w, r, body.Credential)
+	var le loginError
+	if errors.As(err, &le) {
+		httpx.WriteError(w, le.status, le.msg)
+		return
+	}
 	if err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "invalid credential")
-		return
-	}
-	if !id.EmailVerified {
-		httpx.WriteError(w, http.StatusForbidden, "email not verified")
-		return
-	}
-
-	uid, err := upsertUser(r.Context(), h.DB, id)
-	if err != nil {
-		httpx.InternalError(w, "auth: upsert user", err)
-		return
-	}
-
-	token := make([]byte, tokenBytes)
-	if _, err := rand.Read(token); err != nil {
-		httpx.InternalError(w, "auth: generate token", err)
-		return
-	}
-	hash := sha256.Sum256(token)
-	if err := createSession(r.Context(), h.DB, hash[:], uid); err != nil {
-		httpx.InternalError(w, "auth: create session", err)
-		return
-	}
-	http.SetCookie(w, sessionCookie(r, base64.RawURLEncoding.EncodeToString(token), int(sessionTTL.Seconds())))
-
-	u, err := getUser(r.Context(), h.DB, uid)
-	if err != nil {
-		httpx.InternalError(w, "auth: load user", err)
+		httpx.InternalError(w, "auth: sign in", err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, u)
+}
+
+// loginError is a sign-in failure the client caused (bad token, unverified email).
+type loginError struct {
+	status int
+	msg    string
+}
+
+func (e loginError) Error() string { return e.msg }
+
+// signIn verifies a Google ID token, upserts the user, starts a session and sets its cookie. It
+// returns a loginError for the client's mistakes; any other error is internal.
+func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, credential string) (User, error) {
+	id, err := h.Verifier.Verify(r.Context(), credential)
+	if err != nil {
+		return User{}, loginError{http.StatusUnauthorized, "invalid credential"}
+	}
+	if !id.EmailVerified {
+		return User{}, loginError{http.StatusForbidden, "email not verified"}
+	}
+	uid, err := upsertUser(r.Context(), h.DB, id)
+	if err != nil {
+		return User{}, fmt.Errorf("upsert user: %w", err)
+	}
+	token := make([]byte, tokenBytes)
+	if _, err := rand.Read(token); err != nil {
+		return User{}, fmt.Errorf("generate token: %w", err)
+	}
+	hash := sha256.Sum256(token)
+	if err := createSession(r.Context(), h.DB, hash[:], uid); err != nil {
+		return User{}, fmt.Errorf("create session: %w", err)
+	}
+	http.SetCookie(w, sessionCookie(r, base64.RawURLEncoding.EncodeToString(token), int(sessionTTL.Seconds())))
+	u, err := getUser(r.Context(), h.DB, uid)
+	if err != nil {
+		return User{}, fmt.Errorf("load user: %w", err)
+	}
+	return u, nil
+}
+
+// googleRedirect is the login_uri for Google's redirect mode, used by the installed app (standalone
+// display mode), where the button's popup can't hand the credential back to the app window. Google
+// POSTs a form with the ID token; the g_csrf_token field must match the g_csrf_token cookie that
+// Google's script set on this origin (double-submit, Google's documented check). Success or not,
+// it redirects to /app so the user stays inside the installed app; /app shows sign-in again when
+// there is no session.
+func (h *Handler) googleRedirect(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/x-www-form-urlencoded" {
+		httpx.WriteError(w, http.StatusUnsupportedMediaType, "content type must be application/x-www-form-urlencoded")
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "bad form")
+		return
+	}
+	c, err := r.Cookie("g_csrf_token")
+	form := r.PostForm.Get("g_csrf_token")
+	switch {
+	case err != nil || c.Value == "" || form == "" || subtle.ConstantTimeCompare([]byte(c.Value), []byte(form)) != 1:
+		log.Printf("auth: google redirect: csrf token missing or mismatched")
+	default:
+		if _, err := h.signIn(w, r, r.PostForm.Get("credential")); err != nil {
+			log.Printf("auth: google redirect: %v", err)
+		}
+	}
+	http.Redirect(w, r, "/app", http.StatusSeeOther)
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {

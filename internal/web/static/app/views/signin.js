@@ -14,6 +14,25 @@ function waitForGoogle() {
   });
 }
 
+// isStandalone reports whether the app runs from the home screen (installed PWA).
+export function isStandalone(win = window) {
+  return win.matchMedia('(display-mode: standalone)').matches || win.navigator.standalone === true;
+}
+
+// gisOptions builds the google.accounts.id.initialize options. In the installed app the button's
+// default popup can't hand the credential back (the popup opens outside the app window; iOS needs
+// redirect mode anyway), so the button there uses redirect mode: Google POSTs the credential to
+// /auth/google/redirect, which sets the session and sends the user back to /app inside the app.
+// In a browser tab the popup + callback flow stays as it was. One Tap always uses the callback.
+export function gisOptions({ clientId, standalone, origin, callback }) {
+  const opts = { client_id: clientId, use_fedcm_for_prompt: true, callback };
+  if (standalone) {
+    opts.ux_mode = 'redirect';
+    opts.login_uri = origin + '/auth/google/redirect';
+  }
+  return opts;
+}
+
 // GIS must be initialized once per page; the view can render several times (sign-out, retries).
 let initialized = false;
 
@@ -36,9 +55,10 @@ export default async function signin(app) {
   }
   const first = !initialized;
   initialized = true;
-  if (first) g.accounts.id.initialize({
-    client_id: document.body.dataset.clientId,
-    use_fedcm_for_prompt: true,
+  if (first) g.accounts.id.initialize(gisOptions({
+    clientId: document.body.dataset.clientId,
+    standalone: isStandalone(),
+    origin: location.origin,
     callback: async resp => {
       try {
         await api('POST', '/auth/google', { credential: resp.credential });
@@ -46,7 +66,7 @@ export default async function signin(app) {
         app.go('today');
       } catch (e) { showError(e); }
     },
-  });
+  }));
   g.accounts.id.renderButton(host, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', width: 280 });
   if (first) g.accounts.id.prompt(); // One Tap, once per page load
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -334,4 +335,85 @@ func TestMeReportsVoiceFlag(t *testing.T) {
 			t.Errorf("voice %v: /me = %v", on, me)
 		}
 	}
+}
+
+// redirectLogin posts the form Google sends to login_uri in redirect mode (the installed app).
+func (e *env) redirectLogin(t *testing.T, cred, formCSRF, cookieCSRF string) *http.Response {
+	t.Helper()
+	form := url.Values{"credential": {cred}}
+	if formCSRF != "" {
+		form.Set("g_csrf_token", formCSRF)
+	}
+	req, _ := http.NewRequest("POST", e.srv.URL+"/auth/google/redirect", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cookieCSRF != "" {
+		req.AddCookie(&http.Cookie{Name: "g_csrf_token", Value: cookieCSRF})
+	}
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	return resp
+}
+
+// Regression: after logging out in the installed app, signing in again must work without leaving
+// the app. Redirect mode posts the credential here; it must start a session and return to /app.
+func TestRedirectLoginStartsSessionAndReturnsToApp(t *testing.T) {
+	e := setup(t)
+	e.fv.set("tok-redir", e.identity("redir"))
+	resp := e.redirectLogin(t, "tok-redir", "csrf-1", "csrf-1")
+	wantStatus(t, resp, http.StatusSeeOther)
+	if loc := resp.Header.Get("Location"); loc != "/app" {
+		t.Fatalf("Location = %q, want /app", loc)
+	}
+	c := sessionCookie(t, resp)
+	if c == nil || c.MaxAge <= 0 || !c.HttpOnly {
+		t.Fatalf("want a live session cookie, got %v", c)
+	}
+	me := e.do(t, &http.Client{}, "GET", "/me", c)
+	wantStatus(t, me, http.StatusOK)
+	if u := decodeUser(t, me); u.Email != "redir@example.com" {
+		t.Fatalf("/me = %q", u.Email)
+	}
+	// Log out, then sign in again the same way: a new session, still inside the app.
+	wantStatus(t, e.do(t, &http.Client{}, "POST", "/auth/logout", c), http.StatusNoContent)
+	again := e.redirectLogin(t, "tok-redir", "csrf-2", "csrf-2")
+	wantStatus(t, again, http.StatusSeeOther)
+	wantStatus(t, e.do(t, &http.Client{}, "GET", "/me", sessionCookie(t, again)), http.StatusOK)
+}
+
+func TestRedirectLoginRejectsBadCSRFOrCredential(t *testing.T) {
+	e := setup(t)
+	e.fv.set("tok-csrf", e.identity("csrf"))
+	for name, resp := range map[string]*http.Response{
+		"no cookie":     e.redirectLogin(t, "tok-csrf", "a", ""),
+		"no form field": e.redirectLogin(t, "tok-csrf", "", "a"),
+		"mismatch":      e.redirectLogin(t, "tok-csrf", "a", "b"),
+		"bad token":     e.redirectLogin(t, "nope", "a", "a"),
+	} {
+		wantStatus(t, resp, http.StatusSeeOther)
+		if loc := resp.Header.Get("Location"); loc != "/app" {
+			t.Errorf("%s: Location = %q, want /app", name, loc)
+		}
+		if c := sessionCookie(t, resp); c != nil {
+			t.Errorf("%s: session cookie set", name)
+		}
+	}
+	var n int
+	_ = e.db.QueryRow(context.Background(), `SELECT count(*) FROM users WHERE google_sub = $1`, e.identity("csrf").Sub).Scan(&n)
+	if n != 0 {
+		t.Fatalf("user created despite a rejected sign-in")
+	}
+}
+
+func TestRedirectLoginRequiresForm(t *testing.T) {
+	e := setup(t)
+	resp, err := http.Post(e.srv.URL+"/auth/google/redirect", "application/json", strings.NewReader(`{"credential":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	wantStatus(t, resp, http.StatusUnsupportedMediaType)
 }

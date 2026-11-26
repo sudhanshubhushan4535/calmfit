@@ -834,3 +834,20 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
     account was deleted.
 - **Why:** Account deletion and export are spec requirements. Typing a word is the one place the
   app asks for the keyboard, because deletion is irreversible.
+
+### D54. How does the installed app sign in (and sign in again after logging out)?
+- **Choice:** In standalone display mode (`display-mode: standalone` or `navigator.standalone`),
+  the Google button uses `ux_mode: 'redirect'` with `login_uri` = `/auth/google/redirect`. Google
+  POSTs the ID token there as a form; the server checks that the `g_csrf_token` field matches the
+  `g_csrf_token` cookie (Google's double-submit check), runs the same sign-in as
+  `POST /auth/google`, and always answers `303 /app`. A failed check sets no cookie, logs why, and
+  lands on the sign-in screen again. Browser tabs keep the popup + callback flow; One Tap always
+  uses the callback.
+- **Why:** Logging out worked (session deleted, cookie cleared, sign-in screen shown), but the
+  button's popup can't return the credential to an installed app: it opens outside the app
+  window, and Google requires redirect mode on iOS (ITP). Users had to sign in in the browser and
+  reopen or reinstall the app. Redirect mode navigates the app's own window, so the user stays in
+  the app.
+- **Setup:** add `https://<host>/auth/google/redirect` (and `http://localhost:8080/auth/google/redirect`
+  for dev) to the OAuth client's **Authorized redirect URIs**; otherwise Google answers
+  `redirect_uri_mismatch`.
