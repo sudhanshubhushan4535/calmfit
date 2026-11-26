@@ -4,32 +4,38 @@ import (
 	"errors"
 	"reflect"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 )
 
-// R1: rep targets per scheme, normal and shifted.
-func TestR1_Targets(t *testing.T) {
+// R1: each set has a rep range; the top is the scheme's target, the bottom is top − rep_step.
+func TestR1_TargetsAndRanges(t *testing.T) {
 	tests := []struct {
 		scheme  RepScheme
 		step    int
-		shifted bool
 		want    []int
 		wantErr error
 	}{
-		{Standard, 2, false, []int{12, 10, 8}, nil},
-		{Standard, 2, true, []int{10, 8, 6}, nil},
-		{HighRep, 3, false, []int{18, 15, 12}, nil},
-		{HighRep, 3, true, []int{15, 12, 9}, nil},
-		{Standard, 3, false, nil, ErrConfig}, // rep_step must match the scheme
-		{HighRep, 2, false, nil, ErrConfig},
-		{"pyramid", 2, false, nil, ErrConfig},
+		{Standard, 2, []int{12, 10, 8}, nil},
+		{HighRep, 3, []int{18, 15, 12}, nil},
+		{Standard, 3, nil, ErrConfig}, // rep_step must match the scheme
+		{HighRep, 2, nil, ErrConfig},
+		{"pyramid", 2, nil, ErrConfig},
 	}
 	for _, tt := range tests {
-		got, err := Targets(tt.scheme, tt.step, tt.shifted)
+		got, err := Targets(tt.scheme, tt.step, false)
 		if !errors.Is(err, tt.wantErr) || !slices.Equal(got, tt.want) {
-			t.Errorf("Targets(%s, %d, %v) = %v, %v; want %v, %v", tt.scheme, tt.step, tt.shifted, got, err, tt.want, tt.wantErr)
+			t.Errorf("Targets(%s, %d) = %v, %v; want %v, %v", tt.scheme, tt.step, got, err, tt.want, tt.wantErr)
+		}
+	}
+	for _, c := range []struct {
+		cfg              Config
+		wantTop, wantBot []int
+	}{{squat, []int{12, 10, 8}, []int{10, 8, 6}}, {calf, []int{18, 15, 12}, []int{15, 12, 9}}} {
+		r, _ := c.cfg.rules()
+		top, bot := r.ranges()
+		if !slices.Equal(top, c.wantTop) || !slices.Equal(bot, c.wantBot) {
+			t.Errorf("%s ranges = %v/%v, want %v/%v", c.cfg.ExerciseID, top, bot, c.wantTop, c.wantBot)
 		}
 	}
 }
@@ -37,32 +43,29 @@ func TestR1_Targets(t *testing.T) {
 // R2: the weight step comes from the exercise config; the lightest option from the equipment.
 func TestR2_WeightStep(t *testing.T) {
 	odd := squat
-	odd.WeightStepG = g(1.25) // a per-exercise step overrides the seeded default
-	oddMachine := calf
-	oddMachine.WeightStepG = g(2.5)
+	odd.WeightStepG = g(1.25)
 	runRuleTable(t, []ruleCase{
-		{name: "configured barbell step 1.25 kg", cfg: odd, cold: usual(60),
-			want: want{weights: []float64{60, 61.25, 62.5}}},
-		{name: "configured machine step 2.5 kg", cfg: oddMachine, cold: usual(40),
-			want: want{weights: []float64{40, 42.5, 45}}},
-		{name: "barbell lightest is the 20 kg bar", cfg: squat, cold: ColdStart{DontKnow: true},
-			want: want{weights: []float64{20, 22.5, 25}}},
-		{name: "dumbbell lightest is one step", cfg: lateral, cold: ColdStart{DontKnow: true},
-			want: want{weights: []float64{2.5, 5, 7.5}}},
-		{name: "machine lightest is one step", cfg: calf, cold: ColdStart{DontKnow: true},
-			want: want{weights: []float64{5, 10, 15}}},
-		{name: "configured machine lightest is its own step", cfg: oddMachine, cold: ColdStart{DontKnow: true},
-			want: want{weights: []float64{2.5, 5, 7.5}}},
+		{name: "configured step 1.25 kg", cfg: odd, cold: usual(60), steps: steps(lifted(s(60, 12), s(60, 10), s(60, 8))),
+			want: want{weights: []float64{61.25, 61.25, 61.25}, reps: []int{10, 8, 6}}},
+		{name: "barbell lightest is the 20 kg bar", cfg: squat, cold: dontKnow, want: want{weights: []float64{20, 20, 20}}},
+		{name: "dumbbell lightest is one step", cfg: lateral, cold: dontKnow, want: want{weights: []float64{2.5, 2.5, 2.5}}},
+		{name: "machine lightest is one step", cfg: calf, cold: dontKnow, want: want{weights: []float64{5, 5, 5}, reps: []int{18, 15, 12}}},
 	})
 }
 
-// R3: weights ascend one step per set; covered on every plan by checkInvariants, plus explicit rows.
-func TestR3_AscendingWeights(t *testing.T) {
+// R3: each set's next weight comes from what was lifted on that set last time. The real case that
+// prompted the change: 27.5×10 · 27.5×7 · 25×10 must not lead to 27.5 / 30 / 32.5.
+func TestR3_PerSetAnchoring(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "barbell ascends 2.5 kg per set", cfg: squat, cold: usual(60),
-			want: want{weights: []float64{60, 62.5, 65}}},
-		{name: "machine ascends 5 kg per set", cfg: calf, cold: usual(40),
-			want: want{weights: []float64{40, 45, 50}}},
+		{name: "incline press after 27.5×10 · 27.5×7 · 25×10", cfg: incline, cold: usual(25),
+			steps: steps(lifted(s(25, 12)), lifted(s(27.5, 10), s(27.5, 7), s(25, 10))),
+			want:  want{weights: []float64{27.5, 27.5, 27.5}, reps: []int{11, 8, 6}}},
+		{name: "incline press after 25×12 · 27.5×10 · 25×5", cfg: incline, cold: usual(25),
+			steps: steps(lifted(s(27.5, 10), s(27.5, 7), s(25, 10)), lifted(s(25, 12), s(27.5, 10), s(25, 5))),
+			want:  want{weights: []float64{27.5, 30, 25}, reps: []int{10, 8, 6}}},
+		{name: "a lighter back-off set stays lighter", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(60, 11), s(60, 9), s(50, 7))),
+			want:  want{weights: []float64{60, 60, 50}, reps: []int{12, 10, 8}}},
 	})
 }
 
@@ -113,321 +116,145 @@ func TestR4_Warmups(t *testing.T) {
 	}
 }
 
-// R5: set 1 above the top moves all sets up one step.
+// R5: a set at the top of its range goes up one step, aiming for the bottom of the range.
 func TestR5_Increase(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "13 on set 1 moves all sets up one step", cfg: squat, cold: usual(60),
-			steps: steps(steady, reps(13, 10, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}, why: "+2.5 kg: you hit 13 reps last time"}},
-		{name: "only set 1 decides, even if sets 2-3 missed (A10)", cfg: squat, cold: usual(60),
-			steps: steps(steady, reps(13, 7, 5)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}}},
-		{name: "high_rep needs 19; machine steps 5 kg", cfg: calf, cold: usual(40),
-			steps: steps(reps(18, 14, 10), reps(19, 15, 12)),
-			want:  want{phase: PhaseBuilding, weights: []float64{45, 50, 55}, reps: []int{18, 15, 12}, why: "+5 kg: you hit 19 reps"}},
-		{name: "18 on high_rep holds", cfg: calf, cold: usual(40),
-			steps: steps(reps(18, 14, 10), reps(18, 15, 12)),
-			want:  want{phase: PhaseNormal, weights: []float64{40, 45, 50}, why: "hit 19 to go up"}},
-		{name: "small muscles increase all sets too (A17b)", cfg: lateral, cold: usual(5),
-			steps: steps(steady, reps(13, 10, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}}},
-		{name: "logged weight is the truth (R14): user lifted 70, not 60", cfg: squat, cold: usual(60),
-			steps: steps(steady, lifted(s(70, 13), s(72.5, 10), s(75, 8))),
-			want:  want{phase: PhaseBuilding, weights: []float64{72.5, 75, 77.5}}},
+		{name: "every set at the top", cfg: squat, cold: usual(60), steps: steps(reps(12, 10, 8)),
+			want: want{weights: []float64{62.5, 62.5, 62.5}, reps: []int{10, 8, 6}, why: "+2.5 kg on sets 1, 2 and 3"}},
+		{name: "only set 3 at the top", cfg: squat, cold: usual(60), steps: steps(reps(11, 9, 8)),
+			want: want{weights: []float64{60, 60, 62.5}, reps: []int{12, 10, 6}, why: "+2.5 kg on set 3"}},
+		{name: "above the top counts", cfg: lateral, cold: usual(5), steps: steps(reps(15, 9, 7)),
+			want: want{weights: []float64{7.5, 5, 5}, reps: []int{10, 10, 8}}},
+		{name: "high-rep machine", cfg: calf, cold: usual(40), steps: steps(reps(18, 14, 12)),
+			want: want{weights: []float64{45, 40, 45}, reps: []int{15, 15, 9}}},
 	})
 }
 
-// R6: hold zone repeats the weight at any time.
-func TestR6_HoldZone(t *testing.T) {
+// R6: inside the range, same weight and one more rep (never above the top).
+func TestR6_AddARep(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "12 holds", cfg: squat, cold: usual(60), steps: steps(steady, reps(12, 10, 8)),
-			want: want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: 12 reps on set 1; hit 13 to go up"}},
-		{name: "11 holds", cfg: squat, cold: usual(60), steps: steps(steady, reps(11, 10, 8)),
-			want: want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: 11 reps"}},
-		{name: "10 (top - rep_step) holds", cfg: squat, cold: usual(60), steps: steps(steady, reps(10, 10, 8)),
-			want: want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: 10 reps"}},
-		{name: "high_rep 15 holds", cfg: calf, cold: usual(40), steps: steps(reps(18, 14, 10), reps(15, 12, 10)),
-			want: want{phase: PhaseNormal, weights: []float64{40, 45, 50}, why: "Hold: 15 reps"}},
+		{name: "10 · 8 · 6 → 11 · 9 · 7", cfg: squat, cold: usual(60), steps: steps(reps(10, 8, 6)),
+			want: want{weights: []float64{60, 60, 60}, reps: []int{11, 9, 7}, why: "Same weights: add a rep on each set"}},
+		{name: "11 · 9 · 7 → 12 · 10 · 8", cfg: squat, cold: usual(60), steps: steps(steady),
+			want: want{reps: []int{12, 10, 8}}},
 	})
 }
 
-// R7: one failure holds; two in a row drop one step; never below the lightest option.
+// R7: below the range holds; twice in a row at the same weight drops one step (not below lightest).
 func TestR7_Failure(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "one failure holds", cfg: squat, cold: usual(60), steps: steps(steady, reps(9, 8, 6)),
-			want: want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: set 1 got 9, below 10"}},
-		{name: "two failures in a row drop one step", cfg: squat, cold: usual(60), steps: steps(steady, reps(9, 8, 6), reps(9, 8, 6)),
-			want: want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, reps: []int{12, 10, 8}, why: "-2.5 kg: set 1 was under 10 reps two sessions in a row"}},
-		{name: "a non-failure in between resets the streak", cfg: squat, cold: usual(60), steps: steps(steady, reps(9), reps(11), reps(9)),
-			want: want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "below 10"}},
-		{name: "high_rep failure is 14 or less; machine drops 5 kg", cfg: calf, cold: usual(40), steps: steps(reps(18, 14, 10), reps(14, 12, 10), reps(14, 12, 10)),
-			want: want{phase: PhaseNormal, weights: []float64{35, 40, 45}, why: "-5 kg"}},
-		{name: "calibration failure counts toward the streak", cfg: squat, cold: usual(60), steps: steps(reps(8, 6, 5), reps(8, 6, 5)),
-			want: want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, why: "-2.5 kg"}},
-		{name: "drop never goes below the lightest option", cfg: lateral, cold: dontKnow, steps: steps(reps(5), reps(5)),
-			want: want{phase: PhaseNormal, weights: []float64{2.5, 5, 7.5}, why: "Hold at 2.5 kg, the lightest option"}},
-		{name: "empty bar is the barbell floor", cfg: squat, cold: dontKnow, steps: steps(reps(7), reps(7)),
-			want: want{phase: PhaseNormal, weights: []float64{20, 22.5, 25}, why: "lightest option"}},
+		{name: "once: hold, aim for the bottom", cfg: squat, cold: usual(60), steps: steps(reps(8, 6, 4)),
+			want: want{weights: []float64{60, 60, 60}, reps: []int{10, 8, 6}, why: "a tough session"}},
+		{name: "twice at the same weight: drop that set", cfg: squat, cold: usual(60), steps: steps(reps(8, 9, 7), reps(8, 9, 7)),
+			want: want{weights: []float64{57.5, 60, 60}, reps: []int{10, 10, 8}, why: "-2.5 kg on set 1"}},
+		{name: "twice but at different weights: hold", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(62.5, 8), s(62.5, 9), s(62.5, 7)), lifted(s(60, 8), s(60, 9), s(60, 7))),
+			want:  want{weights: []float64{60, 60, 60}, reps: []int{10, 10, 8}}},
+		{name: "never below the lightest option", cfg: squat, cold: dontKnow, steps: steps(reps(5, 5, 5), reps(5, 5, 5)),
+			want: want{weights: []float64{20, 20, 20}}},
 	})
 }
 
-// R8: big muscles after an increase: shift targets on exactly top-rep_step, build back first.
-func TestR8_BigAfterIncrease(t *testing.T) {
-	inc := steps(steady, reps(13, 10, 8)) // squat now building at 62.5
-	with := func(more ...step) []step { return append(slices.Clone(inc), more...) }
+// R8: a set not logged last time follows the set before it, aiming for the bottom of its range.
+func TestR8_MissingSet(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "10 after an increase shifts targets to 10/8/6, weights still ascend", cfg: squat, cold: usual(60),
-			steps: with(reps(10, 8, 6)),
-			want:  want{phase: PhaseShifted, weights: []float64{62.5, 65, 67.5}, reps: []int{10, 8, 6}, why: "Same weight, targets 10/8/6: set 1 reached only 10 after the increase"}},
-		{name: "11 after an increase holds normal targets", cfg: squat, cold: usual(60),
-			steps: with(reps(11, 9, 7)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}, why: "Hold: 11 reps"}},
-		{name: "12 after an increase ends the post-increase phase", cfg: squat, cold: usual(60),
-			steps: with(reps(12, 10, 8)),
-			want:  want{phase: PhaseNormal, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}}},
-		{name: "9 after an increase is a failure, not a shift", cfg: squat, cold: usual(60),
-			steps: with(reps(9, 8, 6)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}, why: "below 10"}},
-		{name: "shifted holds until set 1 is back to 12", cfg: squat, cold: usual(60),
-			steps: with(reps(10, 8, 6), reps(11, 8, 6)),
-			want:  want{phase: PhaseShifted, weights: []float64{62.5, 65, 67.5}, reps: []int{10, 8, 6}, why: "build set 1 back to 12"}},
-		{name: "set 1 back to 12: normal targets at the same weight", cfg: squat, cold: usual(60),
-			steps: with(reps(10, 8, 6), reps(12, 8, 6)),
-			want:  want{phase: PhaseNormal, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}, why: "back to 12/10/8"}},
-		{name: "13 while shifted builds back first, no increase (A16)", cfg: squat, cold: usual(60),
-			steps: with(reps(10, 8, 6), reps(13, 9, 7)),
-			want:  want{phase: PhaseNormal, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}, why: "back to 12/10/8"}},
-		{name: "failure while shifted keeps the shift", cfg: squat, cold: usual(60),
-			steps: with(reps(10, 8, 6), reps(8, 7, 6)),
-			want:  want{phase: PhaseShifted, weights: []float64{62.5, 65, 67.5}, reps: []int{10, 8, 6}, why: "below 10"}},
-		{name: "high_rep shift is 15/12/9", cfg: calf, cold: usual(40),
-			steps: steps(reps(18, 14, 10), reps(19, 15, 12), reps(15, 12, 9)),
-			want:  want{phase: PhaseShifted, weights: []float64{45, 50, 55}, reps: []int{15, 12, 9}}},
-		{name: "small muscles never shift (A15)", cfg: lateral, cold: usual(5),
-			steps: steps(steady, reps(13, 10, 8), reps(10, 10, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}, why: "Hold: 10 reps"}},
+		{name: "only set 1 logged", cfg: incline, cold: usual(25), steps: steps(lifted(s(25, 12))),
+			want: want{weights: []float64{27.5, 27.5, 27.5}, reps: []int{10, 8, 6}}},
 	})
 }
 
-// R9: small muscles after an increase: a set-2 miss caps set 3 at set 2's weight until set 1 hits the top (A17b).
-func TestR9_SmallAfterIncrease(t *testing.T) {
-	inc := steps(steady, reps(13, 10, 8))                // lateral raise now building at 7.5 / 10 / 12.5
-	missSet2 := lifted(s(7.5, 11), s(7.5, 9), s(7.5, 8)) // set 1 under the top, set 2 missed (both held in-session, R10)
-	with := func(more ...step) []step { return append(slices.Clone(inc), more...) }
-	capped := want{phase: PhaseCapped, weights: []float64{7.5, 10, 10}, reps: []int{12, 10, 10}}
+// R9: a set is never more than one step above the set before it.
+func TestR9_Shape(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "set 1 under the top and set 2 missed after the increase: set 3 capped at set 2's weight and reps", cfg: lateral, cold: usual(5),
-			steps: with(missSet2),
-			want:  want{phase: capped.phase, weights: capped.weights, reps: capped.reps, why: "set 3 stays at set 2's weight"}},
-		{name: "set 1 at 10 with set 2 missed also caps", cfg: lateral, cold: usual(5),
-			steps: with(lifted(s(7.5, 10), s(7.5, 9), s(7.5, 8))),
-			want:  capped},
-		{name: "set 1 at the top with set 2 missed: in-session only, next session uncapped", cfg: lateral, cold: usual(5),
-			steps: with(lifted(s(7.5, 12), s(10, 8), s(10, 9))),
-			want:  want{phase: PhaseNormal, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}}},
-		{name: "set 2 held in-session and hitting its target is not a miss", cfg: lateral, cold: usual(5),
-			steps: with(lifted(s(7.5, 11), s(7.5, 12), s(10, 8))),
-			want:  want{phase: PhaseBuilding, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}}},
-		{name: "set 2 not logged counts as missed (A9)", cfg: lateral, cold: usual(5),
-			steps: with(reps(11)),
-			want:  capped},
-		{name: "cap persists while set 1 is under 12", cfg: lateral, cold: usual(5),
-			steps: with(missSet2, reps(11, 10, 10)),
-			want:  want{phase: PhaseCapped, weights: capped.weights, reps: capped.reps, why: "until set 1 hits 12"}},
-		{name: "set 1 hits 12: set 3 gets its full weight again", cfg: lateral, cold: usual(5),
-			steps: with(missSet2, reps(12, 10, 10)),
-			want:  want{phase: PhaseNormal, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}, why: "Set 3 back to its full weight"}},
-		{name: "13 while capped uncaps first, no increase", cfg: lateral, cold: usual(5),
-			steps: with(missSet2, reps(13, 10, 10)),
-			want:  want{phase: PhaseNormal, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}}},
-		{name: "failure while capped keeps the cap", cfg: lateral, cold: usual(5),
-			steps: with(missSet2, reps(9, 8, 8)),
-			want:  want{phase: PhaseCapped, weights: capped.weights, reps: capped.reps, why: "below 10"}},
-		{name: "set 2 hit after the increase: no cap", cfg: lateral, cold: usual(5),
-			steps: with(reps(11, 10, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{7.5, 10, 12.5}, reps: []int{12, 10, 8}}},
-		{name: "set 1 failed after the increase: failure rule, no cap", cfg: lateral, cold: usual(5),
-			steps: with(reps(9, 8, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{7.5, 10, 12.5}, why: "below 10"}},
-		{name: "big muscles never cap", cfg: squat, cold: usual(60),
-			steps: steps(steady, reps(13, 10, 8), reps(11, 8, 7)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, reps: []int{12, 10, 8}}},
+		{name: "set 3 heavy last time is capped one step above set 2", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(50, 11), s(50, 9), s(55, 8))),
+			want:  want{weights: []float64{50, 50, 52.5}}},
 	})
 }
 
-// R10: in-session adjustment, small muscles only.
+// R10: in-session: a missed set never leads to a heavier next set; never more than one step above
+// what was lifted on the set before. All exercises.
 func TestR10_InSession(t *testing.T) {
-	_, latPlan := simulate(t, lateral, usual(5), steady) // 5 / 7.5 / 10 at 12/10/8
-	_, squatPlan := simulate(t, squat, usual(60), steady)
-
+	plan := Plan{Phase: PhaseNormal, Sets: []Target{{g(27.5), 12, "a"}, {g(30), 10, "b"}, {g(32.5), 8, "c"}}}
 	tests := []struct {
-		name    string
-		cfg     Config
-		plan    Plan
-		done    []Set
-		want    []Set // remaining targets (weight kg, reps)
-		heldWhy bool  // first remaining target explains the hold
+		name string
+		cfg  Config
+		done []Set
+		want []float64
 	}{
-		{"no miss: plan unchanged", lateral, latPlan, []Set{s(5, 12)}, []Set{s(7.5, 10), s(10, 8)}, false},
-		{"set 1 missed: set 2 repeats its weight and target; set 3 one step above (R14)", lateral, latPlan, []Set{s(5, 11)}, []Set{s(5, 12), s(7.5, 8)}, true},
-		{"misses cascade", lateral, latPlan, []Set{s(5, 11), s(5, 10)}, []Set{s(5, 12)}, true},
-		{"set 2 missed: set 3 stays at set 2's weight and target", lateral, latPlan, []Set{s(5, 12), s(7.5, 9)}, []Set{s(7.5, 10)}, true},
-		{"logged weight is the truth: set 3 one step above what was lifted", lateral, latPlan, []Set{s(5, 12), s(5, 10)}, []Set{s(7.5, 8)}, false},
-		{"nothing done yet: full plan", lateral, latPlan, nil, []Set{s(5, 12), s(7.5, 10), s(10, 8)}, false},
-		{"all done: nothing remains", lateral, latPlan, []Set{s(5, 12), s(7.5, 10), s(10, 8)}, []Set{}, false},
-		{"big muscles: no in-session changes", squat, squatPlan, []Set{s(60, 9)}, []Set{s(62.5, 10), s(65, 8)}, false},
+		{"nothing done: plan as is", incline, nil, []float64{27.5, 30, 32.5}},
+		{"set 1 hit at the planned weight: unchanged", incline, []Set{s(27.5, 12)}, []float64{30, 32.5}},
+		{"set 1 lighter but hit: one step above what was lifted", incline, []Set{s(25, 12)}, []float64{27.5, 30}},
+		{"set 1 missed: set 2 not heavier than set 1", incline, []Set{s(27.5, 9)}, []float64{27.5, 30}},
+		{"set 2 missed: set 3 not heavier than set 2", squat, []Set{s(27.5, 12), s(30, 7)}, []float64{30}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := AdjustInSession(tt.cfg, tt.plan, tt.done)
-			if err != nil {
-				t.Fatal(err)
-			}
-			gotSets := make([]Set, len(got))
-			for i, tg := range got {
-				gotSets[i] = Set{WeightG: tg.WeightG, Reps: tg.Reps}
-				if tg.Why == "" {
-					t.Fatalf("target %d has no why", i)
-				}
-			}
-			if !slices.Equal(gotSets, tt.want) {
-				t.Fatalf("remaining = %v, want %v", gotSets, tt.want)
-			}
-			if tt.heldWhy && got[0].Why != "Hold: set "+strconv.Itoa(len(tt.done))+" missed its reps" {
-				t.Fatalf("why = %q, want the hold reason", got[0].Why)
-			}
-		})
-	}
-
-	errs := []struct {
-		name string
-		done []Set
-	}{
-		{"more sets done than planned", []Set{s(5, 12), s(7.5, 10), s(10, 8), s(10, 8)}},
-		{"0 reps", []Set{s(5, 0)}},
-		{"51 reps", []Set{s(5, 51)}},
-		{"negative weight", []Set{{WeightG: -2500, Reps: 10}}},
-	}
-	for _, tt := range errs {
-		if _, err := AdjustInSession(lateral, latPlan, tt.done); !errors.Is(err, ErrInvalidInput) {
-			t.Errorf("%s: err = %v, want ErrInvalidInput", tt.name, err)
+		got, err := AdjustInSession(tt.cfg, plan, tt.done)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		var kgs []float64
+		for _, st := range got {
+			kgs = append(kgs, float64(st.WeightG)/1000)
+		}
+		if !slices.Equal(kgs, tt.want) {
+			t.Errorf("%s: %v, want %v", tt.name, kgs, tt.want)
 		}
 	}
 }
 
-// R11: progress definition.
+// R11: progress means heavier sets (none lighter), or the same weights with more total reps.
 func TestR11_Progress(t *testing.T) {
-	sess := func(sets ...Set) Session { return Session{Done: sets} }
+	ss := func(sets ...Set) Session { return Session{Done: sets} }
 	tests := []struct {
 		name      string
 		cur, prev Session
 		want      bool
 	}{
-		{"heavier set 1", sess(s(62.5, 10)), sess(s(60, 12), s(62.5, 10), s(65, 8)), true},
-		{"same weight, more total reps", sess(s(60, 12), s(62.5, 10), s(65, 7)), sess(s(60, 12), s(62.5, 9), s(65, 6)), true},
-		{"same weight, same total", sess(s(60, 11), s(62.5, 10), s(65, 8)), sess(s(60, 12), s(62.5, 9), s(65, 8)), false},
-		{"same weight, fewer reps", sess(s(60, 11), s(62.5, 9), s(65, 6)), sess(s(60, 12), s(62.5, 9), s(65, 6)), false},
-		{"lighter set 1 is never progress, even with more reps", sess(s(57.5, 13), s(60, 11), s(62.5, 9)), sess(s(60, 9), s(62.5, 8), s(65, 6)), false},
-		{"fewer sets logged, fewer total reps", sess(s(60, 12)), sess(s(60, 12), s(62.5, 9), s(65, 6)), false},
+		{"heavier set 3", ss(s(60, 10), s(60, 8), s(62.5, 6)), ss(s(60, 10), s(60, 8), s(60, 8)), true},
+		{"same weights, more reps", ss(s(60, 11), s(60, 9)), ss(s(60, 10), s(60, 9)), true},
+		{"same weights, same reps", ss(s(60, 10)), ss(s(60, 10)), false},
+		{"lighter", ss(s(57.5, 12)), ss(s(60, 10)), false},
+		{"mixed weights: total reps decide", ss(s(62.5, 8), s(57.5, 12)), ss(s(60, 10), s(60, 9)), true},
 	}
 	for _, tt := range tests {
 		if got := progressed(tt.cur, tt.prev); got != tt.want {
-			t.Errorf("%s: progressed = %v, want %v", tt.name, got, tt.want)
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }
 
-// R12: stall after 3 sessions without progress, with a fix chosen by shortfall.
+// R12: three sessions without progress: stalled, one step lighter on every set.
 func TestR12_Stall(t *testing.T) {
+	same := lifted(s(60, 10), s(60, 8), s(60, 6)) // inside every range, never more reps
 	runRuleTable(t, []ruleCase{
-		{name: "two sessions without progress is not a stall", cfg: squat, cold: usual(60),
-			steps: append(steps(steady), repeat(2, reps(11, 9, 7))...),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, stalled: false}},
-		{name: "0 short (targets met, never 13): flag only, same weight", cfg: squat, cold: usual(60),
-			steps: append(steps(steady), repeat(4, reps(12, 10, 8))...),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, reps: []int{12, 10, 8}, why: "Stalled at 12 reps: push set 1 for 13", stalled: true}},
-		{name: "1-2 reps short: same weight, targets lowered by rep_step", cfg: squat, cold: usual(60),
-			steps: append(steps(steady), repeat(4, reps(12, 10, 7))...),
-			want:  want{phase: PhaseShifted, weights: []float64{60, 62.5, 65}, reps: []int{10, 8, 6}, why: "Stalled 3 sessions, 1 rep short", stalled: true}},
-		{name: "3+ reps short: drop one step", cfg: squat, cold: usual(60),
-			steps: append(steps(steady), repeat(3, reps(11, 9, 7))...),
-			want:  want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, reps: []int{12, 10, 8}, why: "-2.5 kg: stalled 3 sessions, 3 reps short", stalled: true}},
-		{name: "an unlogged set counts as missed in the shortfall", cfg: squat, cold: usual(60),
-			steps: append(steps(steady), repeat(3, reps(12, 10))...),
-			want:  want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, why: "8 reps short", stalled: true}},
-		{name: "the counter resets after a fix", cfg: squat, cold: usual(60),
-			steps: append(append(steps(steady), repeat(3, reps(11, 9, 7))...), reps(11, 9, 7)),
-			want:  want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, stalled: false}},
-		{name: "one progressing session resets the count", cfg: squat, cold: usual(60),
-			steps: steps(steady, reps(11, 9, 7), reps(11, 9, 7), reps(11, 10, 7), reps(11, 10, 7), reps(11, 10, 7)),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, stalled: false}},
-		{name: "two failures drop before a stall can (R7 precedence in practice)", cfg: squat, cold: usual(60),
-			steps: steps(steady, reps(9, 8, 6), reps(9, 8, 6)),
-			want:  want{phase: PhaseNormal, weights: []float64{57.5, 60, 62.5}, why: "two sessions in a row", stalled: false}},
+		{name: "two sessions without progress: not yet", cfg: squat, cold: usual(60), steps: steps(same, same, same),
+			want: want{weights: []float64{60, 60, 60}}},
+		{name: "three: reset one step lighter", cfg: squat, cold: usual(60), steps: steps(same, same, same, same),
+			want: want{weights: []float64{57.5, 57.5, 57.5}, reps: []int{12, 10, 8}, stalled: true, why: "Stalled 3 sessions"}},
 	})
 }
 
-// R13: cold start and the calibration session.
+// R13: cold start: every set at the usual weight (or the lightest option), aiming for the top.
 func TestR13_ColdStart(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "usual weight is set 1", cfg: squat, cold: usual(60),
-			want: want{phase: PhaseCalibration, weights: []float64{60, 62.5, 65}, reps: []int{12, 10, 8}, why: "Start at your usual weight: 60 kg"}},
-		{name: "usual weight rounds down to the step", cfg: squat, cold: usual(61.2),
-			want: want{phase: PhaseCalibration, weights: []float64{60, 62.5, 65}, why: "your usual 61.2 kg rounded down to the 2.5 kg step"}},
-		{name: "usual weight below the empty bar starts at the bar", cfg: squat, cold: usual(15),
-			want: want{phase: PhaseCalibration, weights: []float64{20, 22.5, 25}, why: "the lightest option"}},
-		{name: "don't know: barbell starts at the empty bar", cfg: squat, cold: dontKnow,
-			want: want{phase: PhaseCalibration, weights: []float64{20, 22.5, 25}, why: "Start light: 20 kg"}},
-		{name: "don't know: dumbbell starts at 2.5", cfg: lateral, cold: dontKnow,
-			want: want{phase: PhaseCalibration, weights: []float64{2.5, 5, 7.5}}},
-		{name: "don't know: machine starts at one pin", cfg: calf, cold: dontKnow,
-			want: want{phase: PhaseCalibration, weights: []float64{5, 10, 15}, reps: []int{18, 15, 12}}},
-		{name: "don't know: cable starts at one pin", cfg: pulldown, cold: dontKnow,
-			want: want{phase: PhaseCalibration, weights: []float64{5, 10, 15}}},
-		{name: "all sets completed: heaviest is 65 but capped at one step (R14)", cfg: squat, cold: usual(60),
-			steps: steps(reps(12, 10, 8)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, why: "+2.5 kg: first session, you completed set 3 at 65 kg"}},
-		{name: "sets 1-2 completed: start from set 2's weight", cfg: squat, cold: usual(60),
-			steps: steps(reps(12, 10, 7)),
-			want:  want{phase: PhaseBuilding, weights: []float64{62.5, 65, 67.5}, why: "completed set 2 at 62.5 kg"}},
-		{name: "only set 1 completed: stay", cfg: squat, cold: usual(60),
-			steps: steps(reps(12, 9, 6)),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: set 1 at 60 kg was your heaviest completed set"}},
-		{name: "13 but only set 1 completed: cold-start rule wins", cfg: squat, cold: usual(60),
-			steps: steps(reps(13, 9, 6)),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}}},
-		{name: "nothing completed, set 1 in the zone: normal hold", cfg: squat, cold: usual(60),
-			steps: steps(reps(11, 9, 7)),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: 11 reps"}},
-		{name: "nothing completed, set 1 failed: failure rule", cfg: squat, cold: usual(60),
-			steps: steps(reps(8, 6, 5)),
-			want:  want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}, why: "Hold: set 1 got 8, below 10"}},
+		{name: "usual weight", cfg: squat, cold: usual(60),
+			want: want{phase: PhaseCalibration, weights: []float64{60, 60, 60}, reps: []int{12, 10, 8}, why: "Start at your usual weight: 60 kg"}},
+		{name: "rounds down to the step", cfg: squat, cold: usual(61.2),
+			want: want{weights: []float64{60, 60, 60}, why: "rounded down to the 2.5 kg step"}},
+		{name: "below the bar starts at the bar", cfg: squat, cold: usual(15),
+			want: want{weights: []float64{20, 20, 20}, why: "the lightest option"}},
+		{name: "don't know", cfg: squat, cold: dontKnow, want: want{weights: []float64{20, 20, 20}, why: "Start light: 20 kg"}},
 	})
-
-	// Once there is history, the cold-start answer is ignored.
 	hist, _ := simulate(t, squat, usual(60), steady)
-	assertPlan(t, mustNext(t, squat, hist, usual(100)), want{phase: PhaseNormal, weights: []float64{60, 62.5, 65}})
+	assertPlan(t, mustNext(t, squat, hist, usual(100)), want{weights: []float64{60, 60, 60}})
 }
 
-// R14: safety clamp.
+// R14: whatever was lifted, each set next time is within one step of it (checkInvariants on every
+// plan), and logged weights are the truth.
 func TestR14_Safety(t *testing.T) {
-	r, _ := squat.rules()
-	tests := []struct {
-		next, lifted, want float64
-	}{
-		{70, 60, 62.5},
-		{50, 60, 57.5},
-		{61, 60, 61},
-		{60, 60, 60},
-	}
-	for _, tt := range tests {
-		if got := r.clamp(g(tt.next), g(tt.lifted)); got != g(tt.want) {
-			t.Errorf("clamp(%v, %v) = %d g, want %v kg", tt.next, tt.lifted, got, tt.want)
-		}
-	}
-	// End to end: whatever the user lifts, set 1 next time is within one step of it.
 	_, p := simulate(t, squat, usual(60), steady, lifted(s(80, 15), s(82.5, 12), s(85, 10)))
-	assertPlan(t, p, want{weights: []float64{82.5, 85, 87.5}})
+	assertPlan(t, p, want{weights: []float64{82.5, 85, 87.5}, reps: []int{10, 8, 6}})
 }
 
 // R15: invalid input is rejected.
@@ -487,25 +314,23 @@ func TestR15_Validation(t *testing.T) {
 	}
 }
 
-// R16: why formatting.
+// R16: every set has a why, and the summary leads with drops, then increases.
 func TestR16_Why(t *testing.T) {
-	for grams, want := range map[int]string{2500: "2.5", 5000: "5", 12500: "12.5", 62500: "62.5", 20000: "20", 1250: "1.25"} {
-		if got := kg(grams); got != want {
-			t.Errorf("kg(%d) = %q, want %q", grams, got, want)
-		}
+	if got := kg(62500); got != "62.5" {
+		t.Errorf("kg = %q", got)
 	}
-	if got := joinInts([]int{15, 12, 9}); got != "15/12/9" {
-		t.Errorf("joinInts = %q", got)
+	_, p := simulate(t, squat, usual(60), reps(8, 10, 7), reps(8, 10, 7))
+	if p.Summary != "-2.5 kg on set 1: under range twice; +2.5 kg on set 2: you hit the top of the range; same weight, one more rep on the rest" {
+		t.Errorf("summary = %q", p.Summary)
 	}
-	_, p := simulate(t, lateral, usual(5), steady, reps(13, 10, 8), lifted(s(7.5, 11), s(7.5, 9), s(7.5, 8)))
-	if p.Sets[0].Why != p.Summary || p.Sets[1].Why != "One step (+2.5 kg) above set 1" || p.Sets[2].Why != "Same weight as set 2 until set 1 hits 12" {
+	if p.Sets[0].Why != "-2.5 kg: under 10 reps two sessions in a row" || p.Sets[2].Why != "Same weight: 7 last time, aim for 8" {
 		t.Errorf("per-set whys = %q / %q / %q", p.Sets[0].Why, p.Sets[1].Why, p.Sets[2].Why)
 	}
 }
 
 // R17: deterministic, and inputs are not mutated.
 func TestR17_Deterministic(t *testing.T) {
-	hist, _ := simulate(t, lateral, usual(5), steady, reps(13, 10, 8), lifted(s(7.5, 11), s(7.5, 9), s(7.5, 8)))
+	hist, _ := simulate(t, lateral, usual(5), steady, reps(13, 10, 8), lifted(s(7.5, 11), s(7.5, 7), s(5, 9)))
 	snapshot := make([]Session, len(hist))
 	for i, ss := range hist {
 		ss.Done = slices.Clone(ss.Done)

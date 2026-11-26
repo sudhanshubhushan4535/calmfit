@@ -3,7 +3,10 @@
 // confirmed, so nothing here is estimated or invented.
 package records
 
-import "sort"
+import (
+	"math"
+	"sort"
+)
 
 // Set is one logged working set (grams, reps).
 type Set struct {
@@ -140,3 +143,90 @@ func Streak(weeks []Week) int {
 }
 
 func met(w Week) bool { return w.Target > 0 && w.Done >= w.Target }
+
+// Strength comparison (D58). A set's strength score is its estimated one-rep max (Epley:
+// weight × (1 + reps/30)), so 25×12 and 27.5×10 compare fairly. Bodyweight sets (0 kg) score by
+// reps. Differences within ±SameBandPct are "same": one rep is noise, not a trend.
+
+// SameBandPct is the band treated as no change, in percent.
+const SameBandPct = 1.5
+
+// Trends.
+const (
+	TrendUp   = "up"
+	TrendSame = "same"
+	TrendDown = "down"
+)
+
+// Score is a set's strength score.
+func Score(s Set) float64 {
+	if s.WeightG <= 0 {
+		return float64(s.Reps)
+	}
+	return float64(s.WeightG) / 1000 * (1 + float64(s.Reps)/30)
+}
+
+// Best is the set with the highest score (the first one on a tie).
+func BestSet(sets []Set) (Set, float64) {
+	var best Set
+	score := -1.0
+	for _, s := range sets {
+		if sc := Score(s); sc > score {
+			best, score = s, sc
+		}
+	}
+	return best, score
+}
+
+// Volume is weight × reps summed, in kg·reps; an all-bodyweight session counts total reps.
+func Volume(sets []Set) float64 {
+	v, reps := 0.0, 0
+	for _, s := range sets {
+		v += float64(s.WeightG) / 1000 * float64(s.Reps)
+		reps += s.Reps
+	}
+	if v == 0 {
+		return float64(reps)
+	}
+	return v
+}
+
+// Change compares one exercise's session with its previous one.
+type Change struct {
+	PrevBest    Set     `json:"prev_best"`
+	CurBest     Set     `json:"cur_best"`
+	StrengthPct float64 `json:"strength_pct"` // change in best-set score, percent, 1 decimal
+	VolumePct   float64 `json:"volume_pct"`
+	Trend       string  `json:"trend"` // of strength
+}
+
+// pct is the change from a to b in percent, rounded to 1 decimal (0 when a is 0).
+func pct(a, b float64) float64 {
+	if a <= 0 {
+		return 0
+	}
+	return math.Round((b-a)/a*1000) / 10
+}
+
+// TrendOf classifies a percent change.
+func TrendOf(p float64) string {
+	switch {
+	case p > SameBandPct:
+		return TrendUp
+	case p < -SameBandPct:
+		return TrendDown
+	}
+	return TrendSame
+}
+
+// Compare returns cur against prev; nil if either has no sets.
+func Compare(prev, cur []Set) *Change {
+	if len(prev) == 0 || len(cur) == 0 {
+		return nil
+	}
+	pb, ps := BestSet(prev)
+	cb, cs := BestSet(cur)
+	c := &Change{PrevBest: pb, CurBest: cb, StrengthPct: pct(ps, cs), VolumePct: pct(Volume(prev), Volume(cur))}
+	c.Trend = TrendOf(c.StrengthPct)
+	return c
+}

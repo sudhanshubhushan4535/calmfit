@@ -10,6 +10,7 @@ import (
 
 // Seed-like configs covering every equipment type, both sizes, both movements and both schemes.
 var (
+	incline  = Config{ExerciseID: "Incline_Dumbbell_Press", Equipment: "dumbbell", Size: Big, Movement: Compound, Scheme: Standard, RepStep: 2, WeightStepG: 2500}
 	squat    = Config{ExerciseID: "Barbell_Squat", Equipment: "barbell", Size: Big, Movement: Compound, Scheme: Standard, RepStep: 2, WeightStepG: 2500}
 	calf     = Config{ExerciseID: "Seated_Calf_Raise", Equipment: "machine", Size: Big, Movement: Isolation, Scheme: HighRep, RepStep: 3, WeightStepG: 5000}
 	pulldown = Config{ExerciseID: "Close-Grip_Front_Lat_Pulldown", Equipment: "cable", Size: Big, Movement: Compound, Scheme: Standard, RepStep: 2, WeightStepG: 5000}
@@ -45,9 +46,8 @@ func reps(rs ...int) step {
 // lifted logs exactly these sets, whatever was prescribed.
 func lifted(ss ...Set) step { return func(Plan) []Set { return ss } }
 
-// steady is a calibration session where only set 1 is completed, leaving the exercise in the
-// normal phase at the starting weight (R13).
-var steady = reps(12, 9, 6)
+// steady is a session inside every set's range (no increase, no failure).
+var steady = reps(11, 9, 7)
 
 // simulate runs Next once per step, logging each session, and returns the final Next plan.
 // Every plan is checked against the invariants that must always hold.
@@ -71,7 +71,7 @@ func mustNext(t *testing.T, cfg Config, hist []Session, cold ColdStart) Plan {
 	return p
 }
 
-// checkInvariants enforces R1/R3/R14/R16 on every plan the engine produces.
+// checkInvariants enforces R1/R9/R14/R16 on every plan the engine produces.
 func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 	t.Helper()
 	r, err := cfg.rules()
@@ -84,20 +84,24 @@ func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 	if p.Summary == "" {
 		t.Fatalf("plan has no summary: %+v", p)
 	}
+	top, bottom := r.ranges()
 	for i, st := range p.Sets {
 		if st.Why == "" {
 			t.Fatalf("set %d has no why: %+v", i+1, p)
 		}
-		if i > 0 {
-			if d := st.WeightG - p.Sets[i-1].WeightG; d < 0 || d > r.step {
-				t.Fatalf("set %d rises %d g over set %d; must be 0..%d (R3/R14): %+v", i+1, d, i, r.step, p.Sets)
-			}
+		if st.Reps < bottom[i] || st.Reps > top[i] {
+			t.Fatalf("set %d targets %d reps, outside its range %d–%d (R1): %+v", i+1, st.Reps, bottom[i], top[i], p.Sets)
+		}
+		if i > 0 && st.WeightG > p.Sets[i-1].WeightG+r.step {
+			t.Fatalf("set %d is more than one step above set %d (R9): %+v", i+1, i, p.Sets)
 		}
 	}
 	if len(hist) > 0 {
-		lastW := hist[len(hist)-1].Done[0].WeightG
-		if d := p.Sets[0].WeightG - lastW; d > r.step || d < -r.step {
-			t.Fatalf("set 1 moved %d g from last lifted %d g; max one step %d (R14)", d, lastW, r.step)
+		last := hist[len(hist)-1]
+		for k, done := range last.Done {
+			if d := p.Sets[k].WeightG - done.WeightG; d > r.step || d < -r.step {
+				t.Fatalf("set %d moved %d g from the %d g lifted on it; max one step %d (R14)", k+1, d, done.WeightG, r.step)
+			}
 		}
 	}
 }

@@ -4,13 +4,13 @@
 // Every set goes through the pending queue and is flushed in order, because the server only accepts
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
-import { el, screen, stepper, toast, showError, busy, thumb, ring } from '../ui.js';
-import { kg, dayName, stepReps, friendly, setLabel } from '../format.js';
+import { el, screen, stepper, toast, showError, busy, ring } from '../ui.js';
+import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
-import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory } from './sheets.js';
+import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
 import { rxLabel } from './overview.js';
 
 let st = null; // {app, wo, queue, drafts, flushing, finishArmed, rest, last}
@@ -227,10 +227,21 @@ const MODE = { auto: 'Auto progression', custom: 'Your sets × reps', manual: 'Y
 function lastLine(ex) {
   const span = el('span', { class: 'last-val' }, st.last.has(ex.id) ? st.last.get(ex.id) || 'First time' : '…');
   if (!st.last.has(ex.id)) {
-    loadHistory(ex.id).then(h => { st.last.set(ex.id, lastTimeLine(h)); span.textContent = st.last.get(ex.id) || 'First time'; })
+    loadHistory(ex.id).then(h => {
+      st.last.set(ex.id, lastTimeLine(h));
+      st.lastSets.set(ex.id, h.sessions[0] ? h.sessions[0].sets : null);
+      span.textContent = st.last.get(ex.id) || 'First time';
+      if (ex.sets.length && st.lastSets.get(ex.id)) render(); // show "vs last time" once it's known
+    })
       .catch(() => { span.textContent = '–'; });
   }
   return el('div', { class: 'last-time' }, icon('history', 15), el('span', { class: 'muted' }, 'Last time'), span);
+}
+
+// vsLine compares the sets logged so far with last time's (D58); nothing until a set is logged.
+function vsLine(ex) {
+  const chip = trendChip(compareSets(st.lastSets.get(ex.id), ex.sets));
+  return chip ? el('div', { class: 'trend-row' }, el('span', { class: 'trend-chip t-' + chip.trend }, chip.text), el('span', { class: 'muted tiny' }, 'vs last time')) : null;
 }
 
 function exerciseCard(ex, i) {
@@ -239,7 +250,7 @@ function exerciseCard(ex, i) {
   const allDone = doneSets === n;
   const card = el('section', { class: 'card exercise' + (allDone ? ' complete' : '') },
     el('div', { class: 'ex-head' },
-      thumb(ex, 48),
+      thumbLink(ex, 48),
       el('div', { class: 'ex-title' },
         el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
         el('h2', {}, ex.name),
@@ -252,7 +263,8 @@ function exerciseCard(ex, i) {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }
       }) }, icon('later', 16), 'Do later')),
-    lastLine(ex));
+    lastLine(ex),
+    vsLine(ex));
   if (ex.needs_usual_weight) {
     card.append(coldStart(ex));
     return card;
@@ -315,7 +327,7 @@ function render() {
 
 export default async function workout(app) {
   const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
-  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, restOff: [], last: new Map() };
+  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, restOff: [], last: new Map(), lastSets: new Map() };
   try {
     st.rest = JSON.parse(sessionStorage.getItem(REST_KEY()) || 'null');
     st.restOff = JSON.parse(sessionStorage.getItem(REST_OFF_KEY()) || '[]');

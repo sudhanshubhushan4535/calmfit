@@ -124,7 +124,7 @@ func TestStallFromRealSessions(t *testing.T) {
 				t.Fatalf("after session %d: stalled=%v no_progress=%d, want false/%d", i+1, nextPlan.Stalled, nextPlan.NoProgress, i)
 			}
 		case 3:
-			if !nextPlan.Stalled || !strings.Contains(nextPlan.Summary, "stalled 3 sessions") || nextPlan.Sets[0].WeightG != 57500 {
+			if !nextPlan.Stalled || !strings.Contains(nextPlan.Summary, "Stalled 3 sessions") || nextPlan.Sets[0].WeightG != 57500 {
 				t.Fatalf("after session 4: %+v, want a stall with a one-step drop to 57.5 kg", *nextPlan)
 			}
 		}

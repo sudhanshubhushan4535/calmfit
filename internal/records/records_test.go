@@ -82,3 +82,29 @@ func TestStreakIsForgiving(t *testing.T) {
 		}
 	}
 }
+
+func TestStrengthComparison(t *testing.T) {
+	// The real incline sessions: best set 27.5×10 both times → strength the same; volume a bit lower.
+	prev := []Set{s(27500, 10), s(27500, 7), s(25000, 10)}
+	cur := []Set{s(25000, 12), s(27500, 10), s(25000, 5)}
+	c := Compare(prev, cur)
+	if c.Trend != TrendSame || c.StrengthPct != 0 || c.CurBest != s(27500, 10) || c.VolumePct != -2.4 {
+		t.Fatalf("incline: %+v", c)
+	}
+	// 25×12 scores 35.0, 27.5×10 scores 36.7: the heavier set is better even with fewer reps.
+	if c := Compare([]Set{s(25000, 12)}, []Set{s(27500, 10)}); c.Trend != TrendUp || c.StrengthPct != 4.8 {
+		t.Fatalf("heavier: %+v", c)
+	}
+	if c := Compare([]Set{s(60000, 10)}, []Set{s(57500, 8)}); c.Trend != TrendDown {
+		t.Fatalf("lighter: %+v", c)
+	}
+	if c := Compare([]Set{s(60000, 10)}, []Set{s(60000, 11)}); c.Trend != TrendUp {
+		t.Fatalf("one more rep at 60: %+v", c) // +3.0%
+	}
+	if c := Compare([]Set{s(0, 15)}, []Set{s(0, 15), s(0, 12)}); c.Trend != TrendSame || c.VolumePct != 80 {
+		t.Fatalf("bodyweight: %+v", c)
+	}
+	if Compare(nil, cur) != nil || Compare(prev, nil) != nil {
+		t.Fatal("no comparison without both sessions")
+	}
+}

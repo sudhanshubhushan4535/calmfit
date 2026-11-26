@@ -2,6 +2,8 @@ package progression
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -75,172 +77,200 @@ func Next(cfg Config, history []Session, cold ColdStart) (Plan, error) {
 	if err := validateHistory(history); err != nil {
 		return Plan{}, err
 	}
-	var d decision
 	if len(history) == 0 {
-		if d, err = r.coldStart(cold); err != nil {
-			return Plan{}, err
-		}
-	} else {
-		last := history[len(history)-1]
-		var prev *Session
-		if len(history) >= 2 {
-			prev = &history[len(history)-2]
-		}
-		d = r.decide(last, prev)
+		return r.coldStart(cold)
 	}
-	return r.build(d), nil
+	last := history[len(history)-1]
+	var prev *Session
+	if len(history) >= 2 {
+		prev = &history[len(history)-2]
+	}
+	return r.next(last, prev), nil
 }
 
-type decision struct {
-	weight     int
-	phase      Phase
-	summary    string
-	stalled    bool
-	failStreak int
-	noProgress int
+// ranges are each set's rep range (R1): top is the scheme's target, bottom is top − rep_step.
+func (r rules) ranges() (top, bottom []int) {
+	top = r.targets(false)
+	bottom = make([]int, len(top))
+	for i, t := range top {
+		bottom[i] = t - r.repStep
+	}
+	return top, bottom
 }
 
-func (r rules) coldStart(c ColdStart) (decision, error) {
-	if c.DontKnow {
-		return decision{weight: r.lightest, phase: PhaseCalibration,
-			summary: fmt.Sprintf("Start light: %s kg is the lightest option", kg(r.lightest))}, nil
-	}
-	if c.UsualWeightG <= 0 {
-		return decision{}, fmt.Errorf("%w: cold start needs a usual weight > 0 or \"don't know\"", ErrInvalidInput)
-	}
-	w := c.UsualWeightG / r.step * r.step
-	why := fmt.Sprintf("Start at your usual weight: %s kg", kg(w))
+// coldStart: every set at the usual weight (or the lightest option), aiming for the top (R13).
+func (r rules) coldStart(c ColdStart) (Plan, error) {
+	var w int
+	var why string
 	switch {
-	case w < r.lightest:
+	case c.DontKnow:
 		w = r.lightest
-		why = fmt.Sprintf("Start at %s kg: the lightest option", kg(w))
-	case w != c.UsualWeightG:
-		why = fmt.Sprintf("Start at %s kg: your usual %s kg rounded down to the %s kg step", kg(w), kg(c.UsualWeightG), kg(r.step))
+		why = fmt.Sprintf("Start light: %s kg is the lightest option", kg(w))
+	case c.UsualWeightG <= 0:
+		return Plan{}, fmt.Errorf("%w: cold start needs a usual weight > 0 or \"don't know\"", ErrInvalidInput)
+	default:
+		w = c.UsualWeightG / r.step * r.step
+		why = fmt.Sprintf("Start at your usual weight: %s kg", kg(w))
+		switch {
+		case w < r.lightest:
+			w = r.lightest
+			why = fmt.Sprintf("Start at %s kg: the lightest option", kg(w))
+		case w != c.UsualWeightG:
+			why = fmt.Sprintf("Start at %s kg: your usual %s kg rounded down to the %s kg step", kg(w), kg(c.UsualWeightG), kg(r.step))
+		}
 	}
-	return decision{weight: w, phase: PhaseCalibration, summary: why}, nil
+	top, _ := r.ranges()
+	sets := make([]Target, SetsPerExercise)
+	for i := range sets {
+		sets[i] = Target{WeightG: w, Reps: top[i], Why: why}
+	}
+	return Plan{Phase: PhaseCalibration, Sets: sets, Warmups: r.warmups(w), Summary: why}, nil
 }
 
-// decide applies R5–R14 to the last logged session. Order follows R16's priority.
-func (r rules) decide(last Session, prev *Session) decision {
-	w := last.Done[0].WeightG // logged weight is the truth (R14)
-	reps1 := last.Done[0].Reps
-	floor := r.top - r.repStep // bottom of the hold zone; below it is a failure (R7)
-	failed := reps1 < floor
+// setOutcome is what happened to one set and what comes next for it.
+type setOutcome int
 
-	failStreak := 0
-	if failed {
-		failStreak = last.Plan.FailStreak + 1
-	}
+const (
+	outHold setOutcome = iota // inside the range: same weight, one more rep (R6)
+	outUp                     // top of the range: one step up (R5)
+	outFail                   // below the range: same weight (R7)
+	outDrop                   // below the range twice at the same weight: one step down (R7)
+	outNew                    // not logged last time: follows the set before it (R8)
+)
+
+// next applies R3–R14: each set's next weight comes from what was lifted on that set last time.
+func (r rules) next(last Session, prev *Session) Plan {
+	top, bottom := r.ranges()
 	noProgress := 0
 	if prev != nil && !progressed(last, *prev) {
 		noProgress = last.Plan.NoProgress + 1
 	}
 
-	// hold keeps the weight and the counters; change resets the no-progress counter (R12).
-	hold := func(phase Phase, why string) decision {
-		return decision{weight: w, phase: phase, summary: why, failStreak: failStreak, noProgress: noProgress}
-	}
-	change := func(next int, phase Phase, why string) decision {
-		return decision{weight: r.clamp(next, w), phase: phase, summary: why, failStreak: failStreak}
-	}
-	drop := func(reason string, stalled bool) decision {
-		next := w - r.step
-		if next < r.lightest {
-			next = min(w, r.lightest) // never below the lightest option (R7)
-		}
-		why := fmt.Sprintf("-%s kg: %s", kg(w-next), reason)
-		if next == w {
-			why = fmt.Sprintf("Hold at %s kg, the lightest option: %s", kg(w), reason)
-		}
-		return decision{weight: next, phase: PhaseNormal, summary: why, stalled: stalled}
-	}
+	sets := make([]Target, SetsPerExercise)
+	outs := make([]setOutcome, SetsPerExercise)
 
-	phase := last.Plan.Phase
-
-	// R13: after calibration, start from the heaviest completed set, at most one step up (R14).
-	if phase == PhaseCalibration {
-		heaviest, setNo := 0, 0
-		for i, s := range last.Done {
-			if s.Reps >= last.Plan.Sets[i].Reps && s.WeightG > heaviest {
-				heaviest, setNo = s.WeightG, i+1
-			}
-		}
-		if heaviest > 0 {
-			next := r.clamp(heaviest, w)
-			switch {
-			case next > w:
-				return change(next, PhaseBuilding, fmt.Sprintf("+%s kg: first session, you completed set %d at %s kg", kg(next-w), setNo, kg(heaviest)))
-			case next < w:
-				return change(next, PhaseNormal, fmt.Sprintf("-%s kg: first session, your heaviest completed set was %s kg", kg(w-next), kg(heaviest)))
-			}
-			return change(w, PhaseNormal, fmt.Sprintf("Hold: set %d at %s kg was your heaviest completed set", setNo, kg(heaviest)))
-		}
-		phase = PhaseNormal // nothing completed: normal rules apply
-	}
-
-	// R12: stall.
+	// R12: three sessions without progress: one step lighter on every set, build back up.
 	if noProgress >= 3 {
-		short := shortfall(last)
+		for k := range sets {
+			w := r.liftedOn(last, sets, k)
+			nw := max(w-r.step, r.lightest)
+			if nw > w {
+				nw = w
+			}
+			if k > 0 && nw > sets[k-1].WeightG+r.step {
+				nw = sets[k-1].WeightG + r.step
+			}
+			sets[k] = Target{WeightG: nw, Reps: top[k], Why: "Reset: one step lighter, build back up"}
+		}
+		why := fmt.Sprintf("Stalled 3 sessions: -%s kg on every set, then build back up", kg(r.step))
+		return Plan{Phase: PhaseNormal, Sets: sets, Warmups: r.warmups(sets[0].WeightG), Summary: why, Stalled: true}
+	}
+
+	for k := range sets {
+		if k >= len(last.Done) { // R8: not logged last time
+			w := sets[k-1].WeightG
+			sets[k] = Target{WeightG: w, Reps: bottom[k], Why: fmt.Sprintf("Not done last time: same weight as set %d", k)}
+			outs[k] = outNew
+			continue
+		}
+		w, got := last.Done[k].WeightG, last.Done[k].Reps
+		var t Target
 		switch {
-		case short == 0:
-			d := hold(phase, fmt.Sprintf("Stalled at %d reps: push set 1 for %d", reps1, r.top+1))
-			d.stalled, d.noProgress = true, 0
-			return d
-		case short <= 2:
-			d := change(w, PhaseShifted, fmt.Sprintf("Stalled 3 sessions, %s short: same weight, targets %s", plural(short, "rep"), joinInts(r.targets(true))))
-			d.stalled = true
-			return d
-		default:
-			return drop(fmt.Sprintf("stalled 3 sessions, %s short", plural(short, "rep")), true)
+		case got >= top[k]: // R5
+			t = Target{WeightG: w + r.step, Reps: bottom[k],
+				Why: fmt.Sprintf("+%s kg: %d reps hit the top of %d–%d", kg(r.step), got, bottom[k], top[k])}
+			outs[k] = outUp
+		case got >= bottom[k]: // R6
+			t = Target{WeightG: w, Reps: min(top[k], got+1), Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, min(top[k], got+1))}
+			outs[k] = outHold
+		default: // R7
+			twice := prev != nil && k < len(prev.Done) && prev.Done[k].WeightG == w && prev.Done[k].Reps < bottom[k]
+			if twice && w-r.step >= r.lightest {
+				t = Target{WeightG: w - r.step, Reps: bottom[k],
+					Why: fmt.Sprintf("-%s kg: under %d reps two sessions in a row", kg(r.step), bottom[k])}
+				outs[k] = outDrop
+			} else {
+				t = Target{WeightG: w, Reps: bottom[k], Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, bottom[k])}
+				outs[k] = outFail
+			}
 		}
-	}
-
-	// R7: failure.
-	if failed {
-		if failStreak >= 2 {
-			return drop(fmt.Sprintf("set 1 was under %d reps two sessions in a row", floor), false)
+		// R9: never more than one step above the set before it.
+		if k > 0 && t.WeightG > sets[k-1].WeightG+r.step {
+			t.WeightG = sets[k-1].WeightG + r.step
+			t.Why = fmt.Sprintf("At most one step (+%s kg) above set %d", kg(r.step), k)
 		}
-		return hold(phase, fmt.Sprintf("Hold: set 1 got %d, below %d", reps1, floor))
+		sets[k] = t
 	}
-
-	// R8/R9: build back before any increase.
-	switch phase {
-	case PhaseShifted:
-		if reps1 >= r.top {
-			return change(w, PhaseNormal, fmt.Sprintf("Same weight, back to %s: set 1 hit %d", joinInts(r.targets(false)), reps1))
-		}
-		return hold(PhaseShifted, fmt.Sprintf("Hold: build set 1 back to %d at this weight", r.top))
-	case PhaseCapped:
-		if reps1 >= r.top {
-			return change(w, PhaseNormal, fmt.Sprintf("Set 3 back to its full weight: set 1 hit %d", reps1))
-		}
-		return hold(PhaseCapped, fmt.Sprintf("Hold: set 3 stays at set 2's weight until set 1 hits %d", r.top))
-	}
-
-	// R5: increase.
-	if reps1 > r.top {
-		return change(w+r.step, PhaseBuilding, fmt.Sprintf("+%s kg: you hit %d reps last time", kg(r.step), reps1))
-	}
-
-	holdWhy := fmt.Sprintf("Hold: %d reps on set 1; hit %d to go up", reps1, r.top+1)
-	if phase == PhaseBuilding {
-		switch {
-		case r.cfg.Size == Big && reps1 == floor: // R8
-			return change(w, PhaseShifted, fmt.Sprintf("Same weight, targets %s: set 1 reached only %d after the increase", joinInts(r.targets(true)), reps1))
-		case r.cfg.Size == Small && reps1 < r.top && set2Missed(last): // R9 (A17b): only while set 1 is below the top
-			return change(w, PhaseCapped, "Same weights, but set 3 stays at set 2's weight: set 2 missed after the increase")
-		case reps1 < r.top:
-			return hold(PhaseBuilding, holdWhy)
-		}
-	}
-	return hold(PhaseNormal, holdWhy) // R6
+	return Plan{Phase: PhaseNormal, Sets: sets, Warmups: r.warmups(sets[0].WeightG), Summary: summarize(r, outs), NoProgress: noProgress}
 }
 
-// progressed reports whether cur beat prev (R11): heavier set 1, or same set 1 and more total reps.
+// liftedOn is the weight lifted on set k last time, or the set before it if k wasn't logged.
+func (r rules) liftedOn(last Session, sets []Target, k int) int {
+	if k < len(last.Done) {
+		return last.Done[k].WeightG
+	}
+	return sets[k-1].WeightG
+}
+
+// summarize is the plan's one-line why (R16): drops first, then increases, then holds.
+func summarize(r rules, outs []setOutcome) string {
+	pick := func(o setOutcome) []int {
+		var ks []int
+		for k, x := range outs {
+			if x == o {
+				ks = append(ks, k+1)
+			}
+		}
+		return ks
+	}
+	var parts []string
+	if d := pick(outDrop); len(d) > 0 {
+		parts = append(parts, fmt.Sprintf("-%s kg on %s: under range twice", kg(r.step), setList(d)))
+	}
+	if u := pick(outUp); len(u) > 0 {
+		parts = append(parts, fmt.Sprintf("+%s kg on %s: you hit the top of the range", kg(r.step), setList(u)))
+	}
+	if len(parts) == 0 {
+		if len(pick(outFail)) == len(outs) {
+			return "Same weights: a tough session, aim for the bottom of each range"
+		}
+		return "Same weights: add a rep on each set"
+	}
+	if len(pick(outHold))+len(pick(outFail)) > 0 {
+		parts = append(parts, "same weight, one more rep on the rest")
+	}
+	return strings.Join(parts, "; ")
+}
+
+func setList(ks []int) string {
+	if len(ks) == 1 {
+		return fmt.Sprintf("set %d", ks[0])
+	}
+	s := make([]string, len(ks))
+	for i, k := range ks {
+		s[i] = strconv.Itoa(k)
+	}
+	return "sets " + strings.Join(s[:len(s)-1], ", ") + " and " + s[len(s)-1]
+}
+
+// progressed reports whether cur beat prev (R11): any set heavier than the same set last time with
+// none lighter, or the same weights and more total reps.
 func progressed(cur, prev Session) bool {
-	cw, pw := cur.Done[0].WeightG, prev.Done[0].WeightG
-	if cw != pw {
-		return cw > pw
+	heavier, lighter := false, false
+	n := min(len(cur.Done), len(prev.Done))
+	for k := range n {
+		switch {
+		case cur.Done[k].WeightG > prev.Done[k].WeightG:
+			heavier = true
+		case cur.Done[k].WeightG < prev.Done[k].WeightG:
+			lighter = true
+		}
+	}
+	if heavier && !lighter {
+		return true
+	}
+	if lighter && !heavier {
+		return false
 	}
 	return totalReps(cur.Done) > totalReps(prev.Done)
 }
@@ -251,53 +281,6 @@ func totalReps(sets []Set) int {
 		n += s.Reps
 	}
 	return n
-}
-
-// shortfall is the reps missed against the prescribed targets; unlogged sets count as 0 (R12).
-func shortfall(s Session) int {
-	short := 0
-	for i, t := range s.Plan.Sets {
-		done := 0
-		if i < len(s.Done) {
-			done = s.Done[i].Reps
-		}
-		short += max(0, t.Reps-done)
-	}
-	return short
-}
-
-func set2Missed(s Session) bool {
-	return len(s.Done) < 2 || s.Done[1].Reps < s.Plan.Sets[1].Reps
-}
-
-// build turns a decision into per-set targets, warm-ups and reasons (R3, R4, R9, R16).
-func (r rules) build(d decision) Plan {
-	reps := r.targets(d.phase == PhaseShifted)
-	weights := []int{d.weight, d.weight + r.step, d.weight + 2*r.step}
-	if d.phase == PhaseCapped {
-		weights[2], reps[2] = weights[1], reps[1]
-	}
-	sets := make([]Target, SetsPerExercise)
-	for i := range sets {
-		why := d.summary
-		switch {
-		case i == 0:
-		case d.phase == PhaseCapped && i == 2:
-			why = fmt.Sprintf("Same weight as set 2 until set 1 hits %d", r.top)
-		default:
-			why = fmt.Sprintf("One step (+%s kg) above set %d", kg(r.step), i)
-		}
-		sets[i] = Target{WeightG: weights[i], Reps: reps[i], Why: why}
-	}
-	return Plan{
-		Phase:      d.phase,
-		Sets:       sets,
-		Warmups:    r.warmups(d.weight),
-		Summary:    d.summary,
-		Stalled:    d.stalled,
-		FailStreak: d.failStreak,
-		NoProgress: d.noProgress,
-	}
 }
 
 func validateSet(where string, s Set) error {

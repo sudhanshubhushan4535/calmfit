@@ -143,7 +143,7 @@ test('rest timer is a deadline: counts down, adjusts, never negative', () => {
   assert.equal(timer.clock(5), '0:05');
 });
 
-import { estimateMinutes, plannedSets, duration, volume, weekLine, streakLine, doneMessage, recordLine, shortDate, setLabel } from './static/app/format.js';
+import { estimateMinutes, plannedSets, duration, volume, weekLine, streakLine, recordLine, shortDate, setLabel } from './static/app/format.js';
 test('workout overview: planned sets and a simple duration estimate', () => {
   const exs = [{ planned_sets: 3, rest_s: 120 }, { planned_sets: 4, rest_s: 60 }];
   assert.equal(plannedSets(exs), 7);
@@ -166,9 +166,6 @@ test('weekly target copy is forgiving', () => {
 });
 
 test('completion copy, records and dates', () => {
-  assert.match(doneMessage({ completion_pct: 40 }, []), /showed up/);
-  assert.match(doneMessage({ completion_pct: 100 }, []), /Every set done/);
-  assert.match(doneMessage({ completion_pct: 50 }, [{}]), /personal record/);
   assert.equal(recordLine({ kind: 'heaviest', weight_g: 27500, reps: 6, prev_best: { weight_g: 25000, reps: 8 } }), 'Heaviest ever: 27.5 kg × 6 (was 25 kg)');
   assert.equal(recordLine({ kind: 'reps_at_weight', weight_g: 0, reps: 18, prev_best: { weight_g: 0, reps: 15 } }), 'Bodyweight: 18 reps (best was 15)');
   assert.equal(shortDate('2026-11-26'), 'Nov 26');
@@ -184,4 +181,32 @@ test('skipping the rest turns the timer off for that exercise only', () => {
   assert.deepEqual(off, ['Barbell_Squat']);
   assert.equal(timer.isOff(off, 'Barbell_Squat'), true);
   assert.equal(timer.isOff(off, 'Leg_Extensions'), false, 'the next exercise keeps its timer');
+});
+
+import { score, compareSets, trendChip, headline, trendOf } from './static/app/format.js';
+test('strength vs last time: fair across weights and reps, short and kind', () => {
+  // The real incline sessions: best set 27.5×10 both times.
+  const prev = [{ weight_g: 27500, reps: 10 }, { weight_g: 27500, reps: 7 }, { weight_g: 25000, reps: 10 }];
+  const cur = [{ weight_g: 25000, reps: 12 }, { weight_g: 27500, reps: 10 }, { weight_g: 25000, reps: 5 }];
+  const c = compareSets(prev, cur);
+  assert.equal(c.trend, 'same');
+  assert.deepEqual(trendChip(c), { trend: 'same', text: '= Same as last time' });
+  assert.ok(score({ weight_g: 27500, reps: 10 }) > score({ weight_g: 25000, reps: 12 }));
+  const up = compareSets([{ weight_g: 25000, reps: 12 }], [{ weight_g: 27500, reps: 10 }]);
+  assert.equal(up.strength_pct, 4.8);
+  assert.equal(trendChip(up).text, '↑ +4.8%');
+  const down = compareSets([{ weight_g: 60000, reps: 10 }], [{ weight_g: 57500, reps: 8 }]);
+  assert.match(trendChip(down).text, /^↓ \d/);
+  assert.doesNotMatch(trendChip(down).text, /fail|bad|weak/i);
+  assert.equal(compareSets([], cur), null);
+  assert.equal(trendOf(1.4), 'same');
+});
+
+test('completion headline: strength first, one line', () => {
+  const ex = (name, trend, strength_pct) => ({ name, vs_last: { trend, strength_pct } });
+  assert.deepEqual(headline([ex('Incline', 'up', 3.6), ex('Fly', 'up', 1.9), ex('Press', 'same', 0)]), { title: '2 lifts stronger', sub: 'Incline +3.6%' });
+  assert.equal(headline([ex('Incline', 'up', 3.6), ex('Fly', 'down', -4)]).title, '1 stronger · 1 lower');
+  assert.equal(headline([ex('Incline', 'same', 0)]).title, 'Strength held');
+  assert.equal(headline([ex('Incline', 'down', -3)]).title, 'A lighter day');
+  assert.equal(headline([{ name: 'New' }]).title, 'Baseline set');
 });

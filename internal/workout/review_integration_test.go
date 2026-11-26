@@ -65,8 +65,10 @@ func TestWeeklyReview(t *testing.T) {
 	if r.WeekStart != config.WeekStart(today).Format(time.DateOnly) || r.Done != 3 || r.Planned != 3 {
 		t.Fatalf("this week: %+v", r)
 	}
-	if len(r.WentUp) != 1 || r.WentUp[0].ExerciseID != inclinePress ||
-		r.WentUp[0].From != (review.Set{WeightG: 20000, Reps: 10}) || r.WentUp[0].To != (review.Set{WeightG: 22500, Reps: 8}) {
+	// Incline went up by hand; the pulldown hit 12 (the top of its range) and went up a step (R5).
+	if len(r.WentUp) != 2 || r.WentUp[0].ExerciseID != inclinePress ||
+		r.WentUp[0].From != (review.Set{WeightG: 20000, Reps: 10}) || r.WentUp[0].To != (review.Set{WeightG: 22500, Reps: 8}) ||
+		r.WentUp[1].ExerciseID != pulldown {
 		t.Fatalf("went up = %+v", r.WentUp)
 	}
 	if len(r.Stalled) != 1 || r.Stalled[0].ExerciseID != squat {

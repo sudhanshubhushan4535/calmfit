@@ -945,3 +945,36 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** The pilot asked for a polished, premium feel benchmarked on AnatolyFit's visual quality
   without copying its identity, and for a simpler product than it. Checked at 390 × 844 in headless
   Chrome in both colour schemes.
+
+### D58. Per-set progression, and "vs last time"
+- **Choice:**
+  - **Engine:** CalmFit auto now progresses **each set on its own** from what was actually lifted
+    on that set last session. Each set has a rep range (10–12 / 8–10 / 6–8, high-rep 15–18 / 12–15
+    / 9–12):
+    - top of the range → +1 step, aiming for the bottom;
+    - inside the range → same weight, one more rep;
+    - below it → same weight; below it twice at the same weight → −1 step.
+
+    No set is more than one step above the one before it. In-session, for every exercise, a set
+    that missed its reps never leads to a heavier next set. A stall (3 sessions without progress)
+    resets every set one step lighter. This replaces "set 1 decides, sets ascend one step each" and
+    the building/shifted/capped phases (`docs/progression.md` R1–R16). Old stored plans stay valid
+    history.
+  - **Feedback:** strength per exercise is the best set's estimated one-rep max (Epley,
+    w × (1 + r/30); bodyweight sets score by reps), compared with the previous session of that
+    exercise from any routine. ±1.5% is "same".
+    - **Display (user decision: strength leads, nothing crowded):** the completion screen's
+      headline is the strength result ("2 lifts stronger" + the biggest gain, "Strength held", "A
+      lighter day", or "Baseline set"), then only duration · sets · volume as small stats, records
+      when set, the week, and per exercise a ↑/=/↓ chip with the next targets and why.
+    - The completion summary shows it per exercise, plus a day roll-up (stronger / same / lower
+      count, and volume vs the last workout of the same routine day) over the exercises done in
+      both, with set counts when they differ.
+    - The workout card shows it live once a set is logged. The history sheet shows the trend over
+      the last 4 sessions.
+    - Drops are worded kindly and never as failure.
+- **Why:** The pilot user logged 27.5×10 · 27.5×7 · 25×10 and was told 27.5 · 30 · 32.5: sets 2–3
+  ignored what happened, and the fixed ascent prescribed weights never lifted. They also had no way
+  to tell whether a session was a gain, a hold or an off day. Per-set double progression is what
+  lifters do by hand. A one-rep-max estimate makes different weight × rep sets comparable, where
+  volume alone would reward simply doing more sets.

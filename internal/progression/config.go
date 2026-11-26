@@ -144,8 +144,3 @@ func (r rules) targets(shifted bool) []int {
 	t, _ := Targets(r.cfg.Scheme, r.repStep, shifted)
 	return t
 }
-
-// clamp keeps a new set-1 weight within one step of what was actually lifted (R14).
-func (r rules) clamp(next, lifted int) int {
-	return max(min(next, lifted+r.step), lifted-r.step)
-}

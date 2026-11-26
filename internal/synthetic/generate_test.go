@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,7 +173,7 @@ func TestGeneratedProgressionIsRealistic(t *testing.T) {
 		for _, w := range u.Workouts {
 			for _, e := range w.Exercises {
 				sessions++
-				if e.Plan.Phase == progression.PhaseBuilding {
+				if strings.Contains(e.Plan.Summary, "+") { // some set went up a step (R5)
 					increases++
 				}
 				if e.Plan.Stalled {
@@ -181,7 +182,7 @@ func TestGeneratedProgressionIsRealistic(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d exercise sessions: %d building (after an increase), %d stalled", sessions, increases, stalls)
+	t.Logf("%d exercise sessions: %d with an increase, %d stalled", sessions, increases, stalls)
 	if increases == 0 || stalls == 0 || stalls > sessions/4 {
 		t.Errorf("unrealistic mix: %d increases, %d stalls of %d", increases, stalls, sessions)
 	}

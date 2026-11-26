@@ -115,14 +115,6 @@ export function streakLine(n) {
   return `${n} ${n === 1 ? 'week' : 'weeks'} in a row on target`;
 }
 
-// doneMessage is the one-line message on the completion screen.
-export function doneMessage(stats, records) {
-  if (records && records.length) return records.length === 1 ? 'New personal record. That is real progress.' : `${records.length} new personal records. Strong session.`;
-  if (stats.completion_pct >= 100) return 'Every set done. Your next workout is already waiting.';
-  if (stats.completion_pct >= 60) return 'Solid session. Showing up is what builds the habit.';
-  return 'Every workout counts. You showed up, and that is the hard part.';
-}
-
 // recordLine describes one new record: "Heaviest ever: 27.5 kg × 6 (was 25 kg)".
 export function recordLine(r) {
   return r.kind === 'heaviest'
@@ -140,4 +132,47 @@ export function shortDate(date) {
 // setLabel formats one logged or target set; 0 kg reads as bodyweight.
 export function setLabel(s) {
   return s.weight_g ? `${kg(s.weight_g)} kg × ${s.reps}` : `${s.reps} reps`;
+}
+
+// ---- Strength vs last time (D58). Mirrors internal/records: a set's score is its estimated
+// one-rep max (Epley, weight × (1 + reps/30)); bodyweight sets score by reps. ±1.5% is "same". ----
+export const SAME_BAND = 1.5;
+export function score(s) {
+  return s.weight_g > 0 ? s.weight_g / 1000 * (1 + s.reps / 30) : s.reps;
+}
+export function bestSet(sets) {
+  return sets.reduce((a, b) => (!a || score(b) > score(a) ? b : a), null);
+}
+export function trendOf(pct) {
+  return pct > SAME_BAND ? 'up' : pct < -SAME_BAND ? 'down' : 'same';
+}
+// compareSets returns {prev_best, cur_best, strength_pct, trend} or null.
+export function compareSets(prev, cur) {
+  if (!prev || !prev.length || !cur || !cur.length) return null;
+  const pb = bestSet(prev), cb = bestSet(cur);
+  const pct = Math.round((score(cb) - score(pb)) / score(pb) * 1000) / 10;
+  return { prev_best: pb, cur_best: cb, strength_pct: pct, trend: trendOf(pct) };
+}
+
+// trendChip is the short vs-last-time label: "↑ +3.6%", "= Same as last time", "↓ 3% · off day".
+export function trendChip(c) {
+  if (!c) return null;
+  if (c.trend === 'up') return { trend: 'up', text: `↑ +${c.strength_pct}%` };
+  if (c.trend === 'same') return { trend: 'same', text: '= Same as last time' };
+  return { trend: 'down', text: `↓ ${Math.abs(c.strength_pct)}% · off day` };
+}
+
+// headline is the completion screen's one strength result, from each exercise's vs_last:
+// {title, sub}. Strength leads; volume stays a small stat.
+export function headline(exercises) {
+  const cmp = exercises.filter(e => e.vs_last);
+  if (!cmp.length) return { title: 'Baseline set', sub: 'First time on these lifts. Next time you will see how you compare.' };
+  const up = cmp.filter(e => e.vs_last.trend === 'up');
+  const down = cmp.filter(e => e.vs_last.trend === 'down');
+  const best = up.reduce((a, b) => (!a || b.vs_last.strength_pct > a.vs_last.strength_pct ? b : a), null);
+  const lifts = n => `${n} lift${n === 1 ? '' : 's'}`;
+  if (up.length && !down.length) return { title: `${lifts(up.length)} stronger`, sub: `${best.name} +${best.vs_last.strength_pct}%` };
+  if (up.length) return { title: `${up.length} stronger · ${down.length} lower`, sub: `${best.name} +${best.vs_last.strength_pct}%` };
+  if (!down.length) return { title: 'Strength held', sub: 'Same as last time. Consistency builds the next step.' };
+  return { title: 'A lighter day', sub: 'Off days happen. Next time adjusts.' };
 }

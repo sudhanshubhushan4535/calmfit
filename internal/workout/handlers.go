@@ -148,7 +148,8 @@ type SummaryExercise struct {
 	Name        string            `json:"name"`
 	Skipped     bool              `json:"skipped"`
 	ThisSession *SessionResult    `json:"this_session"`
-	Next        *progression.Plan `json:"next"` // Next.Summary is the why
+	Next        *progression.Plan `json:"next"`    // Next.Summary is the why
+	VsLast      *VsLast           `json:"vs_last"` // nil the first time (D58)
 }
 
 // Summary is the "next time" screen returned by POST /workouts/{id}/complete.
@@ -161,8 +162,9 @@ type Summary struct {
 	CompletedAt time.Time         `json:"completed_at"`
 	Exercises   []SummaryExercise `json:"exercises"`
 	Stats       Stats             `json:"stats"`
-	Records     []NewRecord       `json:"records"` // records set in this workout (D56)
-	Week        *WeekTarget       `json:"week"`    // as of the completion date
+	Records     []NewRecord       `json:"records"`     // records set in this workout (D56)
+	VsLastDay   *DayChange        `json:"vs_last_day"` // nil without an earlier same-day workout (D58)
+	Week        *WeekTarget       `json:"week"`        // as of the completion date
 }
 
 func newExercise(sl slot, plan *progression.Plan) (Exercise, error) {
@@ -733,7 +735,12 @@ func summarize(ctx context.Context, q querier, cfg config.Config, uid, id string
 	}
 	sum := Summary{WorkoutID: wo.ID, RoutineName: wo.RoutineName, Day: wo.Day, DayIndex: wo.DayIndex,
 		StartedAt: wo.StartedAt, CompletedAt: *wo.CompletedAt, Exercises: []SummaryExercise{}, Stats: stats(wo)}
-	if sum.Records, err = newRecords(ctx, q, cfg, uid, wo); err != nil {
+	recs, vs, err := exerciseInsights(ctx, q, cfg, uid, wo)
+	if err != nil {
+		return Summary{}, err
+	}
+	sum.Records = recs
+	if sum.VsLastDay, err = dayChange(ctx, q, cfg, uid, wo, vs); err != nil {
 		return Summary{}, err
 	}
 	wt, ok, err := weekTarget(ctx, q, cfg, uid, cfg.Today(*wo.CompletedAt))
@@ -744,7 +751,7 @@ func summarize(ctx context.Context, q querier, cfg config.Config, uid, id string
 		sum.Week = &wt
 	}
 	for _, ex := range wo.Exercises {
-		se := SummaryExercise{ID: ex.ID, Name: ex.Name}
+		se := SummaryExercise{ID: ex.ID, Name: ex.Name, VsLast: vs[ex.ID]}
 		if len(ex.Sets) == 0 || ex.Plan == nil {
 			se.Skipped = true
 			sum.Exercises = append(sum.Exercises, se)

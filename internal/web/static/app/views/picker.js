@@ -1,9 +1,9 @@
 // Exercise picker / library browser (D55): search by name, filter by muscle group, 20 results at a
 // time with more loaded as you scroll, and "create your own" when nothing matches.
 import { api } from '../api.js';
-import { el, sheet, thumb, toast, showError, empty } from '../ui.js';
+import { el, sheet, toast, showError, empty } from '../ui.js';
 import { icon } from '../icons.js';
-import { historySheet, howToSheet } from './sheets.js';
+import { historySheet, howToSheet, thumbLink } from './sheets.js';
 
 export const GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'core', 'full_body'];
 const EQUIPMENT = [['', 'Any'], ['barbell', 'Barbell'], ['dumbbell', 'Dumbbell'], ['machine', 'Machine'], ['cable', 'Cable'], ['bodyweight', 'Bodyweight'], ['kettlebell', 'Kettlebell']];
@@ -31,7 +31,7 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
     const added = onPick && isAdded(it.id);
     const meta = [it.muscle_group && label(it.muscle_group), it.equipment ? label(it.equipment) : 'bodyweight'].filter(Boolean).join(' · ');
     const li = el('li', { class: 'pick-item' + (added ? ' added' : '') },
-      thumb(it, 46),
+      thumbLink(it, 46),
       el('button', { type: 'button', class: 'pick-main', onclick: () => choose(it, li) },
         el('div', { class: 'pick-name' }, it.name, it.own ? el('span', { class: 'own-tag' }, 'Yours') : null),
         el('div', { class: 'muted tiny' }, meta + (it.has_engine ? ' · auto progression' : ''))),

@@ -182,26 +182,110 @@ func stats(wo Workout) Stats {
 	return st
 }
 
-// newRecords finds the records this workout set, against every earlier completed session.
-func newRecords(ctx context.Context, q querier, cfg config.Config, uid string, wo Workout) ([]NewRecord, error) {
-	out := []NewRecord{}
+// VsLast compares one exercise with its previous session from any routine (D58).
+type VsLast struct {
+	PrevDate string `json:"prev_date"`
+	*records.Change
+}
+
+// DayChange rolls a workout up against the previous workout of the same routine day.
+type DayChange struct {
+	PrevDate  string  `json:"prev_date"`
+	VolumePct float64 `json:"volume_pct"`
+	Sets      int     `json:"sets"`      // today's sets on the compared exercises
+	PrevSets  int     `json:"prev_sets"` // last time's sets on the same exercises
+	Up        int     `json:"up"`
+	Same      int     `json:"same"`
+	Down      int     `json:"down"`
+}
+
+// exerciseInsights finds, per exercise in a completed workout, the records it set and how it
+// compares with the previous session of that exercise (earlier completed workouts only).
+func exerciseInsights(ctx context.Context, q querier, cfg config.Config, uid string, wo Workout) ([]NewRecord, map[string]*VsLast, error) {
+	recs := []NewRecord{}
+	vs := map[string]*VsLast{}
 	for _, ex := range wo.Exercises {
 		if len(ex.Sets) == 0 {
 			continue
 		}
 		earlier, err := sessionsOf(ctx, q, cfg, uid, ex.ID, wo.ID, wo.CompletedAt, 0)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		cur := make([]records.Set, len(ex.Sets))
 		for i, s := range ex.Sets {
 			cur[i] = records.Set{WeightG: s.WeightG, Reps: s.Reps}
 		}
 		if n := records.NewIn(toRecordSessions(earlier), cur); n != nil {
-			out = append(out, NewRecord{ExerciseID: ex.ID, Name: ex.Name, New: *n})
+			recs = append(recs, NewRecord{ExerciseID: ex.ID, Name: ex.Name, New: *n})
+		}
+		if len(earlier) > 0 {
+			vs[ex.ID] = &VsLast{PrevDate: earlier[0].Date, Change: records.Compare(earlier[0].Sets, cur)}
 		}
 	}
-	return out, nil
+	return recs, vs, nil
+}
+
+// dayChange compares a workout's volume with the previous completed workout of the same routine
+// and day, over the exercises done in both (skipped ones don't count as a drop), and counts its
+// exercises' strength trends. nil when there is no earlier such workout.
+func dayChange(ctx context.Context, q querier, cfg config.Config, uid string, wo Workout, vs map[string]*VsLast) (*DayChange, error) {
+	var prevID string
+	var prevAt time.Time
+	err := q.QueryRow(ctx, `
+		SELECT w.id::text, w.completed_at FROM workouts w LEFT JOIN program_templates pt ON pt.id = w.template_id
+		WHERE w.user_id = $1::uuid AND w.status = 'completed' AND w.id <> $2::uuid AND w.completed_at <= $3
+		  AND w.day = $4 AND coalesce(w.routine_name, pt.name, '') = $5
+		ORDER BY w.completed_at DESC, w.started_at DESC LIMIT 1`,
+		uid, wo.ID, wo.CompletedAt, wo.Day, wo.RoutineName).Scan(&prevID, &prevAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("previous day: %w", err)
+	}
+	// Only the exercises done today: a short session isn't "less volume" than a full day.
+	var done []string
+	for _, ex := range wo.Exercises {
+		if len(ex.Sets) > 0 {
+			done = append(done, ex.ID)
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT weight_g, reps FROM workout_sets WHERE workout_id = $1::uuid AND exercise_id = ANY($2)`, prevID, done)
+	if err != nil {
+		return nil, fmt.Errorf("previous day sets: %w", err)
+	}
+	prev, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (records.Set, error) {
+		var s records.Set
+		return s, r.Scan(&s.WeightG, &s.Reps)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan previous day sets: %w", err)
+	}
+	var cur []records.Set
+	for _, ex := range wo.Exercises {
+		for _, s := range ex.Sets {
+			cur = append(cur, records.Set{WeightG: s.WeightG, Reps: s.Reps})
+		}
+	}
+	if len(prev) == 0 {
+		return nil, nil // none of today's exercises were done last time
+	}
+	dc := &DayChange{PrevDate: prevAt.In(cfg.Location).Format(time.DateOnly), Sets: len(cur), PrevSets: len(prev)}
+	if c := records.Compare(prev, cur); c != nil {
+		dc.VolumePct = c.VolumePct
+	}
+	for _, v := range vs {
+		switch v.Trend {
+		case records.TrendUp:
+			dc.Up++
+		case records.TrendDown:
+			dc.Down++
+		default:
+			dc.Same++
+		}
+	}
+	return dc, nil
 }
 
 // RecentWorkout is one completed workout for the Progress screen.

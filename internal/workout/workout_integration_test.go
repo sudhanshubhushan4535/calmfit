@@ -301,7 +301,7 @@ func TestSetUpsertIsIdempotent(t *testing.T) {
 	e := setup(t)
 	c := e.user(t, "sets")
 	_, w := e.start(t, c)
-	ex := e.mustColdStart(t, c, w.ID, lateral, `{"usual_kg":5}`) // 5 / 7.5 / 10 at 12/10/8
+	ex := e.mustColdStart(t, c, w.ID, lateral, `{"usual_kg":5}`) // 5 / 5 / 5 at 12/10/8
 
 	rows := func() int {
 		return e.count(t, `SELECT count(*) FROM workout_sets WHERE workout_id = $1::uuid AND exercise_id = $2`, w.ID, lateral)
@@ -311,9 +311,9 @@ func TestSetUpsertIsIdempotent(t *testing.T) {
 	if rows() != 1 || !reflect.DeepEqual(a.Remaining, b.Remaining) {
 		t.Fatalf("after retry: %d rows, remaining %v vs %v; want 1 row and identical targets", rows(), a.Remaining, b.Remaining)
 	}
-	// R10 (small muscle): set 1 missed, so set 2 holds at 5 kg × 12 and set 3 is one step above.
+	// R10: set 1 missed, so later sets are not heavier than 5 kg; their reps are unchanged.
 	want, _ := progression.AdjustInSession(lateralCfg, *ex.Plan, []progression.Set{{WeightG: 5000, Reps: 11}})
-	if !reflect.DeepEqual(b.Remaining, want) || b.Remaining[0].WeightG != 5000 || b.Remaining[0].Reps != 12 || b.Remaining[1].WeightG != 7500 {
+	if !reflect.DeepEqual(b.Remaining, want) || b.Remaining[0].WeightG != 5000 || b.Remaining[0].Reps != 10 || b.Remaining[1].WeightG != 5000 {
 		t.Fatalf("remaining = %+v, want %+v", b.Remaining, want)
 	}
 
@@ -445,14 +445,14 @@ func TestFullEngineCycle(t *testing.T) {
 		why   string
 	}
 	steps := []expect{
-		// Calibration 60/62.5/65 all completed -> heaviest 65, capped one step above 60 (R13, R14).
-		{[]int{12, 10, 8}, progression.PhaseBuilding, 62500, "+2.5 kg: first session, you completed set 3 at 65 kg"},
-		// Building, set 1 reached only 10 -> shifted targets (R8).
-		{[]int{10, 8, 6}, progression.PhaseShifted, 62500, "Same weight, targets 10/8/6"},
-		// Shifted, set 1 hit 12 -> back to normal at the same weight.
-		{[]int{12, 8, 6}, progression.PhaseNormal, 62500, "Same weight, back to 12/10/8: set 1 hit 12"},
-		// Normal, set 1 above the top -> increase (R5).
-		{[]int{13, 10, 8}, progression.PhaseBuilding, 65000, "+2.5 kg: you hit 13 reps last time"},
+		// Cold start 60/60/60, every set at the top -> every set one step up (R5).
+		{[]int{12, 10, 8}, progression.PhaseNormal, 62500, "+2.5 kg on sets 1, 2 and 3"},
+		// Bottom of every range -> same weights, one more rep (R6).
+		{[]int{10, 8, 6}, progression.PhaseNormal, 62500, "Same weights: add a rep on each set"},
+		// Set 1 at the top -> only set 1 goes up (R3, R5).
+		{[]int{12, 9, 7}, progression.PhaseNormal, 65000, "+2.5 kg on set 1"},
+		// Set 1 below its range once -> hold; the others add a rep (R6, R7).
+		{[]int{8, 8, 6}, progression.PhaseNormal, 65000, "Same weights: add a rep on each set"},
 	}
 
 	var sessions []progression.Session

@@ -2,10 +2,11 @@
 // library (or your own), reorder them, and set each slot to CalmFit auto or your own sets × reps
 // and rest. Saving never touches logged workouts.
 import { api } from '../api.js';
-import { el, screen, showError, busy, toast, thumb, stepper, iconBtn } from '../ui.js';
+import { el, screen, showError, busy, toast, stepper, iconBtn } from '../ui.js';
 import { dayName } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
+import { thumbLink } from './sheets.js';
 
 let st = null; // {app, id, draft, builtin, dirty, open}
 
@@ -84,7 +85,7 @@ function slotRow(day, slot, i) {
   const open = st.open === key;
   return el('li', { class: 'slot' + (open ? ' open' : '') },
     el('div', { class: 'slot-head' },
-      thumb({ ...slot, id: slot.exercise_id }, 42),
+      thumbLink({ ...slot, id: slot.exercise_id }, 42),
       el('button', { type: 'button', class: 'slot-main', 'aria-expanded': String(open), onclick: () => { st.open = open ? null : key; render(); } },
         el('div', { class: 'slot-name' }, slot.name, slot.own ? el('span', { class: 'own-tag' }, 'Yours') : null),
         el('div', { class: 'muted tiny' }, rxSummary(slot))),

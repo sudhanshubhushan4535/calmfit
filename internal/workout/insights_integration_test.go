@@ -49,6 +49,13 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	if r := sum.Records[0]; r.Kind != records.KindHeaviest || r.WeightG != 27500 || r.Reps != 6 || r.PrevBest.WeightG != 25000 || r.ExerciseID != inclinePress {
 		t.Fatalf("record: %+v", r)
 	}
+	// vs last time (D58): best set 25×8 (≈31.7) → 27.5×6 (33.0) is +4.2%, stronger.
+	if v := sum.Exercises[0].VsLast; v == nil || v.Trend != records.TrendUp || v.StrengthPct != 4.2 || v.CurBest.WeightG != 27500 {
+		t.Fatalf("vs last: %+v", sum.Exercises[0].VsLast)
+	}
+	if sum.VsLastDay != nil {
+		t.Fatalf("first Chest day has nothing to compare with: %+v", sum.VsLastDay)
+	}
 	if sum.Stats.SetsPlanned != 3 || sum.Stats.SetsDone != 2 || sum.Stats.CompletionPct != 66 {
 		t.Fatalf("partial workout stats: %+v", sum.Stats)
 	}
@@ -86,6 +93,9 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	_, w = e.start(t, c)
 	e.mustLogSet(t, c, w.ID, inclinePress, 1, 20000, 12)
 	sum = decode[workout.Summary](t, e.must(t, c, "POST", "/workouts/"+w.ID+"/complete", "", http.StatusOK))
+	if d := sum.VsLastDay; d == nil || d.Down != 1 || d.VolumePct >= 0 {
+		t.Fatalf("second Chest day vs the first: %+v", sum.VsLastDay)
+	}
 	if sum.Week.Done != 3 || sum.Week.Streak != 1 {
 		t.Fatalf("target met: %+v", sum.Week)
 	}

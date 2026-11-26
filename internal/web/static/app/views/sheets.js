@@ -1,7 +1,7 @@
 // Shared bottom sheets: an exercise's history (shared across routines, D56) and its how-to.
 import { api } from '../api.js';
 import { el, sheet, thumb, empty, skeleton } from '../ui.js';
-import { kg, friendly, shortDate, setLabel } from '../format.js';
+import { kg, friendly, shortDate, setLabel, compareSets, trendOf } from '../format.js';
 import { setOneChart } from '../charts.js';
 import { icon } from '../icons.js';
 
@@ -34,6 +34,16 @@ function recordTile(label, best, extra) {
     el('div', { class: 'muted tiny' }, best ? shortDate(best.date) : extra || 'No sets yet'));
 }
 
+// trendLine summarises strength over the last (up to) 4 sessions: oldest best set vs newest.
+function trendLine(sessions) {
+  const recent = sessions.slice(0, 4);
+  if (recent.length < 2) return null;
+  const c = compareSets(recent.at(-1).sets, recent[0].sets);
+  const t = trendOf(c.strength_pct);
+  const text = t === 'up' ? `↑ +${c.strength_pct}%` : t === 'same' ? '= Steady' : `↓ ${Math.abs(c.strength_pct)}%`;
+  return el('div', { class: 'trend-row' }, el('span', { class: 'trend-chip t-' + t }, text), el('span', { class: 'muted tiny' }, `strength over your last ${recent.length} sessions`));
+}
+
 // historySheet shows every logged session of an exercise. today (optional) is today's target list
 // so the user can compare with last time.
 export function historySheet(ex, today) {
@@ -63,6 +73,7 @@ export function historySheet(ex, today) {
         el('div', { class: 'rec-tile' }, el('div', { class: 'label' }, 'Sessions'),
           el('div', { class: 'rec-val' }, String(h.sessions.length) + (h.sessions.length >= 30 ? '+' : '')),
           el('div', { class: 'muted tiny' }, 'since ' + shortDate(h.sessions.at(-1).date)))),
+      trendLine(h.sessions),
       points.length > 1 ? el('div', { class: 'chart-card' }, el('div', { class: 'label' }, 'Heaviest set per session'), setOneChart({ name: h.name, points })) : null,
       el('div', { class: 'label section-label' }, 'Every session'),
       el('ul', { class: 'sessions' }, h.sessions.map(s => el('li', { class: 'session' },
@@ -72,6 +83,12 @@ export function historySheet(ex, today) {
         el('div', { class: 'set-chips' }, s.sets.map((x, i) => el('span', { class: 'set-chip' },
           el('span', { class: 'set-chip-n' }, String(i + 1)), x.weight_g ? `${kg(x.weight_g)} kg × ${x.reps}` : `${x.reps} reps`)))))));
   }, { tall: true });
+}
+
+// thumbLink is an exercise picture that opens its how-to when tapped.
+export function thumbLink(ex, size) {
+  return el('button', { type: 'button', class: 'thumb-btn', 'aria-label': `How to do ${ex.name}`,
+    onclick: ev => { ev.stopPropagation(); howToSheet(ex); } }, thumb(ex, size));
 }
 
 // howToSheet shows an exercise's photos (or a muscle tile), muscles, cues and steps.

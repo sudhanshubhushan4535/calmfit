@@ -1,10 +1,10 @@
 // Workout overview (before starting): name, routine, exercises, planned sets, an estimated duration,
 // the equipment needed, and each exercise's target with its how-to and history one tap away.
 import { api, track } from '../api.js';
-import { el, screen, thumb, iconBtn } from '../ui.js';
+import { el, screen, iconBtn } from '../ui.js';
 import { dayName, estimateMinutes, plannedSets, setLabel } from '../format.js';
 import { icon } from '../icons.js';
-import { historySheet, howToSheet } from './sheets.js';
+import { historySheet, howToSheet, thumbLink } from './sheets.js';
 
 const EQUIP = { barbell: 'Barbell', dumbbell: 'Dumbbells', machine: 'Machine', cable: 'Cable', kettlebell: 'Kettlebell', ez_bar: 'EZ bar', bands: 'Band', '': 'Bodyweight' };
 
@@ -22,7 +22,7 @@ function row(ex, i) {
   const target = plan ? plan.sets.map(setLabel)[0] : null;
   return el('li', { class: 'ov-row' },
     el('span', { class: 'ov-n' }, String(i + 1)),
-    thumb(ex, 52),
+    thumbLink(ex, 52),
     el('div', { class: 'ov-main' },
       el('div', { class: 'ov-name' }, ex.name),
       el('div', { class: 'muted small' }, rxLabel(ex)),
