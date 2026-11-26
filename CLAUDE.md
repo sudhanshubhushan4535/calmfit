@@ -46,7 +46,7 @@ and for a small gym pilot.
 - Use `go vet` / `go test`, not `go build ./...` (it drops binaries in the repo root).
 
 ## Progression
-`docs/progression.md` is the single source of truth (R1–R17). The engine in `internal/progression`
+`docs/progression.md` is the single source of truth (R1–R18). The engine in `internal/progression`
 is deterministic: pure Go, no I/O, no clock, never an LLM. Change the doc, code and tests together.
 
 ## Working rules

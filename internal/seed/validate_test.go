@@ -7,7 +7,7 @@ import (
 )
 
 func ex(id, muscle, mtype string) Exercise {
-	return Exercise{ID: id, TargetMuscle: muscle, MovementType: mtype}
+	return Exercise{ID: id, TargetMuscle: muscle, MovementType: mtype, MuscleSize: "big", RepScheme: "standard", RepStep: 2}
 }
 
 var testCatalog = map[string]Exercise{
@@ -118,7 +118,10 @@ func TestCoverage(t *testing.T) {
 }
 
 func validExercise() Exercise {
-	return Exercise{ID: "bench", WeightStepG: 2500, Instructions: []string{"Press."},
+	eq := "barbell"
+	return Exercise{ID: "bench", Name: "Bench", Equipment: &eq, TargetMuscle: "mid_chest", MovementType: "compound",
+		MuscleSize: "big", RepScheme: "standard", RepStep: 2, MuscleGroup: "chest", DefaultRestS: 120,
+		WeightStepG: 2500, Instructions: []string{"Press."},
 		Cues:       []string{"Feet flat", "Bar to mid-chest"},
 		ImagePaths: []string{"/static/exercises/bench/0.jpg", "/static/exercises/bench/1.jpg"}}
 }
@@ -126,6 +129,12 @@ func validExercise() Exercise {
 func TestValidateExercise(t *testing.T) {
 	if err := ValidateExercise(validExercise()); err != nil {
 		t.Fatalf("valid exercise: %v", err)
+	}
+	// A bodyweight library exercise: no engine, no weight step, no images (the app draws a fallback).
+	bw := validExercise()
+	bw.Equipment, bw.MuscleSize, bw.RepScheme, bw.RepStep, bw.WeightStepG, bw.ImagePaths = nil, "", "", 0, 0, nil
+	if err := ValidateExercise(bw); err != nil {
+		t.Fatalf("bodyweight exercise: %v", err)
 	}
 	cases := map[string]struct {
 		edit    func(*Exercise)
@@ -139,6 +148,10 @@ func TestValidateExercise(t *testing.T) {
 		"long cue":        {func(e *Exercise) { e.Cues[0] = strings.Repeat("x", 81) }, "must be 1–80"},
 		"remote image":    {func(e *Exercise) { e.ImagePaths[0] = "https://example.com/0.jpg" }, "image_paths must be"},
 		"one image":       {func(e *Exercise) { e.ImagePaths = e.ImagePaths[:1] }, "image_paths must be"},
+		"partial engine":  {func(e *Exercise) { e.RepStep = 0 }, "all set or all empty"},
+		"engine on bands": {func(e *Exercise) { b := "bands"; e.Equipment = &b }, "the engine needs equipment"},
+		"bad group":       {func(e *Exercise) { e.MuscleGroup = "neck" }, "muscle_group"},
+		"long rest":       {func(e *Exercise) { e.DefaultRestS = 601 }, "default_rest_s"},
 	}
 	for name, c := range cases {
 		e := validExercise()

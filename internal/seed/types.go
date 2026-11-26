@@ -10,14 +10,23 @@ type Exercise struct {
 	PrimaryMuscles []string `json:"primary_muscles"`
 	TargetMuscle   string   `json:"target_muscle"`
 	MovementType   string   `json:"movement_type"`
-	MuscleSize     string   `json:"muscle_size"`
-	RepScheme      string   `json:"rep_scheme"`
-	RepStep        int      `json:"rep_step"`
-	WeightStepG    int      `json:"weight_step_g"` // grams per weight change (R2)
-	ImagePaths     []string `json:"image_paths"`
-	Instructions   []string `json:"instructions"`
-	Cues           []string `json:"cues"` // short coaching cues, pending coach review
+	// Engine config (R1, R2): all three set, or all empty (null) for exercises without automatic
+	// progression (bodyweight, kettlebell, EZ bar, bands; D55).
+	MuscleSize  string `json:"muscle_size"`
+	RepScheme   string `json:"rep_scheme"`
+	RepStep     int    `json:"rep_step"`
+	WeightStepG int    `json:"weight_step_g"` // grams per weight change (R2); 0/null = no weights (bodyweight)
+	// ImagePaths is empty or exactly ImagesPerExercise local images; the app draws a fallback otherwise.
+	ImagePaths       []string `json:"image_paths"`
+	Instructions     []string `json:"instructions"`
+	Cues             []string `json:"cues"` // short coaching cues, pending coach review
+	MuscleGroup      string   `json:"muscle_group"`
+	SecondaryMuscles []string `json:"secondary_muscles"`
+	DefaultRestS     int      `json:"default_rest_s"`
 }
+
+// HasEngine reports whether the engine (R1–R17) can run on this exercise.
+func (e Exercise) HasEngine() bool { return e.RepScheme != "" }
 
 // TemplateExercise is one slot; its position is its index among same-day slots.
 type TemplateExercise struct {

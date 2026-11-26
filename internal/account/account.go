@@ -25,11 +25,13 @@ var (
 	// ExportedTables hold the user's own data: exported, and emptied on deletion.
 	// (users is anonymised into a tombstone rather than deleted.)
 	ExportedTables = []string{"users", "user_programs", "workouts", "workout_exercises", "workout_sets",
-		"plate_checks", "weekly_stats", "sessions", "push_subscriptions", "reminder_log", "analytics_events"}
+		"plate_checks", "weekly_stats", "sessions", "push_subscriptions", "reminder_log", "analytics_events",
+		"routines", "routine_days", "routine_exercises"}
 	// InternalTables are plumbing, not user data. The user's outbox rows are deleted on deletion,
 	// except the user.deleted event itself; processed_events holds only event ids.
 	InternalTables = []string{"outbox", "processed_events", "goose_db_version"}
-	// ReferenceTables are shared seed data with no user columns.
+	// ReferenceTables are shared seed data. exercises also holds users' own exercises (owner_id):
+	// those are exported as custom_exercises and deleted with the account.
 	ReferenceTables = []string{"exercises", "program_templates", "template_exercises"}
 )
 
@@ -66,7 +68,9 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		for _, q := range []string{
 			`DELETE FROM sessions WHERE user_id = $1::uuid`,
 			`DELETE FROM user_programs WHERE user_id = $1::uuid`,
-			`DELETE FROM workouts WHERE user_id = $1::uuid`, // cascades to workout_exercises and workout_sets
+			`DELETE FROM workouts WHERE user_id = $1::uuid`,   // cascades to workout_exercises and workout_sets
+			`DELETE FROM routines WHERE user_id = $1::uuid`,   // cascades to routine_days and routine_exercises
+			`DELETE FROM exercises WHERE owner_id = $1::uuid`, // the user's own exercises, now unreferenced
 			`DELETE FROM plate_checks WHERE user_id = $1::uuid`,
 			`DELETE FROM weekly_stats WHERE user_id = $1::uuid`,
 			`DELETE FROM push_subscriptions WHERE user_id = $1::uuid`,
@@ -108,6 +112,8 @@ type Export struct {
 	PushSubscriptions json.RawMessage `json:"push_subscriptions"`
 	Reminders         json.RawMessage `json:"reminders"`
 	AnalyticsEvents   json.RawMessage `json:"analytics_events"` // product events about this user (D48)
+	Routines          json.RawMessage `json:"routines"`         // custom routines with days and slots (D55)
+	CustomExercises   json.RawMessage `json:"custom_exercises"` // the user's own exercises (D55)
 }
 
 // Each query takes the user id as $1 and returns one JSON value.
@@ -118,13 +124,15 @@ var exportQueries = []struct {
 	{"user", `SELECT json_build_object('id', id, 'email', email, 'name', name, 'created_at', created_at)
 		FROM users WHERE id = $1::uuid`},
 	{"program", `SELECT (SELECT json_build_object('template_id', template_id, 'days_per_week', days_per_week,
-		'last_completed_index', last_completed_index, 'updated_at', updated_at)
+		'last_completed_index', last_completed_index, 'active_routine_id', active_routine_id, 'updated_at', updated_at)
 		FROM user_programs WHERE user_id = $1::uuid)`},
 	{"workouts", `SELECT coalesce(json_agg(json_build_object(
-			'id', w.id, 'template_id', w.template_id, 'day', w.day, 'day_index', w.day_index,
+			'id', w.id, 'template_id', w.template_id, 'routine_id', w.routine_id, 'routine_name', w.routine_name,
+			'day', w.day, 'day_index', w.day_index,
 			'status', w.status, 'started_at', w.started_at, 'completed_at', w.completed_at,
 			'exercises', (SELECT coalesce(json_agg(json_build_object(
 					'exercise_id', we.exercise_id, 'position', we.position, 'plan', we.plan,
+					'prescription_sets', we.sets, 'reps_low', we.reps_low, 'reps_high', we.reps_high, 'rest_s', we.rest_s,
 					'sets', (SELECT coalesce(json_agg(json_build_object(
 							'set_number', s.set_number, 'weight_g', s.weight_g, 'reps', s.reps, 'logged_at', s.logged_at)
 						ORDER BY s.set_number), '[]')
@@ -133,6 +141,20 @@ var exportQueries = []struct {
 				FROM workout_exercises we WHERE we.workout_id = w.id))
 		ORDER BY w.started_at), '[]')
 		FROM workouts w WHERE w.user_id = $1::uuid`},
+	{"routines", `SELECT coalesce(json_agg(json_build_object('id', r.id, 'name', r.name,
+			'last_completed_index', r.last_completed_index, 'created_at', r.created_at, 'updated_at', r.updated_at,
+			'days', (SELECT coalesce(json_agg(json_build_object('position', d.position, 'name', d.name,
+					'exercises', (SELECT coalesce(json_agg(json_build_object('exercise_id', re.exercise_id,
+							'position', re.position, 'sets', re.sets, 'reps_low', re.reps_low, 'reps_high', re.reps_high,
+							'rest_s', re.rest_s) ORDER BY re.position), '[]')
+						FROM routine_exercises re WHERE re.routine_id = d.routine_id AND re.day_position = d.position))
+				ORDER BY d.position), '[]')
+				FROM routine_days d WHERE d.routine_id = r.id))
+		ORDER BY r.created_at), '[]')
+		FROM routines r WHERE r.user_id = $1::uuid`},
+	{"custom_exercises", `SELECT coalesce(json_agg(json_build_object('id', id, 'name', name,
+		'muscle_group', muscle_group, 'equipment', equipment) ORDER BY name), '[]')
+		FROM exercises WHERE owner_id = $1::uuid`},
 	{"plate_checks", `SELECT coalesce(json_agg(json_build_object('local_date', local_date, 'meal', meal,
 		'protein', protein, 'fiber', fiber, 'updated_at', updated_at) ORDER BY local_date, meal), '[]')
 		FROM plate_checks WHERE user_id = $1::uuid`},
@@ -159,7 +181,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string, now time.Time) (Exp
 	dest := map[string]*json.RawMessage{"user": &x.User, "program": &x.Program, "workouts": &x.Workouts,
 		"plate_checks": &x.PlateChecks, "weekly_stats": &x.WeeklyStats, "sessions": &x.Sessions,
 		"push_subscriptions": &x.PushSubscriptions, "reminders": &x.Reminders,
-		"analytics_events": &x.AnalyticsEvents}
+		"analytics_events": &x.AnalyticsEvents, "routines": &x.Routines, "custom_exercises": &x.CustomExercises}
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		for _, q := range exportQueries {
 			var b []byte

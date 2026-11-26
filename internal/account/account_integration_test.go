@@ -62,6 +62,13 @@ func (e *env) populate(t *testing.T, c *http.Client, uid string) string {
 	testutil.Do(t, c, "POST", e.url+"/workouts/"+w.ID+"/exercises/Side_Lateral_Raise/cold-start", `{"usual_kg":5}`)
 	testutil.Do(t, c, "POST", e.url+"/workouts/"+w.ID+"/sets", `{"exercise_id":"Side_Lateral_Raise","set_number":1,"weight_g":5000,"reps":12}`)
 	testutil.Do(t, c, "POST", e.url+"/workouts/"+w.ID+"/complete", "")
+	// A custom routine using a library exercise and the user's own exercise (D55).
+	var own struct{ ID string }
+	if err := json.Unmarshal(testutil.Do(t, c, "POST", e.url+"/exercises", `{"name":"My Row"}`), &own); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Do(t, c, "POST", e.url+"/routines", `{"name":"Mine","days":[{"name":"A","exercises":[
+		{"exercise_id":"Barbell_Squat"},{"exercise_id":"`+own.ID+`","sets":3,"reps_low":8,"reps_high":12}]}]}`)
 	testutil.Do(t, c, "PUT", e.url+"/plate/"+time.Now().In(testutil.Config(t).Location).Format(time.DateOnly)+"/lunch", `{"protein":true,"fiber":false}`)
 	if _, err := e.db.Exec(context.Background(), `
 		INSERT INTO weekly_stats (user_id, week_start, workouts, sets, volume_g) VALUES ($1::uuid, '2026-11-09', 1, 1, 60000)`, uid); err != nil {
@@ -96,6 +103,8 @@ func (e *env) count(t *testing.T, table, uid string) int {
 	q := map[string]string{
 		"workout_exercises": `SELECT count(*) FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE w.user_id = $1::uuid`,
 		"workout_sets":      `SELECT count(*) FROM workout_sets s JOIN workouts w ON w.id = s.workout_id WHERE w.user_id = $1::uuid`,
+		"routine_days":      `SELECT count(*) FROM routine_days d JOIN routines r ON r.id = d.routine_id WHERE r.user_id = $1::uuid`,
+		"routine_exercises": `SELECT count(*) FROM routine_exercises re JOIN routines r ON r.id = re.routine_id WHERE r.user_id = $1::uuid`,
 	}[table]
 	if q == "" {
 		q = `SELECT count(*) FROM ` + pgx.Identifier{table}.Sanitize() + ` WHERE user_id = $1::uuid`
@@ -108,7 +117,7 @@ func (e *env) count(t *testing.T, table, uid string) int {
 }
 
 var ownedTables = []string{"sessions", "user_programs", "workouts", "workout_exercises", "workout_sets", "plate_checks", "weekly_stats",
-	"push_subscriptions", "reminder_log", "analytics_events"}
+	"push_subscriptions", "reminder_log", "analytics_events", "routines", "routine_days", "routine_exercises"}
 
 func TestDeleteAccount(t *testing.T) {
 	e := setup(t)

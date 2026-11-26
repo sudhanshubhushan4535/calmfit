@@ -31,7 +31,13 @@
     "cues": [
       "Shoulder blades squeezed back into the bench",
       "Lower slowly to upper chest, press up and slightly in"
-    ]
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt",
+      "triceps"
+    ],
+    "default_rest_s": 120
   },
   {
     "id": "Butterfly",
@@ -63,7 +69,10 @@
     "cues": [
       "Slight bend in the elbows the whole time",
       "Squeeze the chest for a second, then open slowly"
-    ]
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Dumbbell_Shoulder_Press",
@@ -96,7 +105,12 @@
     "cues": [
       "Brace your core and keep your lower back on the pad",
       "Press straight up; don't let the elbows flare behind you"
-    ]
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 90
   },
   {
     "id": "Side_Lateral_Raise",
@@ -127,7 +141,10 @@
     "cues": [
       "Lead with the elbows, stop at shoulder height",
       "Lower slowly; no swinging"
-    ]
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Triceps_Pushdown",
@@ -159,7 +176,10 @@
     "cues": [
       "Pin your elbows to your sides",
       "Fully straighten the arms, then return with control"
-    ]
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Close-Grip_Front_Lat_Pulldown",
@@ -192,7 +212,12 @@
     "cues": [
       "Chest up, pull the bar to your upper chest",
       "Drive the elbows down; don't lean far back"
-    ]
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "biceps"
+    ],
+    "default_rest_s": 90
   },
   {
     "id": "Seated_Cable_Rows",
@@ -224,7 +249,13 @@
     "cues": [
       "Sit tall; keep your torso still",
       "Pull to your belly and squeeze the shoulder blades"
-    ]
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "lats",
+      "biceps"
+    ],
+    "default_rest_s": 90
   },
   {
     "id": "Upright_Barbell_Row",
@@ -255,7 +286,12 @@
     "cues": [
       "Pull the elbows up and out, bar close to the body",
       "Stop at mid-chest; don't force it higher"
-    ]
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "side_delt"
+    ],
+    "default_rest_s": 90
   },
   {
     "id": "Reverse_Machine_Flyes",
@@ -286,7 +322,12 @@
     "cues": [
       "Chest against the pad, arms nearly straight",
       "Squeeze the upper back, then return slowly"
-    ]
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "mid_back"
+    ],
+    "default_rest_s": 60
   },
   {
     "id": "Hammer_Curls",
@@ -318,7 +359,12 @@
     "cues": [
       "Palms face each other; elbows stay by your sides",
       "Lift without swinging, lower under control"
-    ]
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "default_rest_s": 60
   },
   {
     "id": "Two-Arm_Dumbbell_Preacher_Curl",
@@ -349,7 +395,10 @@
     "cues": [
       "Upper arms flat on the pad",
       "Lower all the way down slowly, no bouncing"
-    ]
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Barbell_Squat",
@@ -382,7 +431,13 @@
     "cues": [
       "Brace your core, knees track over the toes",
       "Sit down between the hips, chest up, push through the whole foot"
-    ]
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes",
+      "lower_back"
+    ],
+    "default_rest_s": 150
   },
   {
     "id": "Barbell_Hip_Thrust",
@@ -412,7 +467,12 @@
     "cues": [
       "Chin tucked, ribs down",
       "Drive through the heels and squeeze the glutes at the top"
-    ]
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "default_rest_s": 120
   },
   {
     "id": "Seated_Leg_Curl",
@@ -444,7 +504,10 @@
     "cues": [
       "Pad just above the heels, hips pressed into the seat",
       "Curl fully, then return slowly"
-    ]
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Leg_Extensions",
@@ -475,7 +538,10 @@
     "cues": [
       "Knee lined up with the machine's pivot",
       "Pause at the top, lower with control"
-    ]
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [],
+    "default_rest_s": 60
   },
   {
     "id": "Seated_Calf_Raise",
@@ -508,6 +574,3241 @@
     "cues": [
       "Full stretch at the bottom",
       "Pause at the top; don't bounce"
-    ]
+    ],
+    "muscle_group": "calves",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Barbell_Bench_Press",
+    "name": "Barbell Bench Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on the bench with eyes under the bar and feet flat on the floor.",
+      "Unrack with a grip a little wider than shoulders and lower the bar to mid-chest.",
+      "Press back up until the arms are straight over the shoulders."
+    ],
+    "cues": [
+      "Shoulder blades pinched and down",
+      "Touch the chest lightly; no bounce"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps",
+      "front_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Incline_Barbell_Bench_Press",
+    "name": "Incline Barbell Bench Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "upper_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Set the bench to about 30 degrees and lie back under the bar.",
+      "Lower the bar to the upper chest just below the collarbone.",
+      "Press up and slightly back over the shoulders."
+    ],
+    "cues": [
+      "Keep the shoulder blades tucked",
+      "Elbows about 45 degrees from the body"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt",
+      "triceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Decline_Barbell_Bench_Press",
+    "name": "Decline Barbell Bench Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hook your legs into the decline bench and lie back.",
+      "Lower the bar under control to the lower chest.",
+      "Press back up to straight arms."
+    ],
+    "cues": [
+      "Ask for a spotter to unrack",
+      "Control the bar on the way down"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Bench_Press",
+    "name": "Dumbbell Bench Press",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the dumbbells on your thighs, then lie back and bring them to chest level.",
+      "Press up until the arms are straight and the dumbbells nearly touch.",
+      "Lower slowly until you feel a stretch in the chest."
+    ],
+    "cues": [
+      "Wrists stacked over the elbows",
+      "Lower for two seconds"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps",
+      "front_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Flyes",
+    "name": "Dumbbell Flyes",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on a flat bench holding dumbbells above the chest, palms facing.",
+      "With a slight bend in the elbows, open the arms wide in an arc.",
+      "Squeeze the chest to bring the dumbbells back together."
+    ],
+    "cues": [
+      "Keep the elbow bend fixed",
+      "Stop when you feel a stretch, not pain"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Incline_Dumbbell_Flyes",
+    "name": "Incline Dumbbell Flyes",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "upper_chest",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Set the bench to about 30 degrees and hold dumbbells above the chest.",
+      "Open the arms wide in an arc with soft elbows.",
+      "Bring them back together over the upper chest."
+    ],
+    "cues": [
+      "Slow on the way down",
+      "Think hugging a big tree"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Cable_Crossover",
+    "name": "Cable Crossover",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set both pulleys high and take a handle in each hand with a split stance.",
+      "Bring the handles down and together in front of your hips.",
+      "Return slowly until the chest is stretched."
+    ],
+    "cues": [
+      "Lean slightly forward, chest proud",
+      "Squeeze for a second at the bottom"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Low_Cable_Crossover",
+    "name": "Low-to-High Cable Fly",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "upper_chest",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set both pulleys low and take a handle in each hand.",
+      "Sweep the handles up and together to chin height.",
+      "Lower back under control."
+    ],
+    "cues": [
+      "Palms face up and in",
+      "Lift with the chest, not the shoulders"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "front_delt"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Machine_Chest_Press",
+    "name": "Machine Chest Press",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Adjust the seat so the handles line up with mid-chest.",
+      "Press the handles forward until the arms are straight.",
+      "Return slowly until the chest is stretched."
+    ],
+    "cues": [
+      "Back flat against the pad",
+      "Don't lock the elbows hard"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps",
+      "front_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Smith_Machine_Bench_Press",
+    "name": "Smith Machine Bench Press",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Place a flat bench so the bar lines up with mid-chest.",
+      "Unhook the bar and lower it to the chest.",
+      "Press back up and re-hook at the top."
+    ],
+    "cues": [
+      "Feet planted, shoulder blades back",
+      "Even pressure through both hands"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Push-Up",
+    "name": "Push-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Start in a plank with hands a little wider than shoulders.",
+      "Lower your chest towards the floor in one straight line.",
+      "Push the floor away back to the start."
+    ],
+    "cues": [
+      "Body straight from head to heels",
+      "Elbows angle back, not straight out"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps",
+      "front_delt",
+      "abs"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Incline_Push-Up",
+    "name": "Incline Push-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Place your hands on a bench or box, body straight.",
+      "Lower the chest to the edge.",
+      "Push back up to straight arms."
+    ],
+    "cues": [
+      "Higher hands make it easier",
+      "Keep the hips in line"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Chest_Dip",
+    "name": "Chest Dip",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Support yourself on parallel bars with straight arms.",
+      "Lean the torso forward and lower until the shoulders are just below the elbows.",
+      "Press back up to straight arms."
+    ],
+    "cues": [
+      "Lean forward to hit the chest",
+      "Stop if the shoulders pinch"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps",
+      "front_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Pec_Deck_Fly",
+    "name": "Pec Deck Fly",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the handles at chest height and arms open.",
+      "Bring the handles together in front of the chest.",
+      "Open back slowly until you feel a stretch."
+    ],
+    "cues": [
+      "Keep the chest up against the pad",
+      "Don't let the weight stack slam"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Wide-Grip_Lat_Pulldown",
+    "name": "Wide-Grip Lat Pulldown",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with thighs under the pads and grip the bar wider than shoulders.",
+      "Pull the bar down to the upper chest.",
+      "Let it rise slowly until the arms are straight."
+    ],
+    "cues": [
+      "Lead with the elbows",
+      "Chest up; slight lean back only"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "biceps",
+      "rear_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Pull-Up",
+    "name": "Pull-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hang from a bar with an overhand grip a little wider than shoulders.",
+      "Pull until your chin is over the bar.",
+      "Lower all the way to straight arms."
+    ],
+    "cues": [
+      "Start each rep from a dead hang",
+      "Squeeze the shoulder blades down"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "biceps",
+      "mid_back"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Chin-Up",
+    "name": "Chin-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hang from a bar with palms facing you, shoulder-width apart.",
+      "Pull until your chin clears the bar.",
+      "Lower slowly to straight arms."
+    ],
+    "cues": [
+      "Drive the elbows to the ribs",
+      "No kipping"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Bent_Over_Barbell_Row",
+    "name": "Bent-Over Barbell Row",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "mid_back",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hinge at the hips with a flat back, bar hanging at the knees.",
+      "Row the bar to your lower ribs.",
+      "Lower under control to straight arms."
+    ],
+    "cues": [
+      "Flat back, hips back",
+      "Pull with the elbows, not the hands"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "lats",
+      "biceps",
+      "lower_back"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "One-Arm_Dumbbell_Row",
+    "name": "One-Arm Dumbbell Row",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Put one knee and hand on a bench, other foot on the floor.",
+      "Row the dumbbell up towards your hip.",
+      "Lower until the arm is straight."
+    ],
+    "cues": [
+      "Keep the torso square to the floor",
+      "Pull the elbow back to the hip"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "mid_back",
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Chest-Supported_Dumbbell_Row",
+    "name": "Chest-Supported Dumbbell Row",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "mid_back",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie face down on an incline bench with a dumbbell in each hand.",
+      "Row both dumbbells up, squeezing the shoulder blades.",
+      "Lower to straight arms."
+    ],
+    "cues": [
+      "Chest stays on the pad",
+      "Pause at the top"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "rear_delt",
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "T-Bar_Row",
+    "name": "T-Bar Row",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "mid_back",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand on the platform and take the handles with a flat back.",
+      "Row the handles to your chest.",
+      "Lower until the arms are straight."
+    ],
+    "cues": [
+      "Hips back, back flat",
+      "Don't jerk the weight up"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "lats",
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Seated_Machine_Row",
+    "name": "Seated Machine Row",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "mid_back",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the chest against the pad and grip the handles.",
+      "Pull the handles back until the elbows pass the torso.",
+      "Return slowly to straight arms."
+    ],
+    "cues": [
+      "Squeeze the shoulder blades together",
+      "Keep the chest on the pad"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "lats",
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Straight-Arm_Pulldown",
+    "name": "Straight-Arm Pulldown",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand facing a high pulley holding a bar with straight arms.",
+      "Sweep the bar down to your thighs.",
+      "Let it rise slowly back to eye level."
+    ],
+    "cues": [
+      "Arms stay nearly straight",
+      "Hinge slightly at the hips"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Barbell_Deadlift",
+    "name": "Barbell Deadlift",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lower_back",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand with mid-foot under the bar and grip just outside the legs.",
+      "Brace, then push the floor away and stand up tall.",
+      "Lower by pushing the hips back, bar close to the legs."
+    ],
+    "cues": [
+      "Bar stays against the legs",
+      "Brace before every rep"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings",
+      "upper_traps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Barbell_Shrug",
+    "name": "Barbell Shrug",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "upper_traps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding a barbell at arm's length.",
+      "Lift the shoulders straight up towards the ears.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Straight up and down; no rolling",
+      "Pause at the top"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Dumbbell_Shrug",
+    "name": "Dumbbell Shrug",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "upper_traps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding dumbbells at your sides.",
+      "Shrug the shoulders up towards the ears.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Arms stay straight",
+      "Hold the top for a second"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Back_Extension",
+    "name": "Back Extension",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lower_back",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Set the pad just below your hips and cross the arms on the chest.",
+      "Lower the torso by bending at the hips.",
+      "Raise until the body is in a straight line."
+    ],
+    "cues": [
+      "Don't arch past straight",
+      "Move slowly"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Inverted_Row",
+    "name": "Inverted Row",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "mid_back",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hang under a bar set at waist height, body straight.",
+      "Pull your chest to the bar.",
+      "Lower to straight arms."
+    ],
+    "cues": [
+      "Body stays rigid like a plank",
+      "Lower bar height makes it harder"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "biceps",
+      "rear_delt"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Single-Arm_Cable_Row",
+    "name": "Single-Arm Cable Row",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "back"
+    ],
+    "target_muscle": "lats",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set a pulley at chest height and take the handle in one hand.",
+      "Row the handle to your side.",
+      "Return slowly until the arm is straight."
+    ],
+    "cues": [
+      "Don't twist the torso",
+      "Elbow close to the body"
+    ],
+    "muscle_group": "back",
+    "secondary_muscles": [
+      "mid_back",
+      "biceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Barbell_Overhead_Press",
+    "name": "Barbell Overhead Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand with the bar on the front of the shoulders, grip just outside them.",
+      "Press the bar straight overhead, moving the head back slightly.",
+      "Lower back to the shoulders."
+    ],
+    "cues": [
+      "Squeeze the glutes, ribs down",
+      "Bar path straight up"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "triceps",
+      "upper_chest"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Arnold_Press",
+    "name": "Arnold Press",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit holding dumbbells at chin height, palms facing you.",
+      "Press up while rotating the palms to face forward.",
+      "Reverse the rotation as you lower."
+    ],
+    "cues": [
+      "Smooth rotation, no rush",
+      "Don't arch the lower back"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "side_delt",
+      "triceps"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Machine_Shoulder_Press",
+    "name": "Machine Shoulder Press",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Adjust the seat so the handles start at shoulder height.",
+      "Press the handles overhead.",
+      "Lower slowly to the start."
+    ],
+    "cues": [
+      "Back flat on the pad",
+      "Stop just short of lockout"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Cable_Lateral_Raise",
+    "name": "Cable Lateral Raise",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "side_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand side-on to a low pulley holding the handle in the far hand.",
+      "Raise the arm out to the side to shoulder height.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Lead with the elbow",
+      "Keep tension at the bottom"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Machine_Lateral_Raise",
+    "name": "Machine Lateral Raise",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "side_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the pads on the outside of your upper arms.",
+      "Raise the arms out to shoulder height.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Shoulders down, away from the ears",
+      "Pause at the top"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Front_Dumbbell_Raise",
+    "name": "Front Dumbbell Raise",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding dumbbells in front of the thighs.",
+      "Raise them forward to shoulder height with soft elbows.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "No swinging",
+      "Stop at shoulder height"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Bent_Over_Reverse_Fly",
+    "name": "Bent-Over Dumbbell Reverse Fly",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "rear_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hinge forward with a flat back, dumbbells hanging below the chest.",
+      "Raise the arms out to the sides.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Lead with the pinkies",
+      "Light weight, strict form"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "mid_back"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Cable_Rear_Delt_Fly",
+    "name": "Cable Rear Delt Fly",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "rear_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set both pulleys at shoulder height and cross the cables, one in each hand.",
+      "Pull the arms out and back until they line up with the shoulders.",
+      "Return under control."
+    ],
+    "cues": [
+      "Arms nearly straight",
+      "Squeeze the back of the shoulders"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "mid_back"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Face_Pull",
+    "name": "Face Pull",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "rear_delt",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set a rope at face height and grip it with palms facing in.",
+      "Pull the rope towards your face, splitting the ends.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Elbows high",
+      "Pull the ends apart past your ears"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "mid_back",
+      "upper_traps"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Pike_Push-Up",
+    "name": "Pike Push-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Start in a push-up position and walk the feet in, hips high.",
+      "Bend the elbows to lower the head towards the floor.",
+      "Press back up."
+    ],
+    "cues": [
+      "Hips stay high",
+      "Head goes in front of the hands"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Dumbbell_Upright_Row",
+    "name": "Dumbbell Upright Row",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "side_delt",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding dumbbells in front of the thighs.",
+      "Pull them up along the body to mid-chest.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Elbows lead and stay above the hands",
+      "Stop at mid-chest"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "upper_traps"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Barbell_Curl",
+    "name": "Barbell Curl",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding a barbell with an underhand, shoulder-width grip.",
+      "Curl the bar up to the shoulders.",
+      "Lower slowly to straight arms."
+    ],
+    "cues": [
+      "Elbows stay pinned at the sides",
+      "No body swing"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "EZ-Bar_Curl",
+    "name": "EZ-Bar Curl",
+    "aliases": [],
+    "equipment": "ez_bar",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold the EZ bar on the angled grips, arms straight.",
+      "Curl it up towards the shoulders.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Squeeze at the top",
+      "Full stretch at the bottom"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Dumbbell_Bicep_Curl",
+    "name": "Dumbbell Bicep Curl",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand with dumbbells at your sides, palms forward.",
+      "Curl both dumbbells up to the shoulders.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Keep the elbows still",
+      "Turn the pinky up at the top"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Incline_Dumbbell_Curl",
+    "name": "Incline Dumbbell Curl",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit back on an incline bench with arms hanging straight down.",
+      "Curl the dumbbells up without moving the upper arms.",
+      "Lower all the way down."
+    ],
+    "cues": [
+      "Let the arms hang behind the body",
+      "Slow negative"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Concentration_Curl",
+    "name": "Concentration Curl",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit and rest the back of your upper arm on the inside of your thigh.",
+      "Curl the dumbbell up towards the shoulder.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Upper arm stays on the thigh",
+      "Squeeze hard at the top"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Cable_Curl",
+    "name": "Cable Curl",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand facing a low pulley holding a straight bar.",
+      "Curl the bar up to the shoulders.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Elbows by your sides",
+      "Constant tension; no rest at the bottom"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Machine_Preacher_Curl",
+    "name": "Machine Preacher Curl",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "biceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the upper arms flat on the pad.",
+      "Curl the handles up.",
+      "Lower slowly to nearly straight arms."
+    ],
+    "cues": [
+      "Don't lift the elbows off the pad",
+      "Control the bottom"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Rope_Hammer_Curl",
+    "name": "Rope Hammer Curl",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "target_muscle": "brachialis",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Attach a rope to a low pulley and hold the ends, palms facing in.",
+      "Curl the rope up to the shoulders.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Thumbs up the whole time",
+      "Elbows still"
+    ],
+    "muscle_group": "biceps",
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Rope_Triceps_Pushdown",
+    "name": "Rope Triceps Pushdown",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Attach a rope to a high pulley and hold the ends.",
+      "Push down and split the rope at the bottom.",
+      "Let it rise until the forearms pass parallel."
+    ],
+    "cues": [
+      "Elbows pinned to the sides",
+      "Spread the rope at the bottom"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Overhead_Cable_Triceps_Extension",
+    "name": "Overhead Cable Triceps Extension",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Face away from a high pulley holding a rope behind your head.",
+      "Extend the arms forward and up until straight.",
+      "Return slowly to a deep stretch."
+    ],
+    "cues": [
+      "Elbows point forward",
+      "Big stretch at the back"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Dumbbell_Overhead_Triceps_Extension",
+    "name": "Dumbbell Overhead Triceps Extension",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit holding one dumbbell overhead with both hands.",
+      "Lower it behind your head by bending the elbows.",
+      "Extend back to straight arms."
+    ],
+    "cues": [
+      "Elbows stay close to the head",
+      "Ribs down"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "EZ-Bar_Skullcrusher",
+    "name": "EZ-Bar Skullcrusher",
+    "aliases": [],
+    "equipment": "ez_bar",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on a bench holding the EZ bar over your chest.",
+      "Bend the elbows to lower the bar towards your forehead.",
+      "Extend back to straight arms."
+    ],
+    "cues": [
+      "Upper arms stay still",
+      "Lower slowly"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Close-Grip_Bench_Press",
+    "name": "Close-Grip Bench Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on a bench and grip the bar about shoulder-width.",
+      "Lower the bar to the lower chest, elbows close.",
+      "Press back up."
+    ],
+    "cues": [
+      "Elbows tucked to the body",
+      "Hands no closer than shoulder-width"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [
+      "mid_chest",
+      "front_delt"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Triceps_Dip",
+    "name": "Triceps Dip",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Support yourself on parallel bars with an upright torso.",
+      "Bend the elbows to lower until they reach 90 degrees.",
+      "Press back to straight arms."
+    ],
+    "cues": [
+      "Torso upright for triceps",
+      "Elbows point back"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [
+      "mid_chest",
+      "front_delt"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Bench_Dip",
+    "name": "Bench Dip",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Place your hands on a bench behind you, legs out in front.",
+      "Lower your body by bending the elbows.",
+      "Push back up."
+    ],
+    "cues": [
+      "Hips close to the bench",
+      "Bent knees make it easier"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Dumbbell_Triceps_Kickback",
+    "name": "Dumbbell Triceps Kickback",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hinge forward with the upper arm along your side.",
+      "Straighten the arm behind you.",
+      "Return slowly to 90 degrees."
+    ],
+    "cues": [
+      "Upper arm stays still",
+      "Squeeze at full extension"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Machine_Triceps_Extension",
+    "name": "Machine Triceps Extension",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "target_muscle": "triceps",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with your elbows on the pad and grip the handles.",
+      "Extend the arms fully.",
+      "Return under control."
+    ],
+    "cues": [
+      "Elbows stay on the pad",
+      "Full lockout each rep"
+    ],
+    "muscle_group": "triceps",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Dumbbell_Wrist_Curl",
+    "name": "Dumbbell Wrist Curl",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "forearms"
+    ],
+    "target_muscle": "forearms",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Sit with forearms on your thighs, palms up, wrists past the knees.",
+      "Curl the dumbbells up using only the wrists.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Only the wrists move",
+      "Light weight, high reps"
+    ],
+    "muscle_group": "forearms",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Reverse_Grip_EZ-Bar_Curl",
+    "name": "Reverse-Grip EZ-Bar Curl",
+    "aliases": [],
+    "equipment": "ez_bar",
+    "primary_muscles": [
+      "forearms"
+    ],
+    "target_muscle": "forearms",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold the EZ bar with palms facing down.",
+      "Curl it up towards the shoulders.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Wrists stay straight",
+      "Elbows by the sides"
+    ],
+    "muscle_group": "forearms",
+    "secondary_muscles": [
+      "brachialis"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Front_Squat",
+    "name": "Front Squat",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Rest the bar on the front of the shoulders with elbows high.",
+      "Squat down between the hips, torso upright.",
+      "Stand back up through the whole foot."
+    ],
+    "cues": [
+      "Elbows high the whole time",
+      "Chest up"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes",
+      "abs"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Leg_Press",
+    "name": "Leg Press",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with your back flat and feet shoulder-width on the platform.",
+      "Lower the sled until the knees are about 90 degrees.",
+      "Press back up without locking the knees."
+    ],
+    "cues": [
+      "Lower back stays on the pad",
+      "Knees follow the toes"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Hack_Squat",
+    "name": "Hack Squat",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand in the machine with shoulders under the pads.",
+      "Squat down until the thighs are about parallel.",
+      "Drive back up."
+    ],
+    "cues": [
+      "Whole foot on the platform",
+      "Controlled depth"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Smith_Machine_Squat",
+    "name": "Smith Machine Squat",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Set the bar on your upper back with feet slightly in front.",
+      "Squat down to about parallel.",
+      "Stand back up."
+    ],
+    "cues": [
+      "Brace the core",
+      "Knees track over the toes"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Goblet_Squat",
+    "name": "Goblet Squat",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold one dumbbell vertically against your chest.",
+      "Squat down between the knees, chest up.",
+      "Stand back up."
+    ],
+    "cues": [
+      "Elbows inside the knees at the bottom",
+      "Heels down"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes",
+      "abs"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Bulgarian_Split_Squat",
+    "name": "Bulgarian Split Squat",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand in front of a bench with the back foot resting on it.",
+      "Lower the back knee towards the floor.",
+      "Drive up through the front foot."
+    ],
+    "cues": [
+      "Most weight on the front leg",
+      "Torso tall"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Walking_Lunge",
+    "name": "Dumbbell Walking Lunge",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold dumbbells at your sides and step forward into a lunge.",
+      "Lower until the back knee nearly touches the floor.",
+      "Push up and step through into the next lunge."
+    ],
+    "cues": [
+      "Long steps",
+      "Front knee over the foot"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Reverse_Lunge",
+    "name": "Dumbbell Reverse Lunge",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold dumbbells at your sides.",
+      "Step one foot back and lower the back knee.",
+      "Return to standing and switch legs."
+    ],
+    "cues": [
+      "Push through the front heel",
+      "Upright torso"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Step-Up",
+    "name": "Dumbbell Step-Up",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold dumbbells and stand facing a box or bench.",
+      "Step up and stand tall on top.",
+      "Step down under control."
+    ],
+    "cues": [
+      "Drive through the top foot",
+      "Don't push off the back foot"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Bodyweight_Squat",
+    "name": "Bodyweight Squat",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Stand with feet shoulder-width apart.",
+      "Sit down and back until the thighs are about parallel.",
+      "Stand back up."
+    ],
+    "cues": [
+      "Arms forward for balance",
+      "Heels stay down"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Sissy_Squat",
+    "name": "Sissy Squat",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hold a support and rise onto the balls of your feet.",
+      "Lean back and bend the knees forward.",
+      "Return to standing."
+    ],
+    "cues": [
+      "Straight line from knees to shoulders",
+      "Go only as deep as is comfortable"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Romanian_Deadlift",
+    "name": "Romanian Deadlift",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding the bar at the hips.",
+      "Push the hips back and slide the bar down the thighs.",
+      "Stand up by driving the hips forward."
+    ],
+    "cues": [
+      "Slight knee bend, flat back",
+      "Feel the stretch, then stand"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "glutes",
+      "lower_back"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Romanian_Deadlift",
+    "name": "Dumbbell Romanian Deadlift",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand holding dumbbells in front of the thighs.",
+      "Hinge at the hips, dumbbells close to the legs.",
+      "Stand back up."
+    ],
+    "cues": [
+      "Hips back, not down",
+      "Neutral neck"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Lying_Leg_Curl",
+    "name": "Lying Leg Curl",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Lie face down with the pad just above the heels.",
+      "Curl the heels towards the glutes.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Hips stay down on the pad",
+      "Pause at the top"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "calves"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Standing_Leg_Curl",
+    "name": "Standing Leg Curl",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand in the machine with the pad behind one ankle.",
+      "Curl the heel up towards the glute.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Keep the hips still",
+      "Full range"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Good_Morning",
+    "name": "Good Morning",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Rest a barbell on your upper back.",
+      "Hinge forward at the hips with soft knees.",
+      "Return to standing."
+    ],
+    "cues": [
+      "Flat back throughout",
+      "Start light"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "lower_back",
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Nordic_Hamstring_Curl",
+    "name": "Nordic Hamstring Curl",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Kneel with your ankles anchored.",
+      "Lower your body forward as slowly as you can.",
+      "Catch yourself and push back up."
+    ],
+    "cues": [
+      "Straight line from knees to head",
+      "Slow is the point"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Single-Leg_Romanian_Deadlift",
+    "name": "Single-Leg Romanian Deadlift",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold a dumbbell and stand on one leg.",
+      "Hinge forward while the free leg extends behind you.",
+      "Return to standing."
+    ],
+    "cues": [
+      "Hips level",
+      "Slight bend in the standing knee"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Glute_Bridge",
+    "name": "Glute Bridge",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on your back, knees bent, feet flat.",
+      "Drive the hips up until the body is straight from knees to shoulders.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Squeeze the glutes at the top",
+      "Ribs down"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Barbell_Glute_Bridge",
+    "name": "Barbell Glute Bridge",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on the floor with a padded bar across the hips.",
+      "Drive the hips up.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Push through the heels",
+      "Pause at the top"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Hip_Abduction_Machine",
+    "name": "Hip Abduction Machine",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the pads on the outside of your knees.",
+      "Push the knees apart.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Sit tall",
+      "Control the way back"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Hip_Adduction_Machine",
+    "name": "Hip Adduction Machine",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "adductors",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit with the pads on the inside of your knees.",
+      "Squeeze the legs together.",
+      "Open back slowly."
+    ],
+    "cues": [
+      "No bouncing",
+      "Full squeeze"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Cable_Glute_Kickback",
+    "name": "Cable Glute Kickback",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Attach an ankle strap to a low pulley.",
+      "Kick the leg straight back.",
+      "Return under control."
+    ],
+    "cues": [
+      "Don't arch the lower back",
+      "Squeeze at the top"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Cable_Pull-Through",
+    "name": "Cable Pull-Through",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Face away from a low pulley holding a rope between your legs.",
+      "Hinge forward letting the rope pass back.",
+      "Drive the hips forward to stand."
+    ],
+    "cues": [
+      "Hips do the work",
+      "Arms just hold on"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Kettlebell_Swing",
+    "name": "Kettlebell Swing",
+    "aliases": [],
+    "equipment": "kettlebell",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 4000,
+    "image_paths": [],
+    "instructions": [
+      "Stand with the kettlebell in front of you and hike it back between the legs.",
+      "Snap the hips forward to swing it to chest height.",
+      "Let it fall back and repeat."
+    ],
+    "cues": [
+      "Hinge, don't squat",
+      "Arms are ropes"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "hamstrings",
+      "lower_back"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Sumo_Deadlift",
+    "name": "Sumo Deadlift",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "target_muscle": "glutes",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Take a wide stance, toes out, and grip the bar inside the knees.",
+      "Push the knees out and stand up.",
+      "Lower the bar back down."
+    ],
+    "cues": [
+      "Chest up",
+      "Knees track over the toes"
+    ],
+    "muscle_group": "glutes",
+    "secondary_muscles": [
+      "quads",
+      "hamstrings",
+      "lower_back"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Standing_Calf_Raise",
+    "name": "Standing Calf Raise",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "calves"
+    ],
+    "target_muscle": "calves",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand with shoulders under the pads and the balls of the feet on the step.",
+      "Rise up as high as you can.",
+      "Lower into a deep stretch."
+    ],
+    "cues": [
+      "Pause at the top",
+      "Full stretch at the bottom"
+    ],
+    "muscle_group": "calves",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Leg_Press_Calf_Raise",
+    "name": "Leg Press Calf Raise",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "calves"
+    ],
+    "target_muscle": "calves",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit in the leg press with the balls of the feet on the platform edge.",
+      "Push the platform away with your toes.",
+      "Let it come back to a stretch."
+    ],
+    "cues": [
+      "Knees stay straight",
+      "Slow and full range"
+    ],
+    "muscle_group": "calves",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Single-Leg_Dumbbell_Calf_Raise",
+    "name": "Single-Leg Dumbbell Calf Raise",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "calves"
+    ],
+    "target_muscle": "calves",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand on one foot on a step, holding a dumbbell.",
+      "Rise onto the toes.",
+      "Lower until the heel is below the step."
+    ],
+    "cues": [
+      "Hold something for balance",
+      "No bouncing"
+    ],
+    "muscle_group": "calves",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Smith_Machine_Calf_Raise",
+    "name": "Smith Machine Calf Raise",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "calves"
+    ],
+    "target_muscle": "calves",
+    "movement_type": "isolation",
+    "muscle_size": "big",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand on a step under the Smith bar.",
+      "Rise onto your toes.",
+      "Lower to a stretch."
+    ],
+    "cues": [
+      "Pause at the top",
+      "Straight knees"
+    ],
+    "muscle_group": "calves",
+    "secondary_muscles": [],
+    "default_rest_s": 60
+  },
+  {
+    "id": "Crunch",
+    "name": "Crunch",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on your back with knees bent.",
+      "Curl the shoulders off the floor.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Ribs towards the hips",
+      "Don't pull on the neck"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Hanging_Leg_Raise",
+    "name": "Hanging Leg Raise",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hang from a bar with straight arms.",
+      "Raise the legs to hip height or higher.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "No swinging",
+      "Curl the pelvis up"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Lying_Leg_Raise",
+    "name": "Lying Leg Raise",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on your back, legs straight.",
+      "Raise the legs until they point up.",
+      "Lower slowly without touching the floor."
+    ],
+    "cues": [
+      "Lower back pressed down",
+      "Bend the knees to make it easier"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Cable_Crunch",
+    "name": "Cable Crunch",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Kneel facing a high pulley holding a rope by your head.",
+      "Crunch down, bringing the elbows to the thighs.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Round the spine; hips stay still",
+      "Exhale as you crunch"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Ab_Crunch_Machine",
+    "name": "Ab Crunch Machine",
+    "aliases": [],
+    "equipment": "machine",
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Sit in the machine and hold the handles.",
+      "Crunch forward.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Move with the abs, not the arms",
+      "Pause at the bottom"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Russian_Twist",
+    "name": "Russian Twist",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "obliques",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Sit with knees bent and lean back slightly.",
+      "Rotate the torso side to side.",
+      "Count each side as one rep."
+    ],
+    "cues": [
+      "Turn the shoulders, not just the arms",
+      "Chest up"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Ab_Wheel_Rollout",
+    "name": "Ab Wheel Rollout",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Kneel holding an ab wheel under the shoulders.",
+      "Roll forward as far as you can control.",
+      "Pull back to the start."
+    ],
+    "cues": [
+      "Don't let the hips sag",
+      "Short range first"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Bicycle_Crunch",
+    "name": "Bicycle Crunch",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "obliques",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on your back with hands by your head.",
+      "Bring one elbow towards the opposite knee while extending the other leg.",
+      "Alternate sides."
+    ],
+    "cues": [
+      "Slow and controlled",
+      "Shoulder to knee, not elbow"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [
+      "abs"
+    ],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Pallof_Press",
+    "name": "Pallof Press",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "obliques",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand side-on to a pulley at chest height holding the handle at the chest.",
+      "Press the handle straight out and hold.",
+      "Bring it back in."
+    ],
+    "cues": [
+      "Don't let the cable twist you",
+      "Squeeze the glutes"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [
+      "abs"
+    ],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Cable_Woodchopper",
+    "name": "Cable Woodchopper",
+    "aliases": [],
+    "equipment": "cable",
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "obliques",
+    "movement_type": "isolation",
+    "muscle_size": "small",
+    "rep_scheme": "high_rep",
+    "rep_step": 3,
+    "weight_step_g": 5000,
+    "image_paths": [],
+    "instructions": [
+      "Stand side-on to a high pulley holding the handle with both hands.",
+      "Pull it down and across your body.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Rotate through the torso",
+      "Pivot the back foot"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Decline_Sit-Up",
+    "name": "Decline Sit-Up",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hook your feet on a decline bench and lie back.",
+      "Sit up towards the knees.",
+      "Lower slowly."
+    ],
+    "cues": [
+      "Controlled on the way down",
+      "Arms across the chest"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Dead_Bug",
+    "name": "Dead Bug",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on your back with arms up and knees over the hips.",
+      "Lower one arm and the opposite leg towards the floor.",
+      "Return and switch sides."
+    ],
+    "cues": [
+      "Lower back stays down",
+      "Move slowly"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [],
+    "default_rest_s": 45
+  },
+  {
+    "id": "Trap_Bar_Deadlift",
+    "name": "Trap Bar Deadlift",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "full body"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Stand inside the trap bar and grip the handles.",
+      "Brace and stand straight up.",
+      "Lower under control."
+    ],
+    "cues": [
+      "Push the floor away",
+      "Chest up, hips and shoulders rise together"
+    ],
+    "muscle_group": "full_body",
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings",
+      "upper_traps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Dumbbell_Thruster",
+    "name": "Dumbbell Thruster",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "full body"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold dumbbells at the shoulders and squat down.",
+      "Stand up and press the dumbbells overhead in one movement.",
+      "Lower to the shoulders and repeat."
+    ],
+    "cues": [
+      "Use the legs to drive the press",
+      "Brace the core"
+    ],
+    "muscle_group": "full_body",
+    "secondary_muscles": [
+      "front_delt",
+      "triceps",
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Burpee",
+    "name": "Burpee",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "full body"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Squat down and place your hands on the floor.",
+      "Jump the feet back to a plank, then back in.",
+      "Jump up with arms overhead."
+    ],
+    "cues": [
+      "Land softly",
+      "Keep a steady pace"
+    ],
+    "muscle_group": "full_body",
+    "secondary_muscles": [
+      "mid_chest",
+      "abs"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Kettlebell_Goblet_Squat",
+    "name": "Kettlebell Goblet Squat",
+    "aliases": [],
+    "equipment": "kettlebell",
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 4000,
+    "image_paths": [],
+    "instructions": [
+      "Hold a kettlebell by the horns at your chest.",
+      "Squat down between the knees.",
+      "Stand back up."
+    ],
+    "cues": [
+      "Chest up",
+      "Elbows inside the knees"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Kettlebell_Deadlift",
+    "name": "Kettlebell Deadlift",
+    "aliases": [],
+    "equipment": "kettlebell",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "target_muscle": "hamstrings",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 4000,
+    "image_paths": [],
+    "instructions": [
+      "Stand over a kettlebell, feet hip-width.",
+      "Hinge and grip the handle with both hands.",
+      "Stand up tall, then lower it back down."
+    ],
+    "cues": [
+      "Flat back",
+      "Bell between the feet"
+    ],
+    "muscle_group": "hamstrings",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Landmine_Press",
+    "name": "Landmine Press",
+    "aliases": [],
+    "equipment": "barbell",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "front_delt",
+    "movement_type": "compound",
+    "muscle_size": "small",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Hold the end of a landmine bar at shoulder height.",
+      "Press it up and forward until the arm is straight.",
+      "Lower back to the shoulder."
+    ],
+    "cues": [
+      "Brace the core",
+      "Press up and in"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "upper_chest",
+      "triceps"
+    ],
+    "default_rest_s": 90
+  },
+  {
+    "id": "Neutral-Grip_Dumbbell_Press",
+    "name": "Neutral-Grip Dumbbell Press",
+    "aliases": [],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "chest"
+    ],
+    "target_muscle": "mid_chest",
+    "movement_type": "compound",
+    "muscle_size": "big",
+    "rep_scheme": "standard",
+    "rep_step": 2,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Lie on a bench holding dumbbells with palms facing each other.",
+      "Press up to straight arms.",
+      "Lower to the sides of the chest."
+    ],
+    "cues": [
+      "Elbows close to the body",
+      "Squeeze the dumbbells together"
+    ],
+    "muscle_group": "chest",
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "default_rest_s": 120
+  },
+  {
+    "id": "Resistance_Band_Pull-Apart",
+    "name": "Band Pull-Apart",
+    "aliases": [],
+    "equipment": "bands",
+    "primary_muscles": [
+      "shoulders"
+    ],
+    "target_muscle": "rear_delt",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Hold a band in front of you at shoulder height, arms straight.",
+      "Pull it apart until it touches the chest.",
+      "Return slowly."
+    ],
+    "cues": [
+      "Squeeze the shoulder blades",
+      "Arms stay straight"
+    ],
+    "muscle_group": "shoulders",
+    "secondary_muscles": [
+      "mid_back"
+    ],
+    "default_rest_s": 60
   }
 ]

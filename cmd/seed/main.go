@@ -104,17 +104,38 @@ func mustLoad(path string, v any) {
 func upsertExercise(ctx context.Context, tx pgx.Tx, e seed.Exercise) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO exercises (id, name, aliases, equipment, primary_muscles, target_muscle, movement_type,
-		                       muscle_size, rep_scheme, rep_step, weight_step_g, image_paths, instructions, cues)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		                       muscle_size, rep_scheme, rep_step, weight_step_g, image_paths, instructions, cues,
+		                       muscle_group, secondary_muscles, default_rest_s)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name, aliases = EXCLUDED.aliases, equipment = EXCLUDED.equipment,
 			primary_muscles = EXCLUDED.primary_muscles, target_muscle = EXCLUDED.target_muscle,
 			movement_type = EXCLUDED.movement_type, muscle_size = EXCLUDED.muscle_size,
 			rep_scheme = EXCLUDED.rep_scheme, rep_step = EXCLUDED.rep_step, weight_step_g = EXCLUDED.weight_step_g,
-			image_paths = EXCLUDED.image_paths, instructions = EXCLUDED.instructions, cues = EXCLUDED.cues`,
+			image_paths = EXCLUDED.image_paths, instructions = EXCLUDED.instructions, cues = EXCLUDED.cues,
+			muscle_group = EXCLUDED.muscle_group, secondary_muscles = EXCLUDED.secondary_muscles,
+			default_rest_s = EXCLUDED.default_rest_s
+		WHERE exercises.owner_id IS NULL`, // never touch a user's own exercise
 		e.ID, e.Name, nonNil(e.Aliases), e.Equipment, nonNil(e.PrimaryMuscles), e.TargetMuscle, e.MovementType,
-		e.MuscleSize, e.RepScheme, e.RepStep, e.WeightStepG, nonNil(e.ImagePaths), nonNil(e.Instructions), nonNil(e.Cues))
+		nullStr(e.MuscleSize), nullStr(e.RepScheme), nullInt(e.RepStep), nullInt(e.WeightStepG),
+		nonNil(e.ImagePaths), nonNil(e.Instructions), nonNil(e.Cues),
+		e.MuscleGroup, nonNil(e.SecondaryMuscles), e.DefaultRestS)
 	return err
+}
+
+// nullStr and nullInt store an empty engine field as NULL (no engine config, D55).
+func nullStr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func nullInt(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 // upsertTemplate writes the template and its slots, removes stale slots, and returns the slot count.

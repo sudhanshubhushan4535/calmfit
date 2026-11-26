@@ -56,7 +56,8 @@ func (h *Handler) exerciseProgress(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p := ExerciseProgress{ExerciseID: r.PathValue("exerciseID"), Points: []ProgressPoint{}}
 
-	err := h.DB.QueryRow(ctx, `SELECT name FROM exercises WHERE id = $1`, p.ExerciseID).Scan(&p.Name)
+	err := h.DB.QueryRow(ctx, `SELECT name FROM exercises WHERE id = $1 AND (owner_id IS NULL OR owner_id = $2::uuid)`,
+		p.ExerciseID, uid).Scan(&p.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, http.StatusNotFound, "exercise_not_found")
 		return

@@ -14,6 +14,7 @@ import (
 	"github.com/sudhanshubhushan4535/calmfit/internal/plate"
 	"github.com/sudhanshubhushan4535/calmfit/internal/program"
 	"github.com/sudhanshubhushan4535/calmfit/internal/reminder"
+	"github.com/sudhanshubhushan4535/calmfit/internal/routine"
 	"github.com/sudhanshubhushan4535/calmfit/internal/voice"
 	"github.com/sudhanshubhushan4535/calmfit/internal/web"
 	"github.com/sudhanshubhushan4535/calmfit/internal/workout"
@@ -55,6 +56,7 @@ func New(db *pgxpool.Pool, v auth.Verifier, clientID string, cfg config.Config, 
 	(&workout.Handler{DB: db, Cfg: cfg, Voice: o.voice}).Register(mux, a.RequireUser)
 	(&plate.Handler{DB: db, Cfg: cfg}).Register(mux, a.RequireUser)
 	(&exercise.Handler{DB: db}).Register(mux, a.RequireUser)
+	(&routine.Handler{DB: db}).Register(mux, a.RequireUser)
 	(&account.Handler{DB: db}).Register(mux, a.RequireUser)
 	(&analytics.Handler{DB: db, UserID: auth.UserID}).Register(mux, a.RequireUser)
 	if o.vapidPublic != "" {

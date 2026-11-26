@@ -1,0 +1,289 @@
+package workout_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	library "github.com/sudhanshubhushan4535/calmfit/internal/exercise"
+	"github.com/sudhanshubhushan4535/calmfit/internal/routine"
+	"github.com/sudhanshubhushan4535/calmfit/internal/testutil"
+	"github.com/sudhanshubhushan4535/calmfit/internal/workout"
+)
+
+const dbBench = "Dumbbell_Bench_Press" // library, dumbbell, engine-capable
+
+func (e *env) must(t *testing.T, c *http.Client, method, path, body string, want int) []byte {
+	t.Helper()
+	status, b := e.do(t, c, method, path, body)
+	if status != want {
+		t.Fatalf("%s %s: %d %s (want %d)", method, path, status, b, want)
+	}
+	return b
+}
+
+// finish logs every planned set at its target (prefix done) and completes the workout.
+func (e *env) finish(t *testing.T, c *http.Client, w workout.Workout) workout.Summary {
+	t.Helper()
+	for _, ex := range w.Exercises {
+		if ex.NeedsUsualWeight {
+			ex = e.mustColdStart(t, c, w.ID, ex.ID, `{"dont_know":true}`)
+		}
+		for n := 1; n <= ex.PlannedSets; n++ {
+			tg := ex.Plan.Sets[n-1]
+			e.mustLogSet(t, c, w.ID, ex.ID, n, tg.WeightG, tg.Reps)
+		}
+	}
+	return decode[workout.Summary](t, e.must(t, c, "POST", "/workouts/"+w.ID+"/complete", "", http.StatusOK))
+}
+
+func TestNewUserChoosesStartingWorkout(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "starter") // onboarded with the default: push first
+	if d := e.next(t, c).Day; d != "push" {
+		t.Fatalf("default start: %s, want push", d)
+	}
+
+	c2 := testutil.Login(t, e.url, e.fv, e.prefix+"starter-legs")
+	e.must(t, c2, "POST", "/onboarding", `{"days_per_week":3,"start_day":"legs"}`, http.StatusOK)
+	if d := e.next(t, c2).Day; d != "legs" {
+		t.Fatalf("start_day legs: next is %s", d)
+	}
+	// Re-onboarding (Account → gym days) never moves an existing user's position.
+	e.must(t, c2, "POST", "/onboarding", `{"days_per_week":4,"start_day":"push"}`, http.StatusOK)
+	if d := e.next(t, c2).Day; d != "legs" {
+		t.Fatalf("re-onboarding moved the position to %s", d)
+	}
+	if s, _ := e.do(t, c2, "POST", "/onboarding", `{"days_per_week":3,"start_day":"arms"}`); s != http.StatusBadRequest {
+		t.Fatalf("unknown start_day: %d", s)
+	}
+}
+
+func TestCustomRoutineRotationSwitchingAndSharedHistory(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "custom")
+
+	// Built-in routine: do the push day, so its next day is pull.
+	_, w := e.start(t, c)
+	e.finish(t, c, w)
+	if d := e.next(t, c).Day; d != "pull" {
+		t.Fatalf("built-in after push: %s", d)
+	}
+
+	// A user's own exercise, then a 2-day custom routine using the library and it.
+	own := decode[library.Item](t, e.must(t, c, "POST", "/exercises", `{"name":"  Landmine   Row "}`, http.StatusCreated))
+	if own.Name != "Landmine Row" || !own.Own || own.HasEngine {
+		t.Fatalf("own exercise: %+v", own)
+	}
+	body := fmt.Sprintf(`{"name":"Upper Lower","days":[
+		{"name":"Upper A","exercises":[
+			{"exercise_id":%q},
+			{"exercise_id":%q,"sets":4,"reps_low":8,"reps_high":12,"rest_s":90}]},
+		{"name":"Lower A","exercises":[
+			{"exercise_id":%q},
+			{"exercise_id":%q,"sets":3,"reps_low":10,"reps_high":15}]}]}`, inclinePress, dbBench, squat, own.ID)
+	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines", body, http.StatusCreated))
+	if rt.Active || len(rt.Days) != 2 || rt.NextDayIndex != 0 || *rt.Days[1].Exercises[1].RestS != 90 {
+		t.Fatalf("created: %+v", rt)
+	}
+	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
+
+	p := e.next(t, c)
+	if p.RoutineID == nil || *p.RoutineID != rt.ID || p.Day != "Upper A" || p.RoutineName != "Upper Lower" || p.DayCount != 2 {
+		t.Fatalf("custom next: %+v", p)
+	}
+	// Shared history: incline press was done in the built-in routine, so the engine has a plan here
+	// (no usual-weight question), identical to what the built-in routine would prescribe.
+	inc := p.Exercises[0]
+	if inc.Mode != "auto" || inc.NeedsUsualWeight || inc.Plan == nil || inc.PlannedSets != 3 {
+		t.Fatalf("incline in custom routine: %+v", inc)
+	}
+	bench := p.Exercises[1]
+	if bench.Mode != "custom" || !bench.NeedsUsualWeight || bench.PlannedSets != 4 || bench.RestS != 90 {
+		t.Fatalf("bench slot: %+v", bench)
+	}
+
+	_, w = e.start(t, c)
+	if w.RoutineID == nil || w.RoutineName != "Upper Lower" || w.Day != "Upper A" {
+		t.Fatalf("started: %+v", w)
+	}
+	ex := e.mustColdStart(t, c, w.ID, dbBench, `{"usual_kg":20}`)
+	if len(ex.Plan.Sets) != 4 || ex.Plan.Sets[3].WeightG != 20000 || ex.Plan.Sets[0].Reps != 8 {
+		t.Fatalf("custom cold start: %+v", ex.Plan)
+	}
+	// A 4th set is allowed in a 4-set slot, a 5th is not.
+	if s, b := e.logSet(t, c, w.ID, dbBench, 5, 20000, 8); s != http.StatusBadRequest {
+		t.Fatalf("set 5 of 4: %d %s", s, b)
+	}
+	// Log bench at the top of the range on every set: next time it goes up one step (R18).
+	for n := 1; n <= 4; n++ {
+		e.mustLogSet(t, c, w.ID, dbBench, n, 20000, 12)
+	}
+	for n := 1; n <= 3; n++ {
+		tg := inc.Plan.Sets[n-1]
+		e.mustLogSet(t, c, w.ID, inclinePress, n, tg.WeightG, tg.Reps)
+	}
+	sum := decode[workout.Summary](t, e.must(t, c, "POST", "/workouts/"+w.ID+"/complete", "", http.StatusOK))
+	for _, se := range sum.Exercises {
+		if se.ID == dbBench && (se.Next == nil || se.Next.Sets[0].WeightG != 22500 || se.Next.Sets[0].Reps != 8) {
+			t.Fatalf("bench next: %+v", se.Next)
+		}
+	}
+
+	// Rotation: the custom routine moves on; the built-in one is untouched.
+	if d := e.next(t, c).Day; d != "Lower A" {
+		t.Fatalf("custom after Upper A: %s", d)
+	}
+	e.must(t, c, "POST", "/routines/ppl/activate", "", http.StatusOK)
+	if p := e.next(t, c); p.Day != "pull" || p.RoutineID != nil {
+		t.Fatalf("back on built-in: %+v", p)
+	}
+	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
+	p = e.next(t, c)
+	if p.Day != "Lower A" {
+		t.Fatalf("custom resumed at %s, want Lower A", p.Day)
+	}
+	// Own exercise: manual mode, no recommendation, still loggable at any weight including 0.
+	ownEx := p.Exercises[1]
+	if ownEx.Mode != "manual" || ownEx.NeedsUsualWeight || ownEx.Plan == nil || ownEx.Plan.Sets[0].WeightG != 0 {
+		t.Fatalf("own exercise slot: %+v", ownEx)
+	}
+	_, w = e.start(t, c)
+	e.mustLogSet(t, c, w.ID, own.ID, 1, 0, 10)
+	e.mustLogSet(t, c, w.ID, own.ID, 2, 15000, 10)
+	// The engine slot (squat) still refuses 0 kg.
+	if s, _ := e.logSet(t, c, w.ID, squat, 1, 0, 10); s != http.StatusBadRequest && s != http.StatusConflict {
+		t.Fatalf("0 kg on an engine slot: %d", s)
+	}
+	e.must(t, c, "POST", "/workouts/"+w.ID+"/complete", "", http.StatusOK)
+	if d := e.next(t, c).Day; d != "Upper A" {
+		t.Fatalf("custom wraps to %s", d)
+	}
+
+	// Editing: drop a day and reorder; history keeps the old workouts' context, position is clamped.
+	edit := fmt.Sprintf(`{"name":"Upper only","days":[{"name":"Upper B","exercises":[
+		{"exercise_id":%q,"sets":3,"reps_low":6,"reps_high":10},{"exercise_id":%q}]}]}`, dbBench, inclinePress)
+	rt = decode[routine.Routine](t, e.must(t, c, "PUT", "/routines/"+rt.ID, edit, http.StatusOK))
+	if rt.Name != "Upper only" || len(rt.Days) != 1 || rt.Days[0].Exercises[0].ExerciseID != dbBench || rt.NextDayIndex != 0 {
+		t.Fatalf("edited: %+v", rt)
+	}
+	var n int
+	if err := e.db.QueryRow(t.Context(), `SELECT count(*) FROM workouts WHERE routine_id = $1::uuid AND routine_name = 'Upper Lower'`, rt.ID).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("logged workouts after edit: %d %v", n, err)
+	}
+	// A different prescription only borrows the start weight: the last session's set 1 (20 kg).
+	p = e.next(t, c)
+	if b := p.Exercises[0]; b.Plan == nil || b.Plan.Sets[0].WeightG != 20000 || b.Plan.Sets[0].Reps != 6 {
+		t.Fatalf("new prescription: %+v", b.Plan)
+	}
+
+	// Another user can't see, use or change any of it.
+	o := e.user(t, "other")
+	e.must(t, o, "GET", "/routines/"+rt.ID, "", http.StatusNotFound)
+	e.must(t, o, "GET", "/exercises/"+own.ID, "", http.StatusNotFound)
+	e.must(t, o, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusNotFound)
+	steal := fmt.Sprintf(`{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":%q,"sets":3,"reps_low":8,"reps_high":12}]}]}`, own.ID)
+	e.must(t, o, "POST", "/routines", steal, http.StatusBadRequest)
+
+	// Deleting the active routine falls back to the built-in one at its own position.
+	e.must(t, c, "DELETE", "/routines/"+rt.ID, "", http.StatusNoContent)
+	if p := e.next(t, c); p.RoutineID != nil || p.Day != "pull" {
+		t.Fatalf("after delete: %+v", p)
+	}
+	e.must(t, c, "PUT", "/routines/ppl", edit, http.StatusConflict)
+}
+
+func TestRoutineValidation(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "valid")
+	bad := map[string]string{
+		"no days":         `{"name":"x","days":[]}`,
+		"empty day":       `{"name":"x","days":[{"name":"d","exercises":[]}]}`,
+		"no name":         `{"name":" ","days":[{"name":"d","exercises":[{"exercise_id":"Barbell_Squat"}]}]}`,
+		"auto bodyweight": `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Push-Up"}]}]}`,
+		"duplicate":       `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Barbell_Squat"},{"exercise_id":"Barbell_Squat"}]}]}`,
+		"low > high":      `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Push-Up","sets":3,"reps_low":12,"reps_high":8}]}]}`,
+		"half rx":         `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Push-Up","sets":3}]}]}`,
+		"unknown":         `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Nope"}]}]}`,
+		"long rest":       `{"name":"x","days":[{"name":"d","exercises":[{"exercise_id":"Barbell_Squat","rest_s":601}]}]}`,
+	}
+	for name, b := range bad {
+		if s, body := e.do(t, c, "POST", "/routines", b); s != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", name, s, body)
+		}
+	}
+	// Many days are fine: no fixed product limit.
+	days := ""
+	for i := range 12 {
+		if i > 0 {
+			days += ","
+		}
+		days += fmt.Sprintf(`{"name":"Day %d","exercises":[{"exercise_id":"Push-Up","sets":3,"reps_low":10,"reps_high":20}]}`, i+1)
+	}
+	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines", `{"name":"Twelve","days":[`+days+`]}`, http.StatusCreated))
+	if len(rt.Days) != 12 {
+		t.Fatalf("12 days: %d", len(rt.Days))
+	}
+	list := decode[struct{ Routines []routine.Routine }](t, e.must(t, c, "GET", "/routines", "", http.StatusOK))
+	if len(list.Routines) != 2 || !list.Routines[0].Builtin || !list.Routines[0].Active || len(list.Routines[0].Days[0].Exercises) == 0 {
+		t.Fatalf("list: %+v", list.Routines)
+	}
+}
+
+func TestExerciseLibrarySearchAndPaging(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "lib")
+	page := func(q string) library.Page {
+		return decode[library.Page](t, e.must(t, c, "GET", "/exercises"+q, "", http.StatusOK))
+	}
+	seen := map[string]bool{}
+	off := 0
+	for {
+		p := page(fmt.Sprintf("?offset=%d", off))
+		for _, it := range p.Items {
+			if seen[it.ID] {
+				t.Fatalf("duplicate across pages: %s", it.ID)
+			}
+			seen[it.ID] = true
+		}
+		if p.NextOffset == nil {
+			break
+		}
+		if len(p.Items) != library.PageSize {
+			t.Fatalf("page of %d", len(p.Items))
+		}
+		off = *p.NextOffset
+	}
+	if len(seen) < 100 || len(seen) > 150 {
+		t.Fatalf("library has %d exercises, want 100–150", len(seen))
+	}
+	if p := page("?q=bench%20press"); len(p.Items) < 3 {
+		t.Fatalf("search bench press: %+v", p.Items)
+	}
+	for _, it := range page("?group=calves").Items {
+		if it.MuscleGroup == nil || *it.MuscleGroup != "calves" {
+			t.Fatalf("group filter: %+v", it)
+		}
+	}
+	for _, it := range page("?equipment=bodyweight").Items {
+		if it.Equipment != nil || it.HasEngine {
+			t.Fatalf("bodyweight filter: %+v", it)
+		}
+	}
+	if p := page("?q=%25"); len(p.Items) != 0 {
+		t.Fatalf("a %% search must not match everything: %d", len(p.Items))
+	}
+	// A user's own exercise shows first for its owner only.
+	e.must(t, c, "POST", "/exercises", `{"name":"Zercher Carry Thing"}`, http.StatusCreated)
+	if p := page("?q=zercher"); len(p.Items) != 1 || !p.Items[0].Own {
+		t.Fatalf("own search: %+v", p.Items)
+	}
+	o := e.user(t, "lib2")
+	var other library.Page
+	_ = json.Unmarshal(e.must(t, o, "GET", "/exercises?q=zercher", "", http.StatusOK), &other)
+	if len(other.Items) != 0 {
+		t.Fatalf("another user sees it: %+v", other.Items)
+	}
+	e.must(t, c, "POST", "/exercises", `{"name":""}`, http.StatusBadRequest)
+}

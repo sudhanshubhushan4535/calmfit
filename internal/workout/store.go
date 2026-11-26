@@ -28,18 +28,26 @@ type exerciseInfo struct {
 	Name         string
 	TargetMuscle string
 	MovementType string
+	MuscleGroup  string
+	RestS        int  // default rest between sets, seconds
+	Own          bool // a user's own exercise: no progression metadata (R18)
 	Cfg          progression.Config
 }
 
-// exerciseCols must be scanned with scanExercise; the table alias is e.
-const exerciseCols = `e.id, e.name, e.target_muscle, e.movement_type, coalesce(e.equipment, ''),
-	e.muscle_size, e.rep_scheme, e.rep_step, e.weight_step_g`
+// HasEngine reports whether the engine (R1–R17) has a config for this exercise.
+func (x exerciseInfo) HasEngine() bool { return x.Cfg.Scheme != "" }
+
+// exerciseCols must be scanned with scanExercise; the table alias is e. Engine columns are NULL for
+// exercises without automatic progression (D55) and scan as zero values.
+const exerciseCols = `e.id, e.name, coalesce(e.target_muscle, ''), coalesce(e.movement_type, ''), coalesce(e.equipment, ''),
+	coalesce(e.muscle_size, ''), coalesce(e.rep_scheme, ''), coalesce(e.rep_step, 0), coalesce(e.weight_step_g, 0),
+	coalesce(e.muscle_group, ''), e.default_rest_s, e.owner_id IS NOT NULL`
 
 func scanExercise(row pgx.Row, extra ...any) (exerciseInfo, error) {
 	var x exerciseInfo
 	var size, scheme string
 	dest := append([]any{&x.Cfg.ExerciseID, &x.Name, &x.TargetMuscle, &x.MovementType, &x.Cfg.Equipment,
-		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG}, extra...)
+		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG, &x.MuscleGroup, &x.RestS, &x.Own}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return exerciseInfo{}, err
 	}
@@ -47,6 +55,29 @@ func scanExercise(row pgx.Row, extra ...any) (exerciseInfo, error) {
 	x.Cfg.Movement = progression.Movement(x.MovementType)
 	x.Cfg.Scheme = progression.RepScheme(scheme)
 	return x, nil
+}
+
+// slot is one exercise of a day with its prescription. Rx nil means the engine's own (CalmFit auto).
+type slot struct {
+	X     exerciseInfo
+	Rx    *progression.Prescription
+	RestS int
+}
+
+// rxFrom builds a prescription from nullable columns (NULL sets = the engine's).
+func rxFrom(sets, low, high *int) *progression.Prescription {
+	if sets == nil || low == nil || high == nil {
+		return nil
+	}
+	return &progression.Prescription{Sets: *sets, RepsLow: *low, RepsHigh: *high}
+}
+
+// plannedSets is how many sets a slot prescribes.
+func plannedSets(rx *progression.Prescription) int {
+	if rx == nil {
+		return progression.SetsPerExercise
+	}
+	return rx.Sets
 }
 
 // history returns the user's last two completed sessions of an exercise, oldest first (R17).
@@ -65,7 +96,8 @@ func history(ctx context.Context, q querier, uid, exerciseID string, upTo *time.
 			WHERE w.user_id = $1::uuid AND w.status = 'completed'
 			  AND ($3::timestamptz IS NULL OR w.completed_at <= $3)
 			  AND EXISTS (SELECT 1 FROM workout_exercises we
-			              WHERE we.workout_id = w.id AND we.exercise_id = $2 AND we.plan IS NOT NULL)
+			              WHERE we.workout_id = w.id AND we.exercise_id = $2 AND we.plan IS NOT NULL
+			                AND we.sets IS NULL) -- engine sessions only: custom prescriptions keep their own state (R18)
 			  AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = $2)
 			ORDER BY w.completed_at DESC, w.started_at DESC
 			LIMIT 2
@@ -100,18 +132,86 @@ func history(ctx context.Context, q querier, uid, exerciseID string, upTo *time.
 	return out, nil
 }
 
-// planFor returns the engine's plan from history, or nil when there is none and a cold-start answer is needed.
-func planFor(ctx context.Context, q querier, uid string, cfg progression.Config) (*progression.Plan, error) {
-	hist, err := history(ctx, q, uid, cfg.ExerciseID, nil)
+// lastSession returns the user's most recent completed session of an exercise from any routine
+// (history is shared by exercise id), with the prescription it was logged under. nil if none. If
+// upTo is set, only workouts completed at or before it count.
+func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time) (*loggedSession, error) {
+	var ls loggedSession
+	var sets, low, high *int
+	var weights, reps []int
+	err := q.QueryRow(ctx, `
+		SELECT we.sets, we.reps_low, we.reps_high,
+		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
+		FROM (
+			SELECT w.id, w.completed_at, w.started_at FROM workouts w
+			WHERE w.user_id = $1::uuid AND w.status = 'completed'
+			  AND ($3::timestamptz IS NULL OR w.completed_at <= $3)
+			  AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = $2)
+			ORDER BY w.completed_at DESC, w.started_at DESC
+			LIMIT 1
+		) w
+		JOIN workout_exercises we ON we.workout_id = w.id AND we.exercise_id = $2
+		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
+		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo).Scan(&sets, &low, &high, &weights, &reps)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("last session %s: %w", exerciseID, err)
+	}
+	ls.Rx = rxFrom(sets, low, high)
+	for i := range weights {
+		ls.Done = append(ls.Done, progression.Set{WeightG: weights[i], Reps: reps[i]})
+	}
+	return &ls, nil
+}
+
+// loggedSession is one completed session of an exercise and the prescription it was logged under.
+type loggedSession struct {
+	Rx   *progression.Prescription // nil = the engine's
+	Done []progression.Set
+}
+
+// planFor returns a slot's plan, or nil when a cold-start answer is needed first. Engine slots use
+// the engine's own history (R17); custom prescriptions use R18 with the shared last session; a
+// user's own exercise gets ManualPlan. upTo bounds history (nil = everything).
+func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Time) (*progression.Plan, error) {
+	cfg := sl.X.Cfg
+	if sl.Rx == nil {
+		hist, err := history(ctx, q, uid, cfg.ExerciseID, upTo)
+		if err != nil {
+			return nil, err
+		}
+		if len(hist) == 0 {
+			return nil, nil
+		}
+		p, err := progression.Next(cfg, hist, progression.ColdStart{})
+		if err != nil {
+			return nil, fmt.Errorf("progression.Next(%s): %w", cfg.ExerciseID, err)
+		}
+		return &p, nil
+	}
+	last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo)
 	if err != nil {
 		return nil, err
 	}
-	if len(hist) == 0 {
-		return nil, nil
+	if sl.X.Own {
+		var done []progression.Set
+		if last != nil {
+			done = last.Done
+		}
+		p := progression.ManualPlan(*sl.Rx, done)
+		return &p, nil
 	}
-	p, err := progression.Next(cfg, hist, progression.ColdStart{})
+	var ls *progression.LastSession
+	if last != nil {
+		ls = &progression.LastSession{Done: last.Done, SameRx: last.Rx != nil && *last.Rx == *sl.Rx}
+	} else if cfg.WeightStepG > 0 {
+		return nil, nil // first time with weights: ask the usual weight (R13's question, R18)
+	}
+	p, err := progression.NextCustom(*sl.Rx, cfg.WeightStepG, cfg.Equipment, ls, progression.ColdStart{})
 	if err != nil {
-		return nil, fmt.Errorf("progression.Next(%s): %w", cfg.ExerciseID, err)
+		return nil, fmt.Errorf("progression.NextCustom(%s): %w", cfg.ExerciseID, err)
 	}
 	return &p, nil
 }
@@ -122,31 +222,41 @@ func validUUID(s string) bool {
 	return u.Scan(s) == nil
 }
 
-// lockWorkout locks the user's workout row and returns its status and day index; errNotFound if it
-// doesn't exist or belongs to someone else.
-func lockWorkout(ctx context.Context, tx pgx.Tx, uid, id string) (status string, dayIndex int, err error) {
+// lockedWorkout is the row lockWorkout returns.
+type lockedWorkout struct {
+	Status    string
+	DayIndex  int
+	RoutineID *string // nil for the built-in template routine (or a deleted custom one)
+	Template  *string
+}
+
+// lockWorkout locks the user's workout row; errNotFound if it doesn't exist or belongs to someone else.
+func lockWorkout(ctx context.Context, tx pgx.Tx, uid, id string) (lockedWorkout, error) {
+	var lw lockedWorkout
 	if !validUUID(id) {
-		return "", 0, errNotFound
+		return lw, errNotFound
 	}
-	err = tx.QueryRow(ctx, `
-		SELECT status, day_index FROM workouts WHERE id = $1::uuid AND user_id = $2::uuid FOR UPDATE`,
-		id, uid).Scan(&status, &dayIndex)
+	err := tx.QueryRow(ctx, `
+		SELECT status, day_index, routine_id::text, template_id FROM workouts WHERE id = $1::uuid AND user_id = $2::uuid FOR UPDATE`,
+		id, uid).Scan(&lw.Status, &lw.DayIndex, &lw.RoutineID, &lw.Template)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, errNotFound
+		return lw, errNotFound
 	}
-	return status, dayIndex, err
+	return lw, err
 }
 
 // loadWorkout returns the full view of the user's workout; errNotFound if it isn't theirs.
-func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[string]exerciseInfo, error) {
+func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[string]slot, error) {
 	if !validUUID(id) {
 		return Workout{}, nil, errNotFound
 	}
 	var w Workout
 	err := q.QueryRow(ctx, `
-		SELECT id::text, template_id, day, day_index, status, started_at, completed_at
-		FROM workouts WHERE id = $1::uuid AND user_id = $2::uuid`, id, uid).
-		Scan(&w.ID, &w.TemplateID, &w.Day, &w.DayIndex, &w.Status, &w.StartedAt, &w.CompletedAt)
+		SELECT w.id::text, coalesce(w.template_id, ''), w.routine_id::text, coalesce(w.routine_name, pt.name, ''),
+		       w.day, w.day_index, w.status, w.started_at, w.completed_at
+		FROM workouts w LEFT JOIN program_templates pt ON pt.id = w.template_id
+		WHERE w.id = $1::uuid AND w.user_id = $2::uuid`, id, uid).
+		Scan(&w.ID, &w.TemplateID, &w.RoutineID, &w.RoutineName, &w.Day, &w.DayIndex, &w.Status, &w.StartedAt, &w.CompletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Workout{}, nil, errNotFound
 	}
@@ -155,28 +265,33 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT `+exerciseCols+`, we.plan
+		SELECT `+exerciseCols+`, we.plan, we.sets, we.reps_low, we.reps_high, we.rest_s
 		FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id
 		WHERE we.workout_id = $1::uuid
 		ORDER BY we.position`, id)
 	if err != nil {
 		return Workout{}, nil, fmt.Errorf("load workout exercises: %w", err)
 	}
-	infos := map[string]exerciseInfo{}
+	infos := map[string]slot{}
 	byID := map[string]int{}
 	for rows.Next() {
 		var plan *progression.Plan
-		x, err := scanExercise(rows, &plan)
+		var sets, low, high, rest *int
+		x, err := scanExercise(rows, &plan, &sets, &low, &high, &rest)
 		if err != nil {
 			rows.Close()
 			return Workout{}, nil, fmt.Errorf("scan workout exercise: %w", err)
 		}
-		ex, err := newExercise(x, plan)
+		sl := slot{X: x, Rx: rxFrom(sets, low, high), RestS: x.RestS}
+		if rest != nil {
+			sl.RestS = *rest
+		}
+		ex, err := newExercise(sl, plan)
 		if err != nil {
 			rows.Close()
 			return Workout{}, nil, err
 		}
-		infos[x.Cfg.ExerciseID] = x
+		infos[x.Cfg.ExerciseID] = sl
 		byID[x.Cfg.ExerciseID] = len(w.Exercises)
 		w.Exercises = append(w.Exercises, ex)
 	}
@@ -212,7 +327,13 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 		if ex.Plan == nil || w.Status != statusInProgress {
 			continue
 		}
-		if ex.Remaining, err = progression.AdjustInSession(infos[ex.ID].Cfg, *ex.Plan, done(ex.Sets)); err != nil {
+		if infos[ex.ID].Rx != nil { // custom prescriptions have no in-session rule (R18)
+			if n := len(ex.Sets); n < len(ex.Plan.Sets) {
+				ex.Remaining = ex.Plan.Sets[n:]
+			}
+			continue
+		}
+		if ex.Remaining, err = progression.AdjustInSession(infos[ex.ID].X.Cfg, *ex.Plan, done(ex.Sets)); err != nil {
 			return Workout{}, nil, fmt.Errorf("adjust %s: %w", ex.ID, err)
 		}
 	}

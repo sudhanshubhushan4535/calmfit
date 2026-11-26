@@ -112,7 +112,7 @@ func TestSeedImagesAreEmbedded(t *testing.T) {
 	}
 	h := Static()
 	for _, e := range exercises {
-		if len(e.ImagePaths) != seed.ImagesPerExercise {
+		if len(e.ImagePaths) != 0 && len(e.ImagePaths) != seed.ImagesPerExercise {
 			t.Errorf("%s: %d images", e.ID, len(e.ImagePaths))
 		}
 		for _, p := range e.ImagePaths {

@@ -69,7 +69,7 @@ func workoutLogged(cfg config.Config) HandlerFunc {
 		}
 		var volume int64
 		for _, s := range ev.Sets {
-			if s.WeightG <= 0 || s.Reps <= 0 {
+			if s.WeightG < 0 || s.Reps <= 0 { // 0 kg is a bodyweight set (D55)
 				return Permanent(fmt.Errorf("workout.logged: invalid set %+v", s))
 			}
 			volume += int64(s.WeightG) * int64(s.Reps)

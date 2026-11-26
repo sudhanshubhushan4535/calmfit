@@ -109,7 +109,7 @@ func (h *Handler) voiceParse(w http.ResponseWriter, r *http.Request) {
 		var res voice.Result
 		if res, err = voice.Resolve(parsed, view, body.ExerciseID); err == nil {
 			httpx.WriteJSON(w, http.StatusOK, VoiceParse{ExerciseID: res.ExerciseID,
-				ExerciseName: infos[res.ExerciseID].Name, UsualWeightG: res.UsualWeightG, Sets: res.Sets, Warnings: res.Warnings})
+				ExerciseName: infos[res.ExerciseID].X.Name, UsualWeightG: res.UsualWeightG, Sets: res.Sets, Warnings: res.Warnings})
 			return
 		}
 	}

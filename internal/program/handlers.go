@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"mime"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,6 +50,9 @@ func (h *Handler) onboard(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		DaysPerWeek *int `json:"days_per_week"` // pointer so a missing field is distinguishable from 0
+		// StartDay is the first workout for a new user ("push", "pull" or "legs"; default the first
+		// day). It only applies when the program is created: an existing user's position never moves.
+		StartDay string `json:"start_day"`
 	}
 	// Decoding into *int rejects 3.5 and "3" as well as malformed JSON.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&body); err != nil ||
@@ -57,14 +61,30 @@ func (h *Handler) onboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The starting day sets the initial position: "next" is the day after last_completed_index.
+	var days []string
+	if err := h.DB.QueryRow(r.Context(), `SELECT days FROM program_templates WHERE id = $1`, defaultTemplate).Scan(&days); err != nil {
+		httpx.InternalError(w, "program: load template", err)
+		return
+	}
+	startLast := -1
+	if body.StartDay != "" {
+		i := slices.Index(days, body.StartDay)
+		if i < 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "start_day must be one of the routine's days")
+			return
+		}
+		startLast = StartIndex(i, len(days))
+	}
+
 	// Re-onboarding only changes days_per_week: last_completed_index and template_id are
 	// deliberately absent from the UPDATE so progress is never reset.
 	var p Program
 	err := h.DB.QueryRow(r.Context(), `
-		INSERT INTO user_programs (user_id, template_id, days_per_week) VALUES ($1::uuid, $2, $3)
+		INSERT INTO user_programs (user_id, template_id, days_per_week, last_completed_index) VALUES ($1::uuid, $2, $3, $4)
 		ON CONFLICT (user_id) DO UPDATE SET days_per_week = EXCLUDED.days_per_week, updated_at = now()
 		RETURNING template_id, days_per_week, last_completed_index, updated_at`,
-		uid, defaultTemplate, *body.DaysPerWeek).Scan(&p.TemplateID, &p.DaysPerWeek, &p.LastCompletedIndex, &p.UpdatedAt)
+		uid, defaultTemplate, *body.DaysPerWeek, startLast).Scan(&p.TemplateID, &p.DaysPerWeek, &p.LastCompletedIndex, &p.UpdatedAt)
 	if err != nil {
 		httpx.InternalError(w, "program: upsert user_programs", err)
 		return

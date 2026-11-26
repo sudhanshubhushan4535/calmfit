@@ -851,3 +851,42 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Setup:** add `https://<host>/auth/google/redirect` (and `http://localhost:8080/auth/google/redirect`
   for dev) to the OAuth client's **Authorized redirect URIs**; otherwise Google answers
   `redirect_uri_mismatch`.
+
+## Routines, library and workout experience
+
+### D55. How do custom routines, the exercise library and custom exercises work?
+- **Choice:**
+  - **Routines:** the built-in Push/Pull/Legs routine stays in `user_programs`: same template, same
+    `last_completed_index`, so every existing user keeps their position. Custom routines live in
+    `routines` → `routine_days` → `routine_exercises`, and each keeps its own `last_completed_index`.
+    `user_programs.active_routine_id` picks the active one (NULL = built-in). Rotation is the same
+    sequential `NextDayIndex` for both, with no calendar. Switching changes only `active_routine_id`.
+  - A workout stores `routine_id` and a `routine_name` copy, and each `workout_exercises` row copies
+    its slot's prescription (sets, rep range, rest). Editing or deleting a routine never changes
+    logged history. A completed workout advances the routine it belongs to, even if another one
+    became active meanwhile.
+  - **Prescriptions:** a slot is *CalmFit auto* (NULL sets: the engine, R1–R17) or straight sets in
+    a rep range (R18). Auto is only offered for exercises with an engine config.
+  - **Library:** `seed/exercises.json` has 125 hand-written exercises
+    (`seed/build_catalog.py`), with no runtime API. The 16 original ids and texts are unchanged.
+    Equipment barbell/dumbbell/machine/cable gets an engine config; bodyweight, kettlebell, EZ bar
+    and bands don't. The seed upserts by id (the existing one-shot `seed` service), so re-running
+    never duplicates. Only the 16 originals have photos; the app draws a muscle-group tile for the
+    rest. `GET /exercises` searches name and aliases (ILIKE; no index for ~150 rows), filters by
+    group and equipment, and pages 20 at a time.
+  - **Custom exercises:** `POST /exercises` needs only a name. The id is `custom_<16 hex>` and
+    `owner_id` is the user; only the owner sees it. It never gets an engine config (a CHECK
+    enforces it), so it gets logging and history but no invented progression. Duplicates across
+    users are accepted.
+  - **Identity:** a standard exercise has one id in every routine, so history and engine state are
+    shared. Different movements are different ids.
+  - **Schema safety:** migration 00017 is additive. Engine columns become nullable, behind an
+    all-or-nothing CHECK. `workout_sets` allows set 1–10 and 0 kg (bodyweight); the worker accepts
+    0 kg. The FKs to `exercises` are deferred to commit, so hard-deleting a user cascades cleanly
+    while deleting an exercise with history is still refused. Account deletion and export include
+    routines and own exercises.
+  - **New users** pick their first workout (`start_day`; default Push). It only applies when the
+    program row is created, so re-onboarding never moves anyone.
+- **Why:** The pilot asked for user-built programs without losing anything already logged. Keeping
+  the template path untouched means existing users and the engine behave exactly as before, and
+  the new tables only add.

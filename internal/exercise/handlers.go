@@ -1,45 +1,208 @@
-// Package exercise serves an exercise's how-to: instructions, coaching cues and images.
+// Package exercise serves the exercise library (D55): search and browse (20 per page), an
+// exercise's how-to, and a user's own exercises. A standard exercise has one id everywhere, so its
+// history is shared across routines; a user's own exercise is visible only to its owner.
 package exercise
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sudhanshubhushan4535/calmfit/internal/auth"
 	"github.com/sudhanshubhushan4535/calmfit/internal/httpx"
+	"github.com/sudhanshubhushan4535/calmfit/internal/seed"
 )
 
 // CuesStatus marks the seeded cues as not yet checked by a coach.
 const CuesStatus = "review"
 
-// Handler serves GET /exercises/{id}.
+const (
+	// PageSize is how many results one page of the library returns.
+	PageSize     = 20
+	maxQueryLen  = 60
+	maxNameLen   = 60
+	maxBodyBytes = 4 << 10
+	// CustomPrefix starts every user-made exercise id, so it can never collide with the library.
+	CustomPrefix = "custom_"
+)
+
+// Handler serves the exercise routes.
 type Handler struct {
 	DB *pgxpool.Pool
 }
 
-// Register adds the route, wrapped in requireUser.
+// Register adds the routes, wrapped in requireUser.
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
+	mux.Handle("GET /exercises", requireUser(http.HandlerFunc(h.list)))
+	mux.Handle("POST /exercises", requireUser(http.HandlerFunc(h.create)))
 	mux.Handle("GET /exercises/{id}", requireUser(http.HandlerFunc(h.get)))
 }
 
 // HowTo is an exercise's instructions, cues and images. Images are served from /static.
 type HowTo struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Equipment    *string  `json:"equipment"`
-	Instructions []string `json:"instructions"`
-	Cues         []string `json:"cues"`
-	CuesStatus   string   `json:"cues_status"`
-	Images       []string `json:"images"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Equipment        *string  `json:"equipment"`
+	MuscleGroup      *string  `json:"muscle_group"`
+	TargetMuscle     *string  `json:"target_muscle"`
+	SecondaryMuscles []string `json:"secondary_muscles"`
+	MovementType     *string  `json:"movement_type"`
+	DefaultRestS     int      `json:"default_rest_s"`
+	HasEngine        bool     `json:"has_engine"`
+	Own              bool     `json:"own"`
+	Instructions     []string `json:"instructions"`
+	Cues             []string `json:"cues"`
+	CuesStatus       string   `json:"cues_status"`
+	Images           []string `json:"images"`
+}
+
+// Item is one search result.
+type Item struct {
+	ID           string  `json:"id"`
+	Name         string  `json:"name"`
+	MuscleGroup  *string `json:"muscle_group"`
+	Equipment    *string `json:"equipment"`
+	MovementType *string `json:"movement_type"`
+	DefaultRestS int     `json:"default_rest_s"`
+	HasEngine    bool    `json:"has_engine"`
+	Own          bool    `json:"own"`
+	Image        *string `json:"image"` // first image, or null: the app draws a fallback
+}
+
+// Page is the response of GET /exercises.
+type Page struct {
+	Items      []Item `json:"items"`
+	NextOffset *int   `json:"next_offset"` // null when there are no more results
+}
+
+// likePattern escapes LIKE wildcards so a search is a plain substring match.
+func likePattern(q string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + r.Replace(q) + "%"
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UserID(r.Context())
+	qs := r.URL.Query()
+	q := strings.TrimSpace(qs.Get("q"))
+	group, equipment := qs.Get("group"), qs.Get("equipment")
+	offset, _ := strconv.Atoi(qs.Get("offset"))
+	switch {
+	case utf8.RuneCountInString(q) > maxQueryLen:
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("q must be at most %d characters", maxQueryLen))
+		return
+	case group != "" && !slices.Contains(seed.MuscleGroups, group):
+		httpx.WriteError(w, http.StatusBadRequest, "unknown muscle group")
+		return
+	case offset < 0:
+		offset = 0
+	}
+	if equipment == "bodyweight" {
+		equipment = "-" // stored as NULL
+	}
+	// ~150 rows: a sequential scan with ILIKE is faster than any index would be (no speculative GIN).
+	// The user's own exercises come first, then the library by name.
+	rows, err := h.DB.Query(r.Context(), `
+		SELECT id, name, muscle_group, equipment, movement_type, default_rest_s, rep_scheme IS NOT NULL,
+		       owner_id IS NOT NULL, image_paths[1]
+		FROM exercises
+		WHERE (owner_id IS NULL OR owner_id = $1::uuid)
+		  AND ($2 = '' OR name ILIKE $3 OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE a ILIKE $3))
+		  AND ($4 = '' OR muscle_group = $4)
+		  AND ($5 = '' OR ($5 = '-' AND equipment IS NULL) OR equipment = $5)
+		ORDER BY owner_id IS NULL, name, id
+		LIMIT $6 OFFSET $7`, uid, q, likePattern(q), group, equipment, PageSize+1, offset)
+	if err != nil {
+		httpx.InternalError(w, "exercise: search", err)
+		return
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Item, error) {
+		var it Item
+		err := row.Scan(&it.ID, &it.Name, &it.MuscleGroup, &it.Equipment, &it.MovementType, &it.DefaultRestS,
+			&it.HasEngine, &it.Own, &it.Image)
+		return it, err
+	})
+	if err != nil {
+		httpx.InternalError(w, "exercise: scan", err)
+		return
+	}
+	p := Page{Items: items}
+	if len(items) > PageSize {
+		p.Items = items[:PageSize]
+		next := offset + PageSize
+		p.NextOffset = &next
+	}
+	if p.Items == nil {
+		p.Items = []Item{}
+	}
+	httpx.WriteJSON(w, http.StatusOK, p)
+}
+
+// create adds a user's own exercise. Only the name is required; it gets logging and history but no
+// automatic progression (R18), and is visible only to its owner.
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UserID(r.Context())
+	var body struct {
+		Name        string  `json:"name"`
+		MuscleGroup *string `json:"muscle_group"`
+		Equipment   *string `json:"equipment"`
+	}
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
+		return
+	}
+	body.Name = strings.Join(strings.Fields(body.Name), " ")
+	if body.Name == "" || utf8.RuneCountInString(body.Name) > maxNameLen {
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("name must be 1–%d characters", maxNameLen))
+		return
+	}
+	if body.MuscleGroup != nil && *body.MuscleGroup == "" {
+		body.MuscleGroup = nil
+	}
+	if body.MuscleGroup != nil && !slices.Contains(seed.MuscleGroups, *body.MuscleGroup) {
+		httpx.WriteError(w, http.StatusBadRequest, "unknown muscle group")
+		return
+	}
+	if body.Equipment != nil && (*body.Equipment == "" || *body.Equipment == "bodyweight") {
+		body.Equipment = nil
+	}
+	if body.Equipment != nil && utf8.RuneCountInString(*body.Equipment) > 30 {
+		httpx.WriteError(w, http.StatusBadRequest, "equipment must be at most 30 characters")
+		return
+	}
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		httpx.InternalError(w, "exercise: id", err)
+		return
+	}
+	it := Item{ID: CustomPrefix + hex.EncodeToString(b), Name: body.Name, MuscleGroup: body.MuscleGroup,
+		Equipment: body.Equipment, DefaultRestS: 90, Own: true}
+	if _, err := h.DB.Exec(r.Context(), `
+		INSERT INTO exercises (id, name, owner_id, muscle_group, equipment, default_rest_s)
+		VALUES ($1, $2, $3::uuid, $4, $5, $6)`, it.ID, it.Name, uid, it.MuscleGroup, it.Equipment, it.DefaultRestS); err != nil {
+		httpx.InternalError(w, "exercise: create", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, it)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UserID(r.Context())
 	var x HowTo
 	err := h.DB.QueryRow(r.Context(), `
-		SELECT id, name, equipment, instructions, cues, image_paths FROM exercises WHERE id = $1`,
-		r.PathValue("id")).Scan(&x.ID, &x.Name, &x.Equipment, &x.Instructions, &x.Cues, &x.Images)
+		SELECT id, name, equipment, muscle_group, target_muscle, secondary_muscles, movement_type, default_rest_s,
+		       rep_scheme IS NOT NULL, owner_id IS NOT NULL, instructions, cues, image_paths
+		FROM exercises WHERE id = $1 AND (owner_id IS NULL OR owner_id = $2::uuid)`,
+		r.PathValue("id"), uid).Scan(&x.ID, &x.Name, &x.Equipment, &x.MuscleGroup, &x.TargetMuscle, &x.SecondaryMuscles,
+		&x.MovementType, &x.DefaultRestS, &x.HasEngine, &x.Own, &x.Instructions, &x.Cues, &x.Images)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, http.StatusNotFound, "exercise_not_found")
 		return

@@ -16,11 +16,47 @@ const (
 // ImagePath is where an exercise's nth image is served from our own static folder (never hot-linked).
 func ImagePath(id string, n int) string { return fmt.Sprintf("/static/exercises/%s/%d.jpg", id, n) }
 
+// MuscleGroups are the library's browse groups (exercises_muscle_group_check).
+var MuscleGroups = []string{"chest", "back", "shoulders", "biceps", "triceps", "forearms", "quads",
+	"hamstrings", "glutes", "calves", "core", "full_body"}
+
+// engineEquipment is the equipment the engine knows a lightest option for (R2).
+var engineEquipment = []string{"barbell", "dumbbell", "machine", "cable"}
+
+// MaxRestS caps a rest period, seconds.
+const MaxRestS = 600
+
 // ValidateExercise checks one catalog entry's own fields.
 func ValidateExercise(e Exercise) error {
 	var errs []error
-	if e.WeightStepG <= 0 {
+	if e.WeightStepG < 0 {
 		errs = append(errs, fmt.Errorf("exercise %s: weight_step_g must be > 0, got %d", e.ID, e.WeightStepG))
+	}
+	set := 0
+	for _, ok := range []bool{e.MuscleSize != "", e.RepScheme != "", e.RepStep != 0} {
+		if ok {
+			set++
+		}
+	}
+	if set != 0 && set != 3 {
+		errs = append(errs, fmt.Errorf("exercise %s: muscle_size, rep_scheme and rep_step are all set or all empty", e.ID))
+	}
+	if e.HasEngine() {
+		if e.WeightStepG <= 0 {
+			errs = append(errs, fmt.Errorf("exercise %s: weight_step_g must be > 0, got %d", e.ID, e.WeightStepG))
+		}
+		if e.Equipment == nil || !slices.Contains(engineEquipment, *e.Equipment) {
+			errs = append(errs, fmt.Errorf("exercise %s: the engine needs equipment %v", e.ID, engineEquipment))
+		}
+	}
+	if e.Name == "" || e.TargetMuscle == "" || (e.MovementType != "compound" && e.MovementType != "isolation") {
+		errs = append(errs, fmt.Errorf("exercise %s: name, target_muscle and movement_type (compound|isolation) are required", e.ID))
+	}
+	if !slices.Contains(MuscleGroups, e.MuscleGroup) {
+		errs = append(errs, fmt.Errorf("exercise %s: muscle_group %q must be one of %v", e.ID, e.MuscleGroup, MuscleGroups))
+	}
+	if e.DefaultRestS < 0 || e.DefaultRestS > MaxRestS {
+		errs = append(errs, fmt.Errorf("exercise %s: default_rest_s must be 0–%d", e.ID, MaxRestS))
 	}
 	if len(e.Instructions) == 0 {
 		errs = append(errs, fmt.Errorf("exercise %s: instructions are required", e.ID))
@@ -37,7 +73,7 @@ func ValidateExercise(e Exercise) error {
 	for n := range ImagesPerExercise {
 		want = append(want, ImagePath(e.ID, n))
 	}
-	if !slices.Equal(e.ImagePaths, want) {
+	if len(e.ImagePaths) > 0 && !slices.Equal(e.ImagePaths, want) {
 		errs = append(errs, fmt.Errorf("exercise %s: image_paths must be %v, got %v", e.ID, want, e.ImagePaths))
 	}
 	return errors.Join(errs...)
@@ -57,6 +93,10 @@ func Validate(t Template, catalog map[string]Exercise) error {
 		ex, ok := catalog[te.ExerciseID]
 		if !ok {
 			errs = append(errs, fmt.Errorf("%s: exercise %s (day %q) is not in the exercise catalog", t.ID, te.ExerciseID, te.Day))
+			continue
+		}
+		if !ex.HasEngine() {
+			errs = append(errs, fmt.Errorf("%s: exercise %s has no engine config; templates use the engine", t.ID, te.ExerciseID))
 			continue
 		}
 		k := key{te.Day, ex.TargetMuscle, ex.MovementType}

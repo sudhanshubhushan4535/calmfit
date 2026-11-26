@@ -205,3 +205,31 @@ Examples:
 - The same input always gives the same output.
 
 Phases: `calibration` → `normal` ⇄ `building` → `shifted` (big) or `capped` (small) → `normal`.
+
+---
+
+## R18. Custom routine prescriptions (D55)
+Custom routines can leave a slot on **CalmFit auto** or give it their own prescription: **straight sets**
+(1–10) in a **rep range** (low–high, 1–50). Each kind keeps its own state.
+
+- **Auto slots use R1–R17 unchanged.** The engine only reads sessions logged under its own
+  prescription, from **any routine**. A standard exercise has one id everywhere, so the same history
+  gives the same next targets whichever routine it appears in.
+- **Custom slots** use the exercise's **most recent session from any routine** (`progression.NextCustom`):
+
+| Last session | Next session (every set at one weight W) |
+|---|---|
+| None, exercise has a weight step | Ask the usual weight (R13's question). Round down to the step, at least the lightest option. Targets = low. |
+| None, bodyweight (no step) | 0 kg, targets = low |
+| Another prescription (or the engine's) | W = that session's **set 1** weight (R14: what was lifted), targets = low. No increase carries over from another rep range. |
+| Same prescription, **every** prescribed set logged at ≥ high | W + one step, targets = low. Bodyweight: hold at high ("slow the reps down or add load"). |
+| Same prescription, set 1 < low | Hold W, targets = low |
+| Same prescription, otherwise | Hold W, each set's target = its last reps + 1, kept inside low–high (double progression) |
+
+  Custom slots have no warm-ups and no in-session adjustment; the remaining targets are the plan's.
+  Engine slots need a weight above 0; custom slots accept 0 kg (bodyweight).
+- **A user's own exercise** (no progression metadata) is never given a recommendation
+  (`progression.ManualPlan`). The last session's sets are filled in as a starting point, or the range
+  at 0 kg the first time. The summary says so.
+
+Example (4 × 8–12, dumbbell bench 20 kg): 20 × 12/12/12/12 → 22.5 × 8 ×4; 20 × 10/9/8/8 → 20 × 11/10/9/9.
