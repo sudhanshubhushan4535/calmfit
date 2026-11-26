@@ -12,28 +12,39 @@ import next from './views/next.js';
 import plate from './views/plate.js';
 import progress from './views/progress.js';
 import account from './views/account.js';
+import routines from './views/routines.js';
+import routineEdit from './views/routine.js';
+import overview from './views/overview.js';
 
 // Routes without the tab bar are full-screen.
-const FULL = new Set(['signin', 'onboarding', 'workout', 'next']);
+const FULL = new Set(['signin', 'onboarding', 'workout', 'next', 'overview', 'routine']);
+// Which tab a non-tab route belongs to.
+const TAB_OF = { overview: 'routines', routine: 'routines', account: 'today' };
 
-export const views = { signin, onboarding, today, workout, next, plate, progress, account };
+export const views = { signin, onboarding, today, workout, next, plate, progress, account, routines, routine: routineEdit, overview };
 
 export const app = {
   me: null,
-  summary: null, // the last "next time" summary, shown once by #/next
+  summary: null, // the last completion summary, shown once by #/next
+  params: {},    // the current route's {id}
   go: router.go,
   startWorkout: () => router.go('workout'),
-  render: () => renderRoute(router.parse(location.hash).name),
+  render: () => renderRoute(router.parse(location.hash)),
 };
 
-async function renderRoute(name) {
+async function renderRoute(route) {
+  let { name } = route;
+  app.params = route;
   if (!app.me) name = 'signin';
   else if (name === 'signin' || !views[name]) name = 'today';
   document.body.dataset.route = name;
   document.getElementById('toast').hidden = true; // a toast belongs to the screen it was shown on
+  for (const s of document.querySelectorAll('.sheet-wrap')) s.remove(); // sheets belong to their screen
+  document.body.classList.remove('sheet-open');
   document.body.classList.toggle('full', FULL.has(name));
+  const tab = TAB_OF[name] || name;
   for (const a of document.querySelectorAll('.tabs a')) {
-    a.toggleAttribute('aria-current', a.dataset.tab === name);
+    a.toggleAttribute('aria-current', a.dataset.tab === tab);
   }
   try {
     await views[name](app);

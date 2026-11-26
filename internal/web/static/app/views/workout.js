@@ -1,21 +1,27 @@
-// The workout (spec steps 3, 6, 9): one card per exercise, one tap ✓ per set with +/− steppers,
-// the usual-weight question on a first-ever exercise, "Do later", how-to info, and Finish.
+// The workout (spec steps 3, 6, 9; D56): one card per exercise, one tap ✓ per set with +/− steppers,
+// the usual-weight question on a first-ever exercise, "Do later", how-to and history sheets, last
+// time's numbers, elapsed time and progress, and a rest timer after every set.
 // Every set goes through the pending queue and is flushed in order, because the server only accepts
-// set n after set n-1 (D52).
+// set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
-import { el, screen, stepper, toast, showError, busy } from '../ui.js';
-import { kg, target, dayName, stepWeight, stepReps, friendly } from '../format.js';
+import { el, screen, stepper, toast, showError, busy, thumb, ring } from '../ui.js';
+import { kg, dayName, stepReps, friendly, setLabel } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
+import * as timer from '../timer.js';
+import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
+import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory } from './sheets.js';
+import { rxLabel } from './overview.js';
 
-const SETS = 3;
-let st = null; // {app, wo, queue, drafts, info, flushing}
+let st = null; // {app, wo, queue, drafts, flushing, finishArmed, rest, last}
+let tick = null;
 
 function storage() {
   try { return safeStorage(window.localStorage); } catch { return memoryStorage(); }
 }
 
 const sendSet = s => api('POST', `/workouts/${st.wo.id}/sets`, s);
+const setsOf = ex => ex.planned_sets || 3;
 
 function replaceExercise(ex) {
   st.wo.exercises = st.wo.exercises.map(e => (e.id === ex.id ? ex : e));
@@ -39,6 +45,17 @@ async function sync() {
 
 window.addEventListener('online', () => { if (st && document.body.dataset.route === 'workout') sync(); });
 
+// Weight stepping: the exercise's step; a user's own exercise steps 2.5 kg from 0; bodyweight has none.
+function weightStep(ex) {
+  if (ex.weight_step_g > 0) return ex.weight_step_g;
+  return ex.mode === 'manual' ? 2500 : 0;
+}
+function nextWeight(ex, g, n) {
+  const step = weightStep(ex);
+  const floor = ex.mode === 'auto' ? step : 0; // the engine needs a real weight; others may log 0
+  return Math.max(floor, g + n * step);
+}
+
 // targetFor is the target of set n: the plan for logged sets, the live remaining targets after them
 // (the engine adjusts later sets in-session, R10).
 function targetFor(ex, n) {
@@ -46,12 +63,82 @@ function targetFor(ex, n) {
   return (n > logged && ex.remaining[n - 1 - logged]) || ex.plan.sets[n - 1];
 }
 
+// ---- Rest timer: a deadline kept in sessionStorage, so a reload keeps it. ----
+const REST_KEY = () => 'calmfit.rest.' + st.wo.id;
+function saveRest() {
+  try { st.rest ? sessionStorage.setItem(REST_KEY(), JSON.stringify(st.rest)) : sessionStorage.removeItem(REST_KEY()); } catch {}
+}
+function startRest(ex, n) {
+  const secs = ex.rest_s ?? 90;
+  const total = st.wo.exercises.reduce((a, e) => a + setsOf(e), 0);
+  if (secs <= 0 || loggedCount() >= total) { st.rest = null; saveRest(); return; }
+  const nextLabel = n < setsOf(ex) ? `Set ${n + 1} of ${ex.name}` : nextExerciseName(ex);
+  st.rest = { ...timer.start(secs, Date.now()), label: nextLabel, done: false };
+  saveRest();
+}
+function nextExerciseName(ex) {
+  const i = st.wo.exercises.findIndex(e => e.id === ex.id);
+  const nx = st.wo.exercises.slice(i + 1).find(e => e.sets.length < setsOf(e)) || st.wo.exercises.find(e => e.sets.length < setsOf(e) && e.id !== ex.id);
+  return nx ? nx.name : 'Finish';
+}
+
+function restDock() {
+  const r = st.rest;
+  if (!r) return null;
+  const now = Date.now();
+  const left = timer.remaining(r, now);
+  const set = delta => { st.rest = { ...st.rest, ...timer.adjust(st.rest, delta, Date.now()) }; saveRest(); paintDock(); };
+  return el('div', { class: 'rest-dock' + (left === 0 ? ' over' : ''), role: 'timer', 'aria-live': 'off' },
+    ring(timer.progress(r, now), 58, el('div', { class: 'rest-clock' }, timer.clock(left))),
+    el('div', { class: 'rest-text' },
+      el('div', { class: 'label light' }, left === 0 ? 'Rest over' : 'Rest'),
+      el('div', { class: 'rest-next' }, left === 0 ? `Go: ${r.label}` : `Next: ${r.label}`)),
+    el('div', { class: 'rest-acts' },
+      left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds less', onclick: () => set(-15) }, '−15') : null,
+      left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds more', onclick: () => set(15) }, '+15') : null,
+      el('button', { type: 'button', class: 'rest-btn skip', onclick: () => { st.rest = null; saveRest(); paintDock(); } }, left > 0 ? 'Skip' : 'Done')));
+}
+
+function paintDock() {
+  const host = document.getElementById('rest-host');
+  if (host) host.replaceChildren(...[restDock()].filter(Boolean));
+}
+
+function paintClock() {
+  const c = document.getElementById('wo-elapsed');
+  if (c) c.textContent = timer.clock(Math.floor((Date.now() - Date.parse(st.wo.started_at)) / 1000));
+}
+
+function startTick() {
+  clearInterval(tick);
+  tick = setInterval(() => {
+    if (!st || document.body.dataset.route !== 'workout') { clearInterval(tick); tick = null; return; }
+    paintClock();
+    if (st.rest) {
+      const left = timer.remaining(st.rest, Date.now());
+      if (left === 0 && !st.rest.done) {
+        st.rest.done = true;
+        saveRest();
+        if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+      }
+      paintDock();
+    }
+  }, 500);
+}
+
+// ---- Sets ----
+function loggedCount() {
+  return st.wo.exercises.reduce((a, ex) => a + ex.sets.length, 0) + st.queue.list().filter(q => !st.wo.exercises.some(e => e.id === q.exercise_id && e.sets.some(s => s.set_number === q.set_number))).length;
+}
+
 function logSet(ex, n) {
   const key = ex.id + ':' + n;
   const d = st.drafts[key];
+  const editing = ex.sets.some(s => s.set_number === n);
   st.queue.add({ exercise_id: ex.id, set_number: n, weight_g: d.weight_g, reps: d.reps }); // on the phone first
   delete st.drafts[key];
-  for (let m = n + 1; m <= SETS; m++) delete st.drafts[ex.id + ':' + m]; // re-prefill from new targets
+  for (let m = n + 1; m <= setsOf(ex); m++) delete st.drafts[ex.id + ':' + m]; // re-prefill from new targets
+  if (!editing) startRest(ex, n);
   sync();
 }
 
@@ -60,46 +147,49 @@ function setRow(ex, n) {
   const logged = ex.sets.find(s => s.set_number === n);
   const pending = st.queue.get(ex.id, n);
   const t = targetFor(ex, n);
+  const bodyweight = weightStep(ex) === 0;
 
   if (pending && !st.drafts[key]) {
     return el('div', { class: 'set pending' },
-      el('span', { class: 'set-n' }, 'Set ' + n),
-      el('span', { class: 'set-val' }, target(pending)),
+      el('span', { class: 'set-badge' }, String(n)),
+      el('span', { class: 'set-val' }, setLabel(pending)),
       st.flushing ? el('span', { class: 'set-note small' }, 'Saving…')
-        : el('button', { type: 'button', class: 'ghost set-note', onclick: () => sync() }, 'Not saved yet · Tap to retry'));
+        : el('button', { type: 'button', class: 'link set-note', onclick: () => sync() }, 'Not saved yet · Tap to retry'));
   }
   if (logged && !st.drafts[key]) {
+    const hit = logged.reps >= t.reps && logged.weight_g >= t.weight_g;
     return el('div', { class: 'set done' },
-      el('span', { class: 'set-n' }, '✓ Set ' + n),
-      el('span', { class: 'set-val' }, target(logged)),
-      el('button', { type: 'button', class: 'ghost small', onclick: () => {
+      el('span', { class: 'set-badge ok' }, icon('check', 16)),
+      el('span', { class: 'set-val' }, setLabel(logged)),
+      el('span', { class: 'set-tag' + (hit ? ' hit' : '') }, hit ? 'Target hit' : `Target ${setLabel(t)}`),
+      el('button', { type: 'button', class: 'link small', onclick: () => {
         st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps };
         render();
       } }, 'Edit'));
   }
   // The current set: the first one neither logged nor waiting, or one being edited.
-  const firstOpen = [...Array(SETS).keys()].map(i => i + 1)
+  const firstOpen = Array.from({ length: setsOf(ex) }, (_, i) => i + 1)
     .find(m => !ex.sets.some(s => s.set_number === m) && !st.queue.has(ex.id, m));
   if (!st.drafts[key] && n !== firstOpen) {
-    return el('div', { class: 'set later muted' }, el('span', { class: 'set-n' }, 'Set ' + n), el('span', { class: 'set-val' }, target(t)));
+    return el('div', { class: 'set later' }, el('span', { class: 'set-badge dim' }, String(n)), el('span', { class: 'set-val muted' }, setLabel(t)));
   }
   const d = (st.drafts[key] ||= { weight_g: t.weight_g, reps: t.reps });
   const changed = d.weight_g !== t.weight_g || d.reps !== t.reps;
   return el('div', { class: 'set current' },
     el('div', { class: 'set-head' },
-      el('span', { class: 'set-n' }, 'Set ' + n),
-      el('span', { class: 'muted small' }, 'Target ' + target(t))),
-    t.why && t.why !== ex.plan.summary ? el('div', { class: 'why' }, t.why) : null,
-    el('div', { class: 'set-controls' },
-      stepper('weight', kg(d.weight_g) + ' kg', s => { d.weight_g = stepWeight(d.weight_g, ex.weight_step_g, s); render(); }),
-      stepper('reps', d.reps + ' reps', s => { d.reps = stepReps(d.reps, s); render(); })),
-    el('button', { type: 'button', class: 'primary wide log', onclick: () => logSet(ex, n) },
-      changed ? `✓ Log ${kg(d.weight_g)} kg × ${d.reps}` : '✓ Done as planned'));
+      el('span', { class: 'set-title' }, `Set ${n} of ${setsOf(ex)}`),
+      el('span', { class: 'muted small' }, 'Target ' + setLabel(t))),
+    t.why && t.why !== ex.plan.summary ? el('div', { class: 'why small' }, t.why) : null,
+    el('div', { class: 'set-controls' + (bodyweight ? ' one' : '') },
+      bodyweight ? null : stepper('weight', kg(d.weight_g), s => { d.weight_g = nextWeight(ex, d.weight_g, s); render(); }, 'kg'),
+      stepper('reps', String(d.reps), s => { d.reps = stepReps(d.reps, s); render(); }, 'reps')),
+    el('button', { type: 'button', class: 'btn-primary wide log', onclick: () => logSet(ex, n) },
+      icon('check', 20), changed ? `Log ${setLabel(d)}` : 'Done as planned'));
 }
 
 function coldStart(ex) {
   const key = ex.id + ':usual';
-  st.drafts[key] ||= ex.weight_step_g;
+  st.drafts[key] ||= Math.max(ex.weight_step_g, 2500);
   const send = body => async ev => busy(ev.currentTarget, async () => {
     try {
       replaceExercise(await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/cold-start`, body));
@@ -108,60 +198,55 @@ function coldStart(ex) {
     } catch (e) { showError(e); }
   });
   return el('div', { class: 'cold' },
-    el('p', {}, 'First time on this exercise. What weight do you usually lift?'),
-    stepper('usual weight', kg(st.drafts[key]) + ' kg', s => { st.drafts[key] = stepWeight(st.drafts[key], ex.weight_step_g, s); render(); }),
+    el('p', { class: 'cold-q' }, 'First time on this exercise. What weight do you usually lift?'),
+    stepper('usual weight', kg(st.drafts[key]), s => { st.drafts[key] = Math.max(ex.weight_step_g, st.drafts[key] + s * ex.weight_step_g); render(); }, 'kg'),
     el('div', { class: 'row' },
-      el('button', { type: 'button', class: 'primary', onclick: send({ usual_kg: st.drafts[key] / 1000 }) }, 'Use this weight'),
-      el('button', { type: 'button', class: 'secondary', onclick: send({ dont_know: true }) }, "I don't know")),
-    el('p', { class: 'muted small' }, '"I don\'t know" starts you at the lightest weight.'));
+      el('button', { type: 'button', class: 'btn-primary', onclick: send({ usual_kg: st.drafts[key] / 1000 }) }, 'Use this weight'),
+      el('button', { type: 'button', class: 'btn-secondary', onclick: send({ dont_know: true }) }, "I don't know")),
+    el('p', { class: 'muted tiny' }, '"I don\'t know" starts you at the lightest weight.'));
 }
 
-// howTo is a collapsible sheet with the 2 images, instructions and 2 cues, loaded on first open.
-function howTo(ex) {
-  const body = el('div', { class: 'howto-body' }, el('p', { class: 'muted' }, 'Loading…'));
-  const d = el('details', { class: 'howto', open: st.info.get(ex.id)?.open || false },
-    el('summary', {}, 'How to do it'), body);
-  const fill = info => body.replaceChildren(
-    el('div', { class: 'imgs' }, info.images.map(src => el('img', { src, alt: info.name, loading: 'lazy' }))),
-    info.cues.length ? el('div', {},
-      el('strong', {}, 'Cues'),
-      el('ul', {}, info.cues.map(c => el('li', {}, c))),
-      info.cues_status === 'review' ? el('p', { class: 'muted small' }, 'Cues not yet checked by a coach.') : null) : null,
-    el('strong', {}, 'Steps'),
-    el('ol', {}, info.instructions.map(i => el('li', {}, i))));
-  const cached = st.info.get(ex.id);
-  if (cached && cached.data) fill(cached.data);
-  d.addEventListener('toggle', async () => {
-    const c = st.info.get(ex.id) || {};
-    c.open = d.open;
-    st.info.set(ex.id, c);
-    if (!d.open || c.data) return;
-    try { c.data = await api('GET', '/exercises/' + encodeURIComponent(ex.id)); fill(c.data); }
-    catch (e) { body.replaceChildren(el('p', { class: 'err' }, friendly(e))); }
-  });
-  return d;
+const MODE = { auto: 'Auto progression', custom: 'Your sets × reps', manual: 'Your exercise' };
+
+function lastLine(ex) {
+  const span = el('span', { class: 'last-val' }, st.last.has(ex.id) ? st.last.get(ex.id) || 'First time' : '…');
+  if (!st.last.has(ex.id)) {
+    loadHistory(ex.id).then(h => { st.last.set(ex.id, lastTimeLine(h)); span.textContent = st.last.get(ex.id) || 'First time'; })
+      .catch(() => { span.textContent = '–'; });
+  }
+  return el('div', { class: 'last-time' }, icon('history', 15), el('span', { class: 'muted' }, 'Last time'), span);
 }
 
-function exerciseCard(ex) {
-  const allDone = [1, 2, 3].every(n => ex.sets.some(s => s.set_number === n) || st.queue.has(ex.id, n));
+function exerciseCard(ex, i) {
+  const n = setsOf(ex);
+  const doneSets = Array.from({ length: n }, (_, k) => k + 1).filter(m => ex.sets.some(s => s.set_number === m) || st.queue.has(ex.id, m)).length;
+  const allDone = doneSets === n;
   const card = el('section', { class: 'card exercise' + (allDone ? ' complete' : '') },
     el('div', { class: 'ex-head' },
-      el('h2', {}, ex.name),
-      allDone ? null : el('button', { type: 'button', class: 'ghost small', onclick: ev => busy(ev.currentTarget, async () => {
+      thumb(ex, 48),
+      el('div', { class: 'ex-title' },
+        el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
+        el('h2', {}, ex.name),
+        el('span', { class: 'mode-chip m-' + ex.mode }, MODE[ex.mode] || '')),
+      el('div', { class: 'ex-count' + (allDone ? ' done' : '') }, allDone ? icon('check', 18) : `${doneSets}/${n}`)),
+    el('div', { class: 'ex-acts' },
+      el('button', { type: 'button', class: 'act', onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) }, icon('history', 16), 'History'),
+      el('button', { type: 'button', class: 'act', onclick: () => howToSheet(ex) }, icon('info', 16), 'How to'),
+      allDone ? null : el('button', { type: 'button', class: 'act', onclick: ev => busy(ev.currentTarget, async () => {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }
-      }) }, 'Do later')),
-    howTo(ex));
+      }) }, icon('later', 16), 'Do later')),
+    lastLine(ex));
   if (ex.needs_usual_weight) {
     card.append(coldStart(ex));
     return card;
   }
-  card.append(el('div', { class: 'why' }, ex.plan.summary));
-  if (ex.plan.warmups.length) {
-    card.append(el('div', { class: 'muted small' }, 'Warm-up (not logged): ' +
+  card.append(el('div', { class: 'why-box' }, icon('bolt', 16), el('span', {}, ex.plan.summary)));
+  if (ex.plan.warmups && ex.plan.warmups.length) {
+    card.append(el('div', { class: 'warmups muted small' }, 'Warm-up (not logged): ' +
       ex.plan.warmups.map(w => `${kg(w.weight_g)} kg × ${w.reps}`).join(' · ')));
   }
-  for (let n = 1; n <= SETS; n++) card.append(setRow(ex, n));
+  for (let k = 1; k <= n; k++) card.append(setRow(ex, k));
   return card;
 }
 
@@ -170,36 +255,52 @@ function finishBar() {
   const waiting = st.queue.list().length;
   const skipped = st.wo.exercises.filter(ex => ex.sets.length === 0).length;
   const label = st.finishArmed ? `Finish with ${skipped} skipped? Tap again` : 'Finish workout';
-  const btn = el('button', { type: 'button', class: 'primary wide', disabled: logged === 0 || waiting > 0 || st.flushing,
+  const btn = el('button', { type: 'button', class: 'btn-dark wide' + (st.finishArmed ? ' armed' : ''), disabled: logged === 0 || waiting > 0 || st.flushing,
     onclick: ev => busy(ev.currentTarget, async () => {
       if (skipped > 0 && !st.finishArmed) { st.finishArmed = true; return render(); }
       try {
         st.app.summary = await api('POST', `/workouts/${st.wo.id}/complete`);
+        st.rest = null; saveRest();
+        forgetHistory();
         st.app.go('next');
       } catch (e) { st.finishArmed = false; showError(e); render(); }
-    }) }, label);
+    }) }, icon('check', 20), label);
   const note = waiting > 0 ? `${waiting} set${waiting > 1 ? 's' : ''} not saved yet. They'll save when you're online.`
-    : logged === 0 ? 'Log at least one set to finish.' : null;
+    : logged === 0 ? 'Log at least one set to finish.' : skipped > 0 && !st.finishArmed ? 'You can finish early: skipped exercises come back next time.' : null;
   return el('section', { class: 'finish' }, btn, note ? el('p', { class: 'muted small center' }, note) : null);
 }
 
 function render() {
   if (!st || document.body.dataset.route !== 'workout') return;
-  const total = st.wo.exercises.length * SETS;
-  const logged = st.wo.exercises.reduce((a, ex) => a + ex.sets.length, 0) + st.queue.list().length;
+  const total = st.wo.exercises.reduce((a, ex) => a + setsOf(ex), 0);
+  const logged = Math.min(total, loggedCount());
+  const exDone = st.wo.exercises.filter(ex => ex.sets.length >= setsOf(ex)).length;
+  const pct = total ? Math.round(logged * 100 / total) : 0;
   const y = window.scrollY;
   screen(
     el('header', { class: 'wo-head' },
-      el('button', { type: 'button', class: 'ghost', onclick: () => st.app.go('today') }, '← Today'),
-      el('div', {}, el('h1', {}, dayName(st.wo.day) + ' day'), el('div', { class: 'muted small' }, `${logged} of ${total} sets`))),
+      el('div', { class: 'wo-bar' },
+        el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Back to Home', onclick: () => st.app.go('today') }, icon('back', 20)),
+        el('div', { class: 'wo-titles' },
+          el('div', { class: 'muted tiny' }, st.wo.routine_name || ''),
+          el('h1', {}, dayName(st.wo.day))),
+        el('div', { class: 'wo-clock' }, icon('timer', 16), el('span', { id: 'wo-elapsed' }, '0:00'))),
+      el('div', { class: 'progress-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(logged) },
+        el('div', { class: 'progress-fill', style: `width:${pct}%` })),
+      el('div', { class: 'wo-stats muted small' },
+        el('span', {}, `${logged} of ${total} sets`), el('span', {}, `${exDone} of ${st.wo.exercises.length} exercises`), el('strong', {}, `${pct}%`))),
     st.app.me.voice_enabled ? voicePanel(st, sync, replaceExercise, render) : null,
     st.wo.exercises.map(exerciseCard),
-    finishBar());
+    finishBar(),
+    el('div', { id: 'rest-host', class: 'rest-host' }, restDock()));
+  paintClock();
   window.scrollTo(0, y); // re-rendering must not jump the page while logging
 }
 
 export default async function workout(app) {
   const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
-  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, info: new Map(), flushing: false, finishArmed: false };
+  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, last: new Map() };
+  try { st.rest = JSON.parse(sessionStorage.getItem(REST_KEY()) || 'null'); } catch {}
+  startTick();
   await sync(); // sets left unsaved before a refresh or crash go first
 }

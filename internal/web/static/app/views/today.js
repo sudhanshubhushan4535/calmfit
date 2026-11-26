@@ -1,42 +1,100 @@
-// Today: the next workout with every exercise's set-1 target and its "why", Start/Resume, and
-// today's plate score.
-import { api, track } from '../api.js';
-import { el, screen } from '../ui.js';
-import { dayName, target } from '../format.js';
-import { explainer } from './onboarding.js';
+// Home: greeting, the next workout (the one obvious action), the weekly target with its forgiving
+// streak, the last workout, today's plate and a few quick actions.
+import { api } from '../api.js';
+import { el, screen, ring } from '../ui.js';
+import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume } from '../format.js';
+import { icon } from '../icons.js';
 
-function exerciseRow(ex) {
-  const plan = ex.plan;
-  return el('li', { class: 'ex-row' },
-    el('div', { class: 'ex-name' }, ex.name),
-    plan
-      ? [el('div', { class: 'ex-target' }, 'Set 1: ' + target(plan.sets[0])), el('div', { class: 'why' }, plan.summary)]
-      : el('div', { class: 'why' }, "First time: you'll pick a starting weight."));
+function greeting(me) {
+  const h = new Date().getHours();
+  const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const first = (me.name || '').split(' ')[0];
+  return first ? `${part}, ${first}` : part;
 }
 
-function plateTile(plate) {
-  if (!plate) return null;
-  const t = plate.today;
-  return el('a', { class: 'card tile', href: '#/plate' },
-    el('div', { class: 'tile-main' }, t.logged ? `Plate today: ${t.percent}%` : 'Plate check: tap after each meal'),
-    plate.streak > 0 ? el('div', { class: 'muted' }, `${plate.streak} good plate ${plate.streak === 1 ? 'day' : 'days'} in a row`) : null);
+function today() {
+  return new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export default async function today(app) {
-  const [next, plate] = await Promise.all([
-    api('GET', '/workouts/next'),
-    api('GET', '/plate').catch(() => null),
-  ]);
-  track('next_target_viewed'); // the next targets are on screen (D48)
+function header(app) {
+  const initial = ((app.me.name || app.me.email || '?')[0] || '?').toUpperCase();
+  return el('header', { class: 'home-head' },
+    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me))),
+    el('a', { class: 'avatar', href: '#/account', 'aria-label': 'Profile and settings' }, initial));
+}
+
+function hero(app, next) {
   const resuming = !!next.in_progress_workout_id;
-  const canStart = typeof app.startWorkout === 'function';
+  const n = next.exercises.length;
+  const groups = [...new Set(next.exercises.map(e => e.muscle_group).filter(Boolean))].slice(0, 4);
+  return el('section', { class: 'hero-card' },
+    el('div', { class: 'hero-top' },
+      el('span', { class: 'pill' }, icon('layers', 14), next.routine_name || 'Your routine'),
+      el('span', { class: 'hero-label' }, resuming ? 'In progress' : next.day_count > 1 ? `Day ${next.day_index + 1} of ${next.day_count}` : 'Next up')),
+    el('div', { class: 'hero-kicker' }, resuming ? 'Pick up where you left off' : 'Your next workout'),
+    el('h2', { class: 'hero-title' }, dayName(next.day)),
+    el('div', { class: 'hero-meta' },
+      el('span', {}, icon('clock', 16), `~${estimateMinutes(next.exercises)} min`),
+      el('span', {}, icon('dumbbell', 16), `${n} exercise${n === 1 ? '' : 's'}`),
+      el('span', {}, icon('layers', 16), `${plannedSets(next.exercises)} sets`)),
+    groups.length ? el('div', { class: 'hero-groups' }, groups.map(g => el('span', {}, g.replace('_', ' ')))) : null,
+    el('div', { class: 'hero-actions' },
+      el('button', { type: 'button', class: 'btn-lime', onclick: () => (resuming ? app.go('workout') : app.go('overview')) },
+        icon('play', 18), resuming ? 'Resume workout' : 'Start workout'),
+      resuming ? null : el('button', { type: 'button', class: 'btn-ghost-light', onclick: () => app.go('overview') }, 'Preview')),
+    el('p', { class: 'hero-note' }, 'Missed a day? Nothing breaks. This workout waits for you.'));
+}
+
+function weekCard(w) {
+  if (!w) return null;
+  const frac = w.target ? Math.min(1, w.done / w.target) : 0;
+  return el('section', { class: 'card week-card' },
+    ring(frac, 84, el('div', { class: 'ring-num' }, `${w.done}`), el('div', { class: 'ring-of' }, `of ${w.target}`)),
+    el('div', { class: 'week-text' },
+      el('div', { class: 'label' }, 'This week'),
+      el('p', { class: 'week-line' }, weekLine(w)),
+      el('div', { class: 'streak' + (w.streak ? ' on' : '') }, icon('flame', 16), streakLine(w.streak))));
+}
+
+function lastCard(last) {
+  if (!last) {
+    return el('div', { class: 'card tile-card' }, el('div', { class: 'label' }, 'Last workout'),
+      el('div', { class: 'tile-big' }, 'None yet'), el('div', { class: 'muted tiny' }, 'Your first one is ready'));
+  }
+  return el('a', { class: 'card tile-card', href: '#/progress' },
+    el('div', { class: 'label' }, 'Last workout'),
+    el('div', { class: 'tile-big' }, dayName(last.day)),
+    el('div', { class: 'muted tiny' }, `${shortDate(last.date)} · ${last.sets} sets · ${volume(last.volume_g)}`));
+}
+
+function plateCard(plate) {
+  const t = plate && plate.today;
+  return el('a', { class: 'card tile-card', href: '#/plate' },
+    el('div', { class: 'label' }, 'Plate check'),
+    el('div', { class: 'tile-big' }, t && t.logged ? `${t.percent}%` : 'Tap after meals'),
+    el('div', { class: 'muted tiny' }, plate && plate.streak ? `${plate.streak} good day${plate.streak === 1 ? '' : 's'} in a row` : 'Protein + fiber, no counting'));
+}
+
+function quick(app) {
+  const q = (ic, label, onclick) => el('button', { type: 'button', class: 'quick', onclick }, el('span', { class: 'quick-ico' }, icon(ic, 20)), label);
+  return el('section', { class: 'quick-row' },
+    q('layers', 'Routines', () => app.go('routines')),
+    q('history', 'History', () => app.go('progress')),
+    q('trophy', 'Records', () => { app.progressFocus = 'records'; app.go('progress'); }),
+    q('book', 'Protein guide', () => { location.href = '/guide/protein'; }));
+}
+
+export default async function home(app) {
+  const [next, week, plate, recent] = await Promise.all([
+    api('GET', '/workouts/next'),
+    api('GET', '/week').catch(() => null),
+    api('GET', '/plate').catch(() => null),
+    api('GET', '/workouts/recent?limit=1').catch(() => ({ workouts: [] })),
+  ]);
   screen(
-    el('section', { class: 'card' },
-      el('div', { class: 'eyebrow' }, resuming ? 'Workout in progress' : 'Your next workout'),
-      el('h1', {}, dayName(next.day) + ' day'),
-      el('ul', { class: 'ex-list' }, next.exercises.map(exerciseRow)),
-      canStart ? el('button', { type: 'button', class: 'primary wide', onclick: () => app.startWorkout() },
-        resuming ? 'Resume workout' : 'Start workout') : null),
-    plateTile(plate),
-    explainer());
+    header(app),
+    hero(app, next),
+    weekCard(week),
+    el('div', { class: 'tile-grid' }, lastCard(recent.workouts[0]), plateCard(plate)),
+    quick(app));
 }

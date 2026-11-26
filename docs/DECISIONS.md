@@ -915,3 +915,29 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** These need only the existing tables. At pilot scale, computing on read stays well
   inside the request budget, and it is consistent with the data by construction, with nothing to
   replay.
+
+### D57. How is the app redesigned for phones?
+- **Choice:** same vanilla ES modules and hash router (D51); no framework, no new dependency.
+  - **Navigation:** a floating tab bar, Home · Workout · Nutrition · Progress. Profile and settings
+    open from the avatar on Home. Full-screen flows (overview, workout, completion, routine editor)
+    hide the tab bar.
+  - **Screens:**
+    - Home: greeting, the next-workout hero (start is the one obvious action), the weekly
+      target ring with its streak, the last workout, plate status and quick actions.
+    - Workout overview: time estimate, exercises, sets, equipment, per-exercise target, history
+      and how-to.
+    - Active workout: elapsed time, progress bar, last time's numbers, why, history and how-to
+      sheets, and a rest-timer dock.
+    - Completion summary: volume, stats, records, the week, then "next time".
+    - Workout tab: active routine, switch, create/edit, exercise library.
+    - Routine editor: presets including Push/Pull/Legs A + B, auto or custom sets × reps, rest,
+      reorder.
+    - Progress: target, review, strength chart for any trained lift, records, recent workouts,
+      share card.
+  - **Identity:** deep forest green with a lime accent, light and dark modes, one inline SVG icon
+    set. Exercises without photos get a muscle-group tile; nothing is invented.
+  - **Phone details:** safe-area insets, ≥ 48 px targets, 16 px inputs (no iOS zoom), bottom
+    sheets with Escape/backdrop close, no keyboard except naming routines and searching.
+- **Why:** The pilot asked for a polished, premium feel benchmarked on AnatolyFit's visual quality
+  without copying its identity, and for a simpler product than it. Checked at 390 × 844 in headless
+  Chrome in both colour schemes.

@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CalmFit</title>
-  <meta name="theme-color" content="#166534">
+  <meta name="theme-color" content="#0f2a1c">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CalmFit">
   <link rel="stylesheet" href="/static/app/app.css">
 </head>
@@ -18,10 +20,10 @@
   {{template "install"}}
 
   <nav class="tabs" aria-label="Main">
-    <a href="#/today" data-tab="today"><span aria-hidden="true">🏋️</span>Today</a>
-    <a href="#/plate" data-tab="plate"><span aria-hidden="true">🥗</span>Plate</a>
-    <a href="#/progress" data-tab="progress"><span aria-hidden="true">📈</span>Progress</a>
-    <a href="#/account" data-tab="account"><span aria-hidden="true">👤</span>Account</a>
+    <a href="#/today" data-tab="today"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    <a href="#/routines" data-tab="routines"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg><span>Workout</span></a>
+    <a href="#/plate" data-tab="plate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19c3-4 6-6 10-8"/></svg><span>Nutrition</span></a>
+    <a href="#/progress" data-tab="progress"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></a>
   </nav>
   <div id="toast" role="status" hidden></div>
 

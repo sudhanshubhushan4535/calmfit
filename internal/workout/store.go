@@ -29,8 +29,9 @@ type exerciseInfo struct {
 	TargetMuscle string
 	MovementType string
 	MuscleGroup  string
-	RestS        int  // default rest between sets, seconds
-	Own          bool // a user's own exercise: no progression metadata (R18)
+	RestS        int    // default rest between sets, seconds
+	Own          bool   // a user's own exercise: no progression metadata (R18)
+	Image        string // first photo path, "" for none (the app draws a muscle-group tile)
 	Cfg          progression.Config
 }
 
@@ -41,13 +42,13 @@ func (x exerciseInfo) HasEngine() bool { return x.Cfg.Scheme != "" }
 // exercises without automatic progression (D55) and scan as zero values.
 const exerciseCols = `e.id, e.name, coalesce(e.target_muscle, ''), coalesce(e.movement_type, ''), coalesce(e.equipment, ''),
 	coalesce(e.muscle_size, ''), coalesce(e.rep_scheme, ''), coalesce(e.rep_step, 0), coalesce(e.weight_step_g, 0),
-	coalesce(e.muscle_group, ''), e.default_rest_s, e.owner_id IS NOT NULL`
+	coalesce(e.muscle_group, ''), e.default_rest_s, e.owner_id IS NOT NULL, coalesce(e.image_paths[1], '')`
 
 func scanExercise(row pgx.Row, extra ...any) (exerciseInfo, error) {
 	var x exerciseInfo
 	var size, scheme string
 	dest := append([]any{&x.Cfg.ExerciseID, &x.Name, &x.TargetMuscle, &x.MovementType, &x.Cfg.Equipment,
-		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG, &x.MuscleGroup, &x.RestS, &x.Own}, extra...)
+		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG, &x.MuscleGroup, &x.RestS, &x.Own, &x.Image}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return exerciseInfo{}, err
 	}

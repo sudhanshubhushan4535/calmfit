@@ -1,21 +1,24 @@
-// Progress (spec step 7, 8 and the charts): the weekly review with the share card, workouts per
-// week, and set-1 weight over time for one lift.
+// Progress (spec steps 7, 8 and the charts; D56): the weekly target and streak, the weekly review
+// with the share card, strength over time for any trained lift, personal records, recent workouts
+// and workouts per week. Everything comes from logged data; empty states say so.
 import { api } from '../api.js';
-import { el, screen, showError, busy } from '../ui.js';
-import { change, shiftDate } from '../format.js';
+import { el, screen, showError, busy, ring, thumb, empty } from '../ui.js';
+import { change, shiftDate, weekLine, streakLine, shortDate, volume, duration, dayName, setLabel } from '../format.js';
 import { setOneChart, weeksChart } from '../charts.js';
+import { icon } from '../icons.js';
+import { historySheet } from './sheets.js';
 
-let st = null; // {date, currentStart, review, weeks, lifts, lift, liftData}
+let st = null; // {date, currentStart, review, weeks, week, lifts, lift, liftData, records, recent, card, openWorkout}
 
 function stat(value, label) {
-  return el('div', { class: 'stat' }, el('div', { class: 'stat-val' }, value), el('div', { class: 'muted small' }, label));
+  return el('div', { class: 'stat' }, el('div', { class: 'stat-val' }, value), el('div', { class: 'muted tiny' }, label));
 }
 
 // shareSection draws the story image (sharecard.js, D46) and offers Share and Download. The made
 // card lives in st.card, so re-rendering (e.g. picking another lift) keeps it.
 function shareSection(rv) {
   const c = st.card;
-  const make = el('button', { type: 'button', class: 'secondary wide', onclick: ev => busy(ev.currentTarget, async () => {
+  const make = el('button', { type: 'button', class: 'btn-secondary wide', onclick: ev => busy(ev.currentTarget, async () => {
     const C = window.CalmFitCard;
     const canvas = document.createElement('canvas');
     canvas.width = C.W;
@@ -28,15 +31,15 @@ function shareSection(rv) {
     st.card = { url: URL.createObjectURL(blob), file, name, canShare: !!(navigator.canShare && navigator.canShare({ files: [file] })) };
     render();
   }) }, c ? 'Make it again' : 'Make my weekly story card');
-  return el('section', { class: 'card' }, el('h2', {}, 'Share your week'),
+  return el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Share your week'),
     el('p', { class: 'muted small' }, 'An Instagram story image of this week. Made on your phone; nothing is uploaded.'),
     c ? [el('img', { src: c.url, alt: 'Your weekly CalmFit card', class: 'share-img' }),
       el('div', { class: 'row center-row' },
-        c.canShare ? el('button', { type: 'button', class: 'primary', onclick: async () => {
+        c.canShare ? el('button', { type: 'button', class: 'btn-primary', onclick: async () => {
           try { await navigator.share({ files: [c.file], title: 'My CalmFit week' }); }
           catch (e) { if (e.name !== 'AbortError') showError(e); }
         } }, 'Share') : null,
-        el('a', { class: 'secondary btnlink', href: c.url, download: c.name }, 'Download'))] : null,
+        el('a', { class: 'btn-secondary btnlink', href: c.url, download: c.name }, 'Download'))] : null,
     make);
 }
 
@@ -45,43 +48,98 @@ function dropCard() {
   st.card = null;
 }
 
+function weekCard() {
+  const w = st.week;
+  if (!w) return null;
+  return el('section', { class: 'card week-card' },
+    ring(w.target ? Math.min(1, w.done / w.target) : 0, 84, el('div', { class: 'ring-num' }, String(w.done)), el('div', { class: 'ring-of' }, `of ${w.target}`)),
+    el('div', { class: 'week-text' },
+      el('div', { class: 'label' }, 'Weekly target'),
+      el('p', { class: 'week-line' }, weekLine(w)),
+      el('div', { class: 'streak' + (w.streak ? ' on' : '') }, icon('flame', 16), streakLine(w.streak))));
+}
+
 function reviewSection() {
   const rv = st.review;
   const label = window.CalmFitCard ? window.CalmFitCard.weekLabel(rv.week_start, rv.week_end) : rv.week_start;
   const isCurrent = rv.week_start === st.currentStart;
   return el('section', { class: 'card' },
     el('div', { class: 'week-nav' },
-      el('button', { type: 'button', class: 'ghost', 'aria-label': 'previous week', onclick: () => go(shiftDate(rv.week_start, -1)) }, '←'),
-      el('div', { class: 'center' }, el('div', { class: 'eyebrow' }, isCurrent ? 'This week' : 'Week'), el('h1', {}, label)),
-      el('button', { type: 'button', class: 'ghost', 'aria-label': 'next week', disabled: isCurrent,
-        onclick: () => { const d = shiftDate(rv.week_end, 1); go(d >= st.currentStart ? null : d); } }, '→')),
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'previous week', onclick: () => go(shiftDate(rv.week_start, -1)) }, icon('back', 20)),
+      el('div', { class: 'center' }, el('div', { class: 'label' }, isCurrent ? 'This week' : 'Week'), el('div', { class: 'week-title' }, label)),
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'next week', disabled: isCurrent,
+        onclick: () => { const d = shiftDate(rv.week_end, 1); go(d >= st.currentStart ? null : d); } }, icon('next', 20))),
     el('div', { class: 'stats' },
       stat(`${rv.done}/${rv.planned}`, 'workouts'),
       stat(rv.plate.days ? `${rv.plate.good_days}/${rv.plate.days}` : '–', 'good plate days'),
       stat(String(rv.went_up.length), rv.went_up.length === 1 ? 'lift went up' : 'lifts went up')),
-    rv.went_up.length ? [el('h2', {}, 'Went up'), el('ul', { class: 'plain' }, rv.went_up.map(c => el('li', {}, '↑ ' + change(c))))] : null,
-    rv.stalled.length ? [el('h2', {}, 'Stalled'), el('ul', { class: 'plain' }, rv.stalled.map(s => el('li', {}, s.name))),
+    rv.went_up.length ? [el('div', { class: 'label section-label' }, 'Went up'), el('ul', { class: 'plain' }, rv.went_up.map(c => el('li', { class: 'up-line' }, icon('up', 16), change(c))))] : null,
+    rv.stalled.length ? [el('div', { class: 'label section-label' }, 'Stalled'), el('ul', { class: 'plain' }, rv.stalled.map(s => el('li', {}, s.name))),
       el('p', { class: 'muted small' }, 'The plan has already adjusted these targets.')] : null,
     el('p', { class: 'explainer' }, rv.tip));
 }
 
-function chartsSection() {
+function strengthSection() {
+  if (!st.lifts.length) {
+    return el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Strength over time'),
+      empty('chart', 'No lifts yet', 'Finish a workout and your strength chart starts here.'));
+  }
   const picker = el('div', { class: 'chips' }, st.lifts.map(l => el('button', { type: 'button',
     class: 'chip' + (l.id === st.lift ? ' on' : ''), 'aria-pressed': String(l.id === st.lift),
     onclick: async () => { st.lift = l.id; st.liftData = null; render(); await loadLift(); } }, l.name)));
-  return [
-    el('section', { class: 'card' }, el('h2', {}, 'Workouts per week'), weeksChart(st.weeks),
-      el('p', { class: 'muted small' }, 'Green: done. Grey: planned.')),
-    el('section', { class: 'card' }, el('h2', {}, 'Set 1 weight'), picker,
-      st.liftData ? setOneChart(st.liftData) : el('p', { class: 'muted' }, 'Loading…'),
-      el('p', { class: 'muted small' }, 'Each point is one session; ×12 means 12 reps on set 1.')),
-  ];
+  const cur = st.lifts.find(l => l.id === st.lift);
+  return el('section', { class: 'card' },
+    el('div', { class: 'section-row' }, el('div', { class: 'label' }, 'Set 1 weight over time'),
+      cur ? el('button', { type: 'button', class: 'link small', onclick: () => historySheet(cur) }, icon('history', 14), 'History') : null),
+    picker,
+    st.liftData ? setOneChart(st.liftData) : el('div', { class: 'skel chart-skel' }),
+    el('p', { class: 'muted tiny' }, 'Each point is one session; ×12 means 12 reps on set 1.'));
+}
+
+function recordsSection() {
+  const list = st.records;
+  return el('section', { class: 'card', id: 'records' },
+    el('div', { class: 'label section-label' }, icon('trophy', 14), 'Personal records'),
+    list.length ? el('ul', { class: 'pr-list' }, list.slice(0, st.allRecords ? list.length : 6).map(r => el('li', {},
+      el('button', { type: 'button', class: 'pr-row', onclick: () => historySheet({ id: r.exercise_id, name: r.name }) },
+        thumb({ id: r.exercise_id, name: r.name, muscle_group: r.muscle_group }, 40),
+        el('div', { class: 'pr-main' }, el('div', { class: 'pr-name' }, r.name),
+          el('div', { class: 'muted tiny' }, `${r.sessions} session${r.sessions === 1 ? '' : 's'} · set ${shortDate(r.date)}`)),
+        el('div', { class: 'pr-val' }, setLabel(r)))))) : empty('trophy', 'No records yet', 'Records come from sets you actually log. Your second session of an exercise can set the first one.'),
+    list.length > 6 && !st.allRecords ? el('button', { type: 'button', class: 'link', onclick: () => { st.allRecords = true; render(); } }, `Show all ${list.length}`) : null);
+}
+
+function recentSection() {
+  const ws = st.recent;
+  return el('section', { class: 'card' },
+    el('div', { class: 'label section-label' }, icon('history', 14), 'Recent workouts'),
+    ws.length ? el('ul', { class: 'recent' }, ws.map(w => {
+      const open = st.openWorkout === w.id;
+      return el('li', { class: 'recent-item' + (open ? ' open' : '') },
+        el('button', { type: 'button', class: 'recent-head', 'aria-expanded': String(open), onclick: () => { st.openWorkout = open ? null : w.id; render(); } },
+          el('div', { class: 'recent-date' }, el('strong', {}, shortDate(w.date).split(' ')[1]), el('span', {}, shortDate(w.date).split(' ')[0])),
+          el('div', { class: 'recent-main' }, el('div', { class: 'pr-name' }, dayName(w.day)),
+            el('div', { class: 'muted tiny' }, `${w.routine_name} · ${duration(w.duration_s)} · ${w.sets} sets · ${volume(w.volume_g)}`)),
+          icon(open ? 'up' : 'down', 18)),
+        open ? el('ul', { class: 'recent-ex' }, w.exercises.map(x => el('li', {},
+          el('button', { type: 'button', class: 'recent-ex-row', onclick: () => historySheet({ id: x.id, name: x.name }) },
+            el('span', { class: 'pr-name' }, x.name), el('span', { class: 'muted small' }, x.sets.map(setLabel).join(' · ')), icon('next', 16))))) : null);
+    })) : empty('calendar', 'No workouts yet', 'Your finished workouts show up here.'));
 }
 
 function render() {
   if (!st || document.body.dataset.route !== 'progress') return;
   const y = window.scrollY;
-  screen(reviewSection(), shareSection(st.review), chartsSection());
+  screen(
+    el('header', { class: 'page-head' }, el('h1', {}, 'Progress'), el('p', { class: 'muted' }, 'Built only from the sets you logged.')),
+    weekCard(),
+    reviewSection(),
+    strengthSection(),
+    recordsSection(),
+    recentSection(),
+    el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Workouts per week'), weeksChart(st.weeks),
+      el('p', { class: 'muted tiny' }, 'Green: done. Grey: your target.')),
+    shareSection(st.review));
   window.scrollTo(0, y);
 }
 
@@ -102,20 +160,27 @@ async function go(date) {
   } catch (e) { showError(e); }
 }
 
-export default async function progress() {
-  const [review, weekly, next] = await Promise.all([
+export default async function progress(app) {
+  const [review, weekly, week, recs, recent] = await Promise.all([
     api('GET', '/review/weekly'),
     api('GET', '/progress/weekly?weeks=8'),
-    api('GET', '/workouts/next'),
+    api('GET', '/week').catch(() => null),
+    api('GET', '/records').catch(() => ({ records: [] })),
+    api('GET', '/workouts/recent?limit=10').catch(() => ({ workouts: [] })),
   ]);
-  // Lifts to chart: this week's movers first, then the next workout's exercises.
+  // Lifts to chart: this week's movers first, then every trained exercise (most recent first).
   const lifts = [];
   for (const l of [...review.went_up.map(c => ({ id: c.exercise_id, name: c.name })), ...review.stalled.map(s => ({ id: s.exercise_id, name: s.name })),
-    ...next.exercises.map(e => ({ id: e.id, name: e.name }))]) {
+    ...recs.records.map(r => ({ id: r.exercise_id, name: r.name }))]) {
     if (!lifts.some(x => x.id === l.id)) lifts.push(l);
   }
   st = { date: null, currentStart: review.week_start, // the server's current week (Asia/Kolkata)
-    review, weeks: weekly.weeks, lifts, lift: lifts[0] && lifts[0].id, liftData: null, card: null };
+    review, weeks: weekly.weeks, week, lifts, lift: lifts[0] && lifts[0].id, liftData: null, card: null,
+    records: recs.records, recent: recent.workouts, openWorkout: null, allRecords: false };
   render();
+  if (app.progressFocus === 'records') {
+    app.progressFocus = null;
+    document.getElementById('records')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   await loadLift();
 }

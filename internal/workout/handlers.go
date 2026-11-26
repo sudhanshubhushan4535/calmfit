@@ -100,6 +100,7 @@ type Exercise struct {
 	PlannedSets  int                       `json:"planned_sets"`
 	RestS        int                       `json:"rest_s"`
 	Own          bool                      `json:"own"`
+	Image        string                    `json:"image"` // "" when the exercise has no photo
 	// NeedsUsualWeight is true when there is no history and no cold-start answer yet (Plan is nil).
 	NeedsUsualWeight bool              `json:"needs_usual_weight"`
 	Plan             *progression.Plan `json:"plan"`
@@ -169,7 +170,7 @@ func newExercise(sl slot, plan *progression.Plan) (Exercise, error) {
 	ex := Exercise{
 		ID: x.Cfg.ExerciseID, Name: x.Name, TargetMuscle: x.TargetMuscle, MovementType: x.MovementType,
 		Equipment: x.Cfg.Equipment, RepScheme: string(x.Cfg.Scheme), WeightStepG: x.Cfg.WeightStepG,
-		MuscleGroup: x.MuscleGroup, Prescription: sl.Rx, PlannedSets: plannedSets(sl.Rx), RestS: sl.RestS, Own: x.Own,
+		MuscleGroup: x.MuscleGroup, Image: x.Image, Prescription: sl.Rx, PlannedSets: plannedSets(sl.Rx), RestS: sl.RestS, Own: x.Own,
 		NeedsUsualWeight: plan == nil, Plan: plan, Sets: []LoggedSet{}, Remaining: []progression.Target{},
 	}
 	switch {

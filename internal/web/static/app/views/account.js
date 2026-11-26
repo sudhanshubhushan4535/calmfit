@@ -1,6 +1,7 @@
 // Account: gym days, reminders on/off, data export, log out, delete account (D53).
 import { api } from '../api.js';
 import { el, screen, toast, showError, busy } from '../ui.js';
+import { icon } from '../icons.js';
 import { pushSupported, currentSubscription, subscribe, unsubscribe } from '../reminders.js';
 
 const DECLINED = 'calmfit.reminders.declined';
@@ -88,6 +89,9 @@ function deleteSection(app) {
 export default async function account(app) {
   const me = app.me;
   screen(
+    el('header', { class: 'editor-head' },
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Back to Home', onclick: () => app.go('today') }, icon('back', 20)),
+      el('div', { class: 'label' }, 'Profile & settings')),
     el('section', { class: 'card' },
       el('div', { class: 'eyebrow' }, 'Signed in'),
       el('h1', {}, me.name || me.email),

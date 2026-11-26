@@ -40,6 +40,9 @@ test('router parses hashes, defaulting to today', () => {
   assert.deepEqual(parse('#/plate/'), { name: 'plate' });
   assert.deepEqual(parse(''), { name: 'today' });
   assert.deepEqual(parse('#/../x'), { name: 'today' });
+  assert.deepEqual(parse('#/routine/new'), { name: 'routine', id: 'new' });
+  assert.deepEqual(parse('#/routine/3f2a9c1e-1b2c-4d5e-8f90-123456789abc'), { name: 'routine', id: '3f2a9c1e-1b2c-4d5e-8f90-123456789abc' });
+  assert.deepEqual(parse('#/routine/a b'), { name: 'today' });
 });
 
 import { Queue, memoryStorage, safeStorage, flush, retryable } from './static/app/pending.js';
