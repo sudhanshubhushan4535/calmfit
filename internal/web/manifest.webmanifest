@@ -1,7 +1,7 @@
 {
   "name": "CalmFit",
   "short_name": "CalmFit",
-  "description": "Stop counting grams. Start getting stronger.",
+  "description": "The consistency gym app: always know your next workout, and keep going after missed days.",
   "id": "/app",
   "start_url": "/app",
   "scope": "/",

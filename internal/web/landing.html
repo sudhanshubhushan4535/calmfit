@@ -3,82 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CalmFit: Stop counting grams. Start getting stronger.</title>
-  <meta name="description" content="CalmFit tells you the weight and reps for every set, with a one-line reason. A Push, Pull, Legs routine for vegetarian gym beginners, with a 3-tap plate check instead of calorie counting.">
-  <meta name="theme-color" content="#166534">
+  <title>CalmFit: the consistency gym app</title>
+  <meta name="description" content="A fitness app for people who repeatedly start working out but struggle to stay consistent. A Push, Pull, Legs routine that always knows your next workout, the weight for every set, and a Protein + Fiber plate check instead of calorie counting.">
+  <meta name="theme-color" content="#0f3d24">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-  <style>
-    :root { --green: #166534; --green-soft: #dcfce7; --ink: #18181b; --muted: #52525b; --line: #e4e4e7; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
-    main { max-width: 40rem; margin: 0 auto; padding: 0 1rem 3rem; }
-    header { padding: 2.5rem 0 1.5rem; }
-    .brand { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--green); }
-    .brand img { width: 32px; height: 32px; border-radius: 8px; }
-    h1 { font-size: clamp(2rem, 8vw, 2.8rem); line-height: 1.12; margin: 1.25rem 0 .75rem; letter-spacing: -.02em; }
-    .lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; }
-    .cta { display: inline-block; background: var(--green); color: #fff; text-decoration: none; font-weight: 600;
-           padding: .85rem 1.4rem; border-radius: 10px; font-size: 1.05rem; }
-    .cta:focus-visible, a:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
-    .note { font-size: .9rem; color: var(--muted); margin-top: .6rem; }
-    section { padding: 1.25rem 0; border-top: 1px solid var(--line); }
-    h2 { font-size: 1.25rem; margin: .5rem 0; }
-    .example { background: var(--green-soft); border-radius: 10px; padding: .9rem 1rem; margin: .75rem 0; }
-    .example b { display: block; }
-    .example span { color: var(--muted); font-size: .95rem; }
-    ol.steps { padding-left: 1.25rem; }
-    ol.steps li { margin: .35rem 0; }
-    .install { border: 1px solid var(--line); border-radius: 10px; padding: .25rem 1rem .75rem; }
-    .install ol { padding-left: 1.25rem; margin: .25rem 0; }
-    .install button { font: inherit; background: var(--green); color: #fff; border: 0; border-radius: 8px; padding: .6rem 1rem; }
-    footer { color: var(--muted); font-size: .9rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-    a { color: var(--green); }
-  </style>
+  <link rel="stylesheet" href="/static/landing.css">
 </head>
 <body>
-<main>
-  <header>
-    <div class="brand"><img src="/static/icons/icon-192.png" alt="" width="32" height="32">CalmFit</div>
-    <h1>Stop counting grams. Start getting stronger.</h1>
-    <p class="lead">You don't have to decide what to lift next time. CalmFit already knows.</p>
-    <a class="cta" href="/app">Start with Google</a>
-    <p class="note">Free. One tap to sign in, no forms.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19c3-4 6-6 10-8"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="/"><img src="/static/icons/icon-192.png" alt="" width="36" height="36">CalmFit</a>
+    <nav class="nav-links" aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#food">Food rule</a>
+      <a class="btn btn-main" href="/app">Sign in</a>
+    </nav>
   </header>
 
-  <section>
-    <h2>The weight for every set, with a reason</h2>
-    <p>Log each set with one tap. After the workout, CalmFit shows next time's weight and reps, and why.</p>
-    <div class="example"><b>Lat Pulldown: 45 kg × 12</b><span>+2.5 kg: you hit 13 reps last time</span></div>
-    <div class="example"><b>Dumbbell Shoulder Press: hold 10 kg</b><span>Hold: set 3 missed its reps</span></div>
-  </section>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-h">
+      <div>
+        <span class="label"><i></i>The Consistency Gym App</span>
+        <h1 id="hero-h">A fitness app for people who repeatedly start working out but <span class="mark">struggle to stay consistent.</span></h1>
+        <p class="lead">Simple workouts. Quick logging. No calorie counting. Just a steady system that helps you keep going.</p>
+        <div class="ctas">
+          <a class="btn btn-main" href="/app"><svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 6 12 6z"/></svg>Start with Google</a>
+          <a class="btn btn-soft" href="#how">See how it works</a>
+        </div>
+        <ul class="trust">
+          <li><svg class="ico"><use href="#i-check"/></svg>Free</li>
+          <li><svg class="ico"><use href="#i-check"/></svg>1 tap to sign in</li>
+          <li><svg class="ico"><use href="#i-check"/></svg>Built for real life</li>
+        </ul>
+      </div>
 
-  <section>
-    <h2>Push, Pull, Legs. Missed days break nothing.</h2>
-    <p>Your next workout is whatever comes after your last one, never tied to a weekday. Miss a day and the routine simply continues.</p>
-  </section>
+      <div class="visual" role="img" aria-label="The CalmFit app showing your next workout, Pull, with the weight for each exercise and the reason for it">
+        <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+        <svg class="doodle d1" viewBox="0 0 90 60" aria-hidden="true"><path d="M4 10c20-8 50-6 62 14 5 9 4 18 2 26M58 42l10 9 8-12"/></svg>
+        <div class="phone" aria-hidden="true">
+          <div class="screen">
+            <div class="scr-top">
+              <span class="scr-pill">Push / Pull / Legs</span>
+              <div class="scr-kick">Your next workout · Day 2 of 3</div>
+              <div class="scr-title">Pull</div>
+              <div class="scr-meta">~45 min · 5 exercises · 15 sets</div>
+              <div class="scr-btn">▶ Start workout</div>
+            </div>
+            <div class="scr-list">
+              <div class="ex"><b>Lat Pulldown</b><span>Set 1: 45 kg × 12</span><em>+2.5 kg: 13 reps hit the top of 10–12</em></div>
+              <div class="ex"><b>Seated Cable Rows</b><span>Set 1: 40 kg × 10</span><em>Same weight: 9 last time, aim for 10</em></div>
+              <div class="ex"><b>Hammer Curls</b><span>Set 1: 10 kg × 12</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="sticker s1">Missed 4 days?<small>Pull is still next. Nothing reset.</small></div>
+        <div class="sticker s2"><span class="chk">✓</span>Protein <span class="chk">✓</span>Fiber<small>Lunch, done in 2 taps</small></div>
+        <div class="sticker s3">🔥 3 weeks in a row<small>on your weekly target</small></div>
+      </div>
+    </section>
 
-  <section>
-    <h2>A plate check, not a calorie counter</h2>
-    <p>After each meal, tap <b>Protein ✓</b> and <b>Fiber ✓</b>. That's it. Made for vegetarian food: paneer, soya, dal, curd. See the <a href="/guide/protein">veg protein guide</a>.</p>
-  </section>
+    <ul class="feats" aria-label="What you get">
+      <li class="feat mint"><span class="fi"><svg class="ico"><use href="#i-cal"/></svg></span><h3>Fixed 3-day routine</h3><p>Push · Pull · Legs, in order. No planning.</p></li>
+      <li class="feat lav"><span class="fi"><svg class="ico"><use href="#i-bolt"/></svg></span><h3>Log sets in seconds</h3><p>One tap per set, saved the moment you tap.</p></li>
+      <li class="feat peach"><span class="fi"><svg class="ico"><use href="#i-chart"/></svg></span><h3>See your strength grow</h3><p>Weight and reps for every set, with a reason.</p></li>
+      <li class="feat sky"><span class="fi"><svg class="ico"><use href="#i-leaf"/></svg></span><h3>Simple food rule</h3><p>Protein + Fiber on your plate. That's it.</p></li>
+      <li class="feat butter"><span class="fi"><svg class="ico"><use href="#i-heart"/></svg></span><h3>Missed days?</h3><p>Just continue. No guilt, no restart.</p></li>
+    </ul>
 
-  <section>
-    <h2>How to start</h2>
-    <ol class="steps">
-      <li>Sign in with Google.</li>
-      <li>Pick how many days a week you go to the gym.</li>
-      <li>Log today's workout. Not sure what you usually lift? Tap "I don't know" and start light.</li>
-    </ol>
-  </section>
+    <section aria-labelledby="cycle-h">
+      <div class="head center">
+        <p class="eyebrow">Sound familiar?</p>
+        <h2 id="cycle-h">Stop restarting every Monday.</h2>
+        <p class="sub">Most people don't quit because they're lazy. They quit because one missed week makes the whole plan feel broken.</p>
+      </div>
+      <div class="vs">
+        <div class="panel old">
+          <h3>The usual cycle</h3>
+          <div class="loop">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="#c9bd9f" stroke-width="1.4" stroke-dasharray="3 3"/><path d="M80 32l4 7 6-5M20 68l-4-7-6 5" fill="none" stroke="#c9bd9f" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <ol style="list-style:none;margin:0;padding:0">
+              <li class="node n1">Get motivated<small>New plan, new app</small></li>
+              <li class="node n2">Start working out<small>Great first week</small></li>
+              <li class="node n3">Miss a few days<small>Work, travel, life</small></li>
+              <li class="node n4">Lose momentum and quit<small>…until next Monday</small></li>
+            </ol>
+          </div>
+        </div>
+        <div class="bridge" aria-hidden="true"><svg viewBox="0 0 86 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 24c14-14 34-16 50-6 8 5 14 6 26 2M70 10l10 10-11 8"/></svg><span>CalmFit</span></div>
+        <div class="panel new">
+          <h3>CalmFit breaks the quit cycle.</h3>
+          <ul class="checks">
+            <li><span class="tick"><svg class="ico"><use href="#i-check"/></svg></span><div>Always know your next workout<small>It's whatever comes after your last one, never tied to a weekday.</small></div></li>
+            <li><span class="tick"><svg class="ico"><use href="#i-check"/></svg></span><div>Build strength step by step<small>Next time's weight and reps come from what you actually lifted.</small></div></li>
+            <li><span class="tick"><svg class="ico"><use href="#i-check"/></svg></span><div>Resume easily after a break<small>Your workout waits for you. Missed days break nothing.</small></div></li>
+            <li><span class="tick"><svg class="ico"><use href="#i-check"/></svg></span><div>No guilt and no starting over<small>Weekly targets, not daily streaks you can lose in one day.</small></div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
-  {{template "install"}}
+    <section id="how" aria-labelledby="how-h">
+      <div class="head">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-h">Three steps. Then just keep showing up.</h2>
+      </div>
+      <ol class="steps">
+        <li class="step"><div class="num"><span>01</span></div><h3>Start simple</h3><p>Choose how many days per week you go to the gym, from 2 to 6. That's your whole setup.</p></li>
+        <li class="step"><div class="num"><span>02</span></div><h3>Just log your workout</h3><p>Record weights, reps and sets quickly. Not sure what you lift? Tap "I don't know" and start light.</p></li>
+        <li class="step"><div class="num"><span>03</span></div><h3>Come back stronger</h3><p>CalmFit suggests your next workout based on your previous performance, with a one-line reason.</p></li>
+      </ol>
+    </section>
+
+    <section class="band" aria-labelledby="show-h">
+      <div class="head center">
+        <p class="eyebrow">Inside the app</p>
+        <h2 id="show-h">Less thinking in the gym. More lifting.</h2>
+      </div>
+      <div class="shots">
+        <div class="shot">
+          <div class="ui" aria-hidden="true">
+            <div class="ui-h">Lat Pulldown <small>Set 3 of 3</small></div>
+            <div class="setrow"><span class="n">1</span><span>45 kg</span><span>12</span><span class="ok">✓</span></div>
+            <div class="setrow"><span class="n">2</span><span>45 kg</span><span>11</span><span class="ok">✓</span></div>
+            <div class="setrow todo"><span class="n">3</span><span>45 kg</span><span>10</span><span class="ok">✓</span></div>
+            <div class="why">Set 3 target: 45 kg × 10</div>
+          </div>
+          <div class="cap"><h3>Log a set in one tap</h3><p>The weight and reps are filled in. Tap ✓, rest, repeat. Every set is saved instantly.</p></div>
+        </div>
+        <div class="shot">
+          <div class="ui" aria-hidden="true">
+            <div class="ui-h">Strength over time <small>Lat Pulldown</small></div>
+            <div class="bars"><i style="height:42%"></i><i style="height:50%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:74%"></i><i style="height:88%"></i></div>
+            <div class="bars-l"><span>35</span><span>37.5</span><span>40</span><span>40</span><span>42.5</span><span>45 kg</span></div>
+          </div>
+          <div class="cap"><h3>See your strength grow</h3><p>Records, charts and a weekly review show you're moving forward, even on slow weeks.</p></div>
+        </div>
+        <div class="shot">
+          <div class="ui ring" aria-hidden="true">
+            <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#e2e8e3" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#17603a" stroke-width="4" stroke-linecap="round" stroke-dasharray="63 95" transform="rotate(-90 18 18)"/><text x="18" y="21" text-anchor="middle" font-size="9" font-weight="800" fill="#13201a">2/3</text></svg>
+            <div><b>2 of 3 workouts</b>Just 1 more to hit your target.<span class="flame">🔥 3 weeks in a row</span></div>
+          </div>
+          <div class="cap"><h3>A forgiving weekly target</h3><p>You pick the target. Hit it any days you like; bonus workouts count too.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="food" class="food" aria-labelledby="food-h">
+      <div class="plate" aria-hidden="true">
+        <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#fff"/><circle cx="100" cy="100" r="74" fill="#f4eddc"/><path d="M100 26a74 74 0 0 1 0 148z" fill="#ffe0cc"/><path d="M100 100 47 48a74 74 0 0 1 53-22z" fill="#d7f0dc"/><path d="M100 100 47 48a74 74 0 0 0-15 92z" fill="#fdf0b8"/><circle cx="130" cy="82" r="11" fill="#fff6e8"/><rect x="120" y="105" width="22" height="18" rx="4" fill="#fff6e8"/><rect x="138" y="122" width="18" height="16" rx="4" fill="#fff6e8"/><circle cx="72" cy="58" r="7" fill="#7cc47f"/><circle cx="84" cy="46" r="6" fill="#4b8b2f"/><circle cx="62" cy="72" r="5" fill="#4b8b2f"/><path d="M58 112c10-4 20-2 26 6M60 126c10-3 18 0 22 6" stroke="#e0b94a" stroke-width="4" fill="none" stroke-linecap="round"/><text x="140" y="168" font-size="12" font-weight="800" fill="#0f3d24">Protein</text><text x="18" y="38" font-size="12" font-weight="800" fill="#0f3d24">Fiber</text></svg>
+      </div>
+      <div>
+        <p class="eyebrow">The food rule</p>
+        <h2 id="food-h">Protein + Fiber. <span class="mark">No counting.</span></h2>
+        <p class="sub">After each meal, ask one question: did my plate have protein and fiber? Tap and move on.</p>
+        <div class="taps" aria-hidden="true"><span class="tap"><span class="chk">✓</span>Protein</span><span class="tap f"><span class="chk">✓</span>Fiber</span></div>
+        <ul class="foods" aria-label="Vegetarian protein foods"><li>Paneer</li><li>Soya chunks</li><li>Dal</li><li>Curd</li><li>Fruit &amp; veg</li></ul>
+        <p class="not"><s>Calories</s> <s>Grams</s> <s>Food scales</s></p>
+        <p>Made for vegetarian food. See the <a href="/guide/protein">veg protein guide</a>.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="final-h">
+      <div class="final">
+        <span class="ring1"></span><span class="ring2"></span>
+        <h2 id="final-h">This time, <span class="mark">keep going.</span></h2>
+        <p>Your next workout is ready. Miss a day and it will still be there, waiting.</p>
+        <a class="btn btn-lime" href="/app">Start with Google</a>
+      </div>
+      {{template "install"}}
+    </section>
+  </main>
 
   <footer>
-    <p>CalmFit is for gym beginners and intermediates. Every set you log is saved the moment you tap it.</p>
+    <div class="foot">
+      <a class="brand" href="/"><img src="/static/icons/icon-192.png" alt="" width="36" height="36">CalmFit</a>
+      <nav aria-label="Footer">
+        <a href="#how">How it works</a>
+        <a href="/guide/protein">Veg protein guide</a>
+        <a href="/app">Sign in</a>
+      </nav>
+      <p>For gym beginners and intermediates. Push, Pull, Legs, one set at a time.</p>
+    </div>
   </footer>
-</main>
+</div>
 <script src="/static/pwa.js" defer></script>
 </body>
 </html>

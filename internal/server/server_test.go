@@ -125,8 +125,9 @@ func TestLandingPage(t *testing.T) {
 	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("/: status %d", rec.Code)
 	}
-	for _, want := range []string{"<h1>Stop counting grams. Start getting stronger.</h1>", `name="viewport"`,
-		`href="/app"`, `href="/guide/protein"`, `rel="manifest"`, `id="install"`, "Push, Pull, Legs"} {
+	for _, want := range []string{"struggle to stay consistent.</span></h1>", `name="viewport"`,
+		`href="/app"`, `href="#how"`, `id="how"`, `href="/guide/protein"`, `rel="manifest"`, `id="install"`,
+		`href="/static/landing.css"`, "Push · Pull · Legs"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/ is missing %q", want)
 		}

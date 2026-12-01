@@ -134,6 +134,7 @@ var ShellPaths = append([]string{
 	"/app",
 	"/manifest.webmanifest",
 	"/static/pwa.js",
+	"/static/landing.css",
 	"/static/sharecard.js",
 	"/static/icons/icon-192.png",
 	"/static/icons/icon-512.png",

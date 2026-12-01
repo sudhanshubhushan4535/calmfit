@@ -5,6 +5,7 @@ import { el, screen, showError, busy, toast, thumb } from '../ui.js';
 import { dayName } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
+import { openSwitcher } from './switcher.js';
 
 function exerciseCount(r) {
   return r.days.reduce((a, d) => a + d.exercises.length, 0);
@@ -22,7 +23,7 @@ function activeCard(app, r) {
     el('p', { class: 'hero-note' }, `Next: ${dayName(nd.name)} · ${nd.exercises.length} exercises. It waits for you; missed days never reset it.`),
     el('div', { class: 'hero-actions' },
       el('button', { type: 'button', class: 'btn-lime', onclick: () => app.go('overview') }, icon('play', 18), 'Start next workout'),
-      r.builtin ? null : el('button', { type: 'button', class: 'btn-ghost-light', onclick: () => app.go('routine', r.id) }, icon('edit', 16), 'Edit')));
+      el('button', { type: 'button', class: 'btn-ghost-light', onclick: () => openSwitcher(app) }, icon('swap', 16), 'Switch')));
 }
 
 function routineCard(app, r, reload) {

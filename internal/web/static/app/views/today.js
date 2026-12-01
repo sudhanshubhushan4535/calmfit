@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { el, screen, ring } from '../ui.js';
 import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume } from '../format.js';
 import { icon } from '../icons.js';
+import { openSwitcher } from './switcher.js';
 
 function greeting(me) {
   const h = new Date().getHours();
@@ -29,7 +30,9 @@ function hero(app, next) {
   const groups = [...new Set(next.exercises.map(e => e.muscle_group).filter(Boolean))].slice(0, 4);
   return el('section', { class: 'hero-card' },
     el('div', { class: 'hero-top' },
-      el('span', { class: 'pill' }, icon('layers', 14), next.routine_name || 'Your routine'),
+      resuming ? el('span', { class: 'pill' }, icon('layers', 14), next.routine_name || 'Your routine')
+        : el('button', { type: 'button', class: 'pill pill-btn', 'aria-label': `Routine: ${next.routine_name || 'Your routine'}. Switch routine`, onclick: () => openSwitcher(app) },
+          icon('layers', 14), next.routine_name || 'Your routine', icon('down', 14)),
       el('span', { class: 'hero-label' }, resuming ? 'In progress' : next.day_count > 1 ? `Day ${next.day_index + 1} of ${next.day_count}` : 'Next up')),
     el('div', { class: 'hero-kicker' }, resuming ? 'Pick up where you left off' : 'Your next workout'),
     el('h2', { class: 'hero-title' }, dayName(next.day)),

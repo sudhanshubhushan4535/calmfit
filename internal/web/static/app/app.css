@@ -515,3 +515,15 @@ body.full #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .ov-hero, .done-hero { margin-top: -24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Switch routine sheet + the tappable routine pill on Home */
+.pill-btn { border: 0; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; min-height: 32px; }
+.pill-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.sw-list { display: grid; gap: .55rem; margin: .8rem 0 1rem; }
+.sw-opt { display: flex; align-items: flex-start; gap: .8rem; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; padding: .85rem .9rem; }
+.sw-opt.on { border-color: var(--brand); background: var(--soft); }
+.sw-radio { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; margin-top: 2px; }
+.sw-opt.on .sw-radio { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-ink); }
+.sw-main { display: grid; gap: .15rem; min-width: 0; }
+.sw-name { font-weight: 700; }

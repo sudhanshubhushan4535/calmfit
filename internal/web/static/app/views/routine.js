@@ -139,8 +139,11 @@ async function save(ev) {
       const r = st.id === 'new' ? await api('POST', '/routines', body) : await api('PUT', '/routines/' + st.id, body);
       st.dirty = false;
       if (st.id === 'new') {
-        await api('POST', `/routines/${r.id}/activate`).catch(() => null);
-        toast(`${r.name} saved and active.`);
+        const current = (st.routines.find(x => x.active) || {}).name || 'your current routine';
+        if (confirm(`Use "${r.name}" for your next workout?\n\nCancel keeps ${current}. You can switch anytime from Home or the Workout tab.`)) {
+          await api('POST', `/routines/${r.id}/activate`).catch(() => null);
+          toast(`${r.name} saved and active.`);
+        } else toast(`${r.name} saved. Still using ${current}.`);
       } else toast('Routine saved.');
       st.app.go('routines');
     } catch (e) { showError(e); }
@@ -186,6 +189,6 @@ export default async function routine(app) {
     if (!r || r.builtin) return app.go('routines');
     draft = fromRoutine(r);
   }
-  st = { app, id, draft, builtin, dirty: false, open: null };
+  st = { app, id, draft, builtin, routines, dirty: false, open: null };
   render();
 }
