@@ -51,7 +51,7 @@ function dropCard() {
 function weekCard() {
   const w = st.week;
   if (!w) return null;
-  return el('section', { class: 'card week-card' },
+  return el('section', { class: 'card week-card p-mint' },
     ring(w.target ? Math.min(1, w.done / w.target) : 0, 84, el('div', { class: 'ring-num' }, String(w.done)), el('div', { class: 'ring-of' }, `of ${w.target}`)),
     el('div', { class: 'week-text' },
       el('div', { class: 'label' }, 'Weekly target'),
@@ -92,7 +92,7 @@ function strengthSection() {
     el('div', { class: 'section-row' }, el('div', { class: 'label' }, 'Set 1 weight over time'),
       cur ? el('button', { type: 'button', class: 'link small', onclick: () => historySheet(cur) }, icon('history', 14), 'History') : null),
     picker,
-    st.liftData ? setOneChart(st.liftData) : el('div', { class: 'skel chart-skel' }),
+    el('div', { class: 'chart-wrap' }, st.liftData ? setOneChart(st.liftData) : el('div', { class: 'skel chart-skel' })),
     el('p', { class: 'muted tiny' }, 'Each point is one session; ×12 means 12 reps on set 1.'));
 }
 
@@ -131,14 +131,14 @@ function render() {
   if (!st || document.body.dataset.route !== 'progress') return;
   const y = window.scrollY;
   screen(
-    el('header', { class: 'page-head' }, el('h1', {}, 'Progress'), el('p', { class: 'muted' }, 'Built only from the sets you logged.')),
+    el('header', { class: 'page-head' }, el('h1', {}, 'Progress'), el('p', { class: 'muted' }, 'Every number here comes from sets you logged.')),
     weekCard(),
     reviewSection(),
     strengthSection(),
     recordsSection(),
     recentSection(),
-    el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Workouts per week'), weeksChart(st.weeks),
-      el('p', { class: 'muted tiny' }, 'Green: done. Grey: your target.')),
+    el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Workouts per week'), el('div', { class: 'chart-wrap' }, weeksChart(st.weeks)),
+      el('div', { class: 'legend' }, el('span', {}, el('i', { style: 'background:var(--brand-2)' }), 'Done'), el('span', {}, el('i', { style: 'background:#e4dcc6' }), 'Your target'))),
     shareSection(st.review));
   window.scrollTo(0, y);
 }

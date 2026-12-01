@@ -1,6 +1,7 @@
 // One-tap Google sign-in (spec: no email/password forms).
 import { api } from '../api.js';
 import { el, screen, showError } from '../ui.js';
+import { icon } from '../icons.js';
 
 // waitForGoogle resolves with window.google once the GIS script has loaded, or null after 10 s.
 function waitForGoogle() {
@@ -40,13 +41,20 @@ export default async function signin(app) {
   const host = el('div', { class: 'gsi' });
   const notice = app.notice;
   app.notice = null;
-  screen(el('section', { class: 'hero' },
+  const step = (cls, ic, text) => el('li', { class: 'si-step ' + cls }, icon(ic, 22), text);
+  const arrow = () => el('li', { class: 'si-arrow', 'aria-hidden': 'true' }, icon('next', 16));
+  screen(el('section', { class: 'signin' },
+    el('div', { class: 'si-brand' }, el('img', { src: '/static/icons/icon-192.png', alt: '', width: 38, height: 38 }), 'CalmFit'),
     notice ? el('p', { class: 'explainer', role: 'status' }, notice) : null,
-    el('img', { src: '/static/icons/icon-192.png', alt: '', width: 64, height: 64, class: 'logo' }),
-    el('h1', {}, 'CalmFit'),
-    el('p', { class: 'lead' }, "You don't have to decide what to lift next time. CalmFit already knows."),
-    host,
-    el('p', { class: 'muted small' }, 'Sign in with your Google account. No forms, no passwords.')));
+    el('span', { class: 'si-badge' }, el('i'), 'YOUR CONSISTENCY GYM'),
+    el('h1', {}, 'Tired of starting over? ', el('span', { class: 'mark' }, "Let's make this one stick.")),
+    el('p', { class: 'si-lead' }, 'Your next workout. Your next step. One day at a time.'),
+    el('ol', { class: 'si-flow', 'aria-label': 'Workout, then progress, then consistency' },
+      step('p-mint', 'dumbbell', 'Workout'), arrow(), step('p-lav', 'chart', 'Progress'), arrow(), step('p-butter', 'flame', 'Consistency')),
+    el('div', { class: 'si-card' },
+      host,
+      el('p', { class: 'si-fine' }, 'Free to use · No forms · No passwords.')),
+    el('p', { class: 'si-promise' }, 'No calorie counting. No guilt. Just progress.')));
 
   const g = await waitForGoogle();
   if (!g) {

@@ -17,10 +17,13 @@ function today() {
   return new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function header(app) {
+function header(app, next) {
   const initial = ((app.me.name || app.me.email || '?')[0] || '?').toUpperCase();
+  const day = dayName(next.day);
   return el('header', { class: 'home-head' },
-    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me))),
+    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me)),
+      el('p', { class: 'today-line' }, el('span', { class: 'today-dot', 'aria-hidden': 'true' }),
+        next.in_progress_workout_id ? ['Today: finish your ', el('b', {}, day), ' workout'] : ['Today\'s step: ', el('b', {}, day)])),
     el('a', { class: 'avatar', href: '#/account', 'aria-label': 'Profile and settings' }, initial));
 }
 
@@ -51,7 +54,7 @@ function hero(app, next) {
 function weekCard(w) {
   if (!w) return null;
   const frac = w.target ? Math.min(1, w.done / w.target) : 0;
-  return el('section', { class: 'card week-card' },
+  return el('section', { class: 'card week-card p-mint' },
     ring(frac, 84, el('div', { class: 'ring-num' }, `${w.done}`), el('div', { class: 'ring-of' }, `of ${w.target}`)),
     el('div', { class: 'week-text' },
       el('div', { class: 'label' }, 'This week'),
@@ -61,10 +64,10 @@ function weekCard(w) {
 
 function lastCard(last) {
   if (!last) {
-    return el('div', { class: 'card tile-card' }, el('div', { class: 'label' }, 'Last workout'),
+    return el('div', { class: 'card tile-card p-peach' }, el('div', { class: 'label' }, 'Last workout'),
       el('div', { class: 'tile-big' }, 'None yet'), el('div', { class: 'muted tiny' }, 'Your first one is ready'));
   }
-  return el('a', { class: 'card tile-card', href: '#/progress' },
+  return el('a', { class: 'card tile-card p-peach', href: '#/progress' },
     el('div', { class: 'label' }, 'Last workout'),
     el('div', { class: 'tile-big' }, dayName(last.day)),
     el('div', { class: 'muted tiny' }, `${shortDate(last.date)} · ${last.sets} sets · ${volume(last.volume_g)}`));
@@ -72,7 +75,7 @@ function lastCard(last) {
 
 function plateCard(plate) {
   const t = plate && plate.today;
-  return el('a', { class: 'card tile-card', href: '#/plate' },
+  return el('a', { class: 'card tile-card p-butter', href: '#/plate' },
     el('div', { class: 'label' }, 'Plate check'),
     el('div', { class: 'tile-big' }, t && t.logged ? `${t.percent}%` : 'Tap after meals'),
     el('div', { class: 'muted tiny' }, plate && plate.streak ? `${plate.streak} good day${plate.streak === 1 ? '' : 's'} in a row` : 'Protein + fiber, no counting'));
@@ -95,7 +98,7 @@ export default async function home(app) {
     api('GET', '/workouts/recent?limit=1').catch(() => ({ workouts: [] })),
   ]);
   screen(
-    header(app),
+    header(app, next),
     hero(app, next),
     weekCard(week),
     el('div', { class: 'tile-grid' }, lastCard(recent.workouts[0]), plateCard(plate)),

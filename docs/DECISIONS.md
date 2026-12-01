@@ -978,3 +978,19 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   to tell whether a session was a gain, a hold or an off day. Per-set double progression is what
   lifters do by hand. A one-rep-max estimate makes different weight × rep sets comparable, where
   volume alone would reward simply doing more sets.
+
+### D59. One brand look from the landing page to the app
+- **Choice:** the app uses the landing page's palette and shapes: warm cream background, forest
+  green for brand and primary actions, lime for the one main action per screen, pastel surfaces
+  (mint, butter, peach, lavender) for cards with a single job. Changes are CSS tokens, classes and
+  markup only; no API, data, routing, progression or sign-in logic changed.
+  - **Light only.** The automatic dark theme (D57, from the phone's setting) is removed: it was never
+    a user choice, and the brief asked for one brand direction. A forest strip fills the iPhone
+    safe area so the installed app's white status-bar text stays readable on cream.
+  - **Sign-in:** a consistency-first message ("Tired of starting over?"), a Workout → Progress →
+    Consistency strip, and the unchanged Google button (same GIS options, redirect mode, One Tap).
+  - **Home** adds a "Today's step" line from /workouts/next. **Nutrition** colours each meal and
+    shows the Protein + Fiber rule. **Progress** puts charts on a soft panel with a real legend.
+- **Why:** the landing page set a distinctive identity; the product should feel like the same thing
+  from the first tap. If gym-floor glare makes dark mode missed, it comes back as an explicit
+  setting, not an automatic switch.
