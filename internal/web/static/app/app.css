@@ -518,6 +518,7 @@ body.full #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 
 /* Switch routine sheet + the tappable routine pill on Home */
 .pill-btn { border: 0; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; min-height: 32px; }
+.pill-change { display: inline-flex; align-items: center; gap: .15rem; margin-left: .3rem; padding: .1rem .2rem .1rem .5rem; border-radius: 99px; background: var(--lime); color: var(--lime-ink); font-size: .72rem; }
 .pill-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .sw-list { display: grid; gap: .55rem; margin: .8rem 0 1rem; }
 .sw-opt { display: flex; align-items: flex-start; gap: .8rem; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;

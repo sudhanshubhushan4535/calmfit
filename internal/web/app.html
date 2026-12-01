@@ -28,6 +28,19 @@
   <div id="toast" role="status" hidden></div>
 
   <noscript>CalmFit needs JavaScript.</noscript>
+  <script>
+    // Update on open (inline: this page is always fetched fresh, the scripts come from the worker's
+    // cache). After a deploy the new worker takes over a moment after launch; reload once so the new
+    // version shows now, not on the next launch. Never mid-workout or in an unsaved routine edit.
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded || /^#\/(workout|routine\/)/.test(location.hash)) return;
+        reloaded = true;
+        location.reload();
+      });
+    }
+  </script>
   <script src="/static/pwa.js" defer></script>
   <script src="/static/sharecard.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
