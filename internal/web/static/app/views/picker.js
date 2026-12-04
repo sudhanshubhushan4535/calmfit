@@ -11,8 +11,7 @@ const label = s => s.replace('_', ' ');
 
 // openPicker opens the library. With onPick(item) it adds exercises (and stays open for more);
 // without it, tapping shows the how-to and history (browse mode). isAdded(id) marks picked items.
-// once: true picks a single exercise (a swap or an edit, D60): onPick(item, close) gets the closer.
-export function openPicker({ title = 'Exercise library', onPick, isAdded = () => false, once = false, addedNote = 'is already in this day.' } = {}) {
+export function openPicker({ title = 'Exercise library', onPick, isAdded = () => false } = {}) {
   const st = { q: '', group: '', equipment: '', items: [], next: 0, loading: false, seq: 0 };
   const list = el('ul', { class: 'pick-list' });
   const sentinel = el('div', { class: 'pick-more' });
@@ -44,8 +43,7 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
 
   function choose(it, li) {
     if (!onPick) return howToSheet(it);
-    if (isAdded(it.id)) return toast(`${it.name} ${addedNote}`);
-    if (once) return onPick(it, s.close);
+    if (isAdded(it.id)) return toast(`${it.name} is already in this day.`);
     onPick(it);
     li.replaceWith(itemRow(it));
     toast(`Added ${it.name}`);
@@ -86,7 +84,6 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
       try {
         const it = await api('POST', '/exercises', { name, muscle_group: st.group || null });
         toast(`Created "${it.name}" as your own exercise`);
-        if (once) return onPick(it, s.close);
         if (onPick) onPick(it);
         reload();
       } catch (e) { showError(e); ev.currentTarget.disabled = false; }

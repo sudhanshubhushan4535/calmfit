@@ -37,11 +37,6 @@ const MESSAGES = {
   workout_completed: 'This workout is already finished.',
   no_sets_logged: 'Log at least one set before finishing.',
   unauthorized: 'Please sign in again.',
-  exercise_already_in_workout: 'That exercise is already in this workout.',
-  sets_already_logged: 'Sets are already logged for this exercise. Edit them instead.',
-  exercise_not_found: "That exercise isn't available.",
-  workout_not_completed: 'Finish this workout first; then you can edit it.',
-  workout_not_found: 'This workout no longer exists.',
 };
 export function friendly(err) {
   if (err && MESSAGES[err.code]) return MESSAGES[err.code];
@@ -127,18 +122,11 @@ export function recordLine(r) {
     : `${r.weight_g ? kg(r.weight_g) + ' kg' : 'Bodyweight'}: ${r.reps} reps (best was ${r.prev_best.reps})`;
 }
 
-// shortDate turns "2026-11-26" into "Nov 26" (UTC arithmetic, no zone shift). Given the current
-// year, a date in another year keeps it ("Nov 22, 2025"), so history older than a year is unambiguous.
+// shortDate turns "2026-11-26" into "Nov 26" (UTC arithmetic, no zone shift).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export function shortDate(date, thisYear) {
-  const [y, m, d] = date.split('-').map(Number);
-  return `${MONTHS[m - 1]} ${d}` + (thisYear && y !== thisYear ? `, ${y}` : '');
-}
-
-// monthYear turns "2025-11-22" into "Nov '25", for axes whose dates cross a year boundary.
-export function monthYear(date) {
-  const [y, m] = date.split('-').map(Number);
-  return `${MONTHS[m - 1]} '${String(y).slice(2)}`;
+export function shortDate(date) {
+  const [, m, d] = date.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}`;
 }
 
 // setLabel formats one logged or target set; 0 kg reads as bodyweight.

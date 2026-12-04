@@ -143,7 +143,7 @@ test('rest timer is a deadline: counts down, adjusts, never negative', () => {
   assert.equal(timer.clock(5), '0:05');
 });
 
-import { estimateMinutes, plannedSets, duration, volume, weekLine, streakLine, recordLine, shortDate, monthYear, setLabel } from './static/app/format.js';
+import { estimateMinutes, plannedSets, duration, volume, weekLine, streakLine, recordLine, shortDate, setLabel } from './static/app/format.js';
 test('workout overview: planned sets and a simple duration estimate', () => {
   const exs = [{ planned_sets: 3, rest_s: 120 }, { planned_sets: 4, rest_s: 60 }];
   assert.equal(plannedSets(exs), 7);
@@ -169,9 +169,6 @@ test('completion copy, records and dates', () => {
   assert.equal(recordLine({ kind: 'heaviest', weight_g: 27500, reps: 6, prev_best: { weight_g: 25000, reps: 8 } }), 'Heaviest ever: 27.5 kg × 6 (was 25 kg)');
   assert.equal(recordLine({ kind: 'reps_at_weight', weight_g: 0, reps: 18, prev_best: { weight_g: 0, reps: 15 } }), 'Bodyweight: 18 reps (best was 15)');
   assert.equal(shortDate('2026-11-26'), 'Nov 26');
-  assert.equal(shortDate('2026-11-26', 2026), 'Nov 26');
-  assert.equal(shortDate('2025-11-22', 2026), 'Nov 22, 2025');
-  assert.equal(monthYear('2025-11-22'), "Nov '25");
   assert.equal(setLabel({ weight_g: 60000, reps: 12 }), '60 kg × 12');
   assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');
 });

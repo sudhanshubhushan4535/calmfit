@@ -12,7 +12,6 @@ import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
 import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
 import { rxLabel } from './overview.js';
-import { openPicker } from './picker.js';
 
 let st = null; // {app, wo, queue, drafts, flushing, finishArmed, rest, last}
 let tick = null;
@@ -225,25 +224,6 @@ function coldStart(ex) {
 
 const MODE = { auto: 'Auto progression', custom: 'Your sets × reps', manual: 'Your exercise' };
 
-// swapExercise replaces an exercise not started yet with any library (or new own) exercise, for
-// this workout only (D60): the routine keeps its exercise, and the sets go to the one performed.
-function swapExercise(ex) {
-  openPicker({
-    title: 'Swap ' + ex.name,
-    once: true,
-    addedNote: 'is already in this workout.',
-    isAdded: id => st.wo.exercises.some(e => e.id === id),
-    onPick: async (it, close) => {
-      try {
-        st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${encodeURIComponent(ex.id)}/swap`, { exercise_id: it.id });
-        close();
-        render();
-        toast(`Doing ${it.name} instead. Your routine is unchanged.`);
-      } catch (e) { showError(e); }
-    },
-  });
-}
-
 function lastLine(ex) {
   const span = el('span', { class: 'last-val' }, st.last.has(ex.id) ? st.last.get(ex.id) || 'First time' : '…');
   if (!st.last.has(ex.id)) {
@@ -274,13 +254,11 @@ function exerciseCard(ex, i) {
       el('div', { class: 'ex-title' },
         el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
         el('h2', {}, ex.name),
-        el('span', { class: 'mode-chip m-' + ex.mode }, MODE[ex.mode] || ''),
-        ex.planned_name ? el('span', { class: 'swap-note' }, icon('swap', 12), 'Instead of ' + ex.planned_name) : null),
+        el('span', { class: 'mode-chip m-' + ex.mode }, MODE[ex.mode] || '')),
       el('div', { class: 'ex-count' + (allDone ? ' done' : '') }, allDone ? icon('check', 18) : `${doneSets}/${n}`)),
     el('div', { class: 'ex-acts' },
       el('button', { type: 'button', class: 'act', onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) }, icon('history', 16), 'History'),
       el('button', { type: 'button', class: 'act', onclick: () => howToSheet(ex) }, icon('info', 16), 'How to'),
-      doneSets === 0 ? el('button', { type: 'button', class: 'act', onclick: () => swapExercise(ex) }, icon('swap', 16), 'Swap') : null,
       allDone ? null : el('button', { type: 'button', class: 'act', onclick: ev => busy(ev.currentTarget, async () => {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }

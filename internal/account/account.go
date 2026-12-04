@@ -133,7 +133,6 @@ var exportQueries = []struct {
 			'exercises', (SELECT coalesce(json_agg(json_build_object(
 					'exercise_id', we.exercise_id, 'position', we.position, 'plan', we.plan,
 					'prescription_sets', we.sets, 'reps_low', we.reps_low, 'reps_high', we.reps_high, 'rest_s', we.rest_s,
-					'planned_exercise_id', we.planned_exercise_id, 'added', we.added,
 					'sets', (SELECT coalesce(json_agg(json_build_object(
 							'set_number', s.set_number, 'weight_g', s.weight_g, 'reps', s.reps, 'logged_at', s.logged_at)
 						ORDER BY s.set_number), '[]')
