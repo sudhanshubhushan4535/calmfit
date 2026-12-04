@@ -131,7 +131,7 @@ function overviewTiles() {
   const o = st.ov;
   const compared = o.improved + o.held + o.lower;
   return el('div', { class: 'ptiles' },
-    tile(String(o.total_workouts), o.total_workouts === 1 ? 'workout' : 'workouts', o.first_date ? 'since ' + shortDate(o.first_date) : 'none yet', 'p-mint'),
+    tile(String(o.total_workouts), o.total_workouts === 1 ? 'workout' : 'workouts', o.first_date ? 'since ' + dated(o.first_date) : 'none yet', 'p-mint'),
     tile(volume(o.total_volume_g), 'total volume', 'weight × reps, all time', 'p-butter'),
     tile(compared ? `${o.improved} of ${compared}` : '–', 'lifts improved', compared ? `last ${o.window_weeks} weeks` : 'needs 2 sessions of a lift', 'p-lav'),
     tile(o.active_weeks ? `${o.weeks_trained} of ${o.active_weeks}` : '–', 'weeks trained', o.active_weeks ? `last ${o.active_weeks} week${o.active_weeks === 1 ? '' : 's'}` : 'none yet', 'p-sky'));
@@ -207,7 +207,7 @@ function exerciseList() {
       el('button', { type: 'button', class: 'pr-row', onclick: () => openExercise(r.exercise_id) },
         thumb({ id: r.exercise_id, name: r.name, muscle_group: r.muscle_group }, 40),
         el('div', { class: 'pr-main' }, el('div', { class: 'pr-name' }, r.name),
-          el('div', { class: 'muted tiny' }, `${r.sessions} session${r.sessions === 1 ? '' : 's'} · last ${shortDate(r.last_date)}`)),
+          el('div', { class: 'muted tiny' }, `${r.sessions} session${r.sessions === 1 ? '' : 's'} · last ${dated(r.last_date)}`)),
         el('div', { class: 'pr-val' }, setLabel(r)), icon('next', 16)))))
       : empty('trophy', 'No exercises yet', 'Finish a workout and every exercise you logged gets its own progress page.'),
     st.records.length && !list.length ? el('p', { class: 'muted small' }, 'No exercise matches.') : null);
@@ -227,7 +227,7 @@ function inRange(points) {
 // series maps sessions to the chosen metric. Bodyweight sessions only appear in the reps views.
 function series(d) {
   const pts = inRange(d.points);
-  const tipBase = p => [shortDate(p.date) + ' · ' + p.sets + ' set' + (p.sets === 1 ? '' : 's')];
+  const tipBase = p => [dated(p.date) + ' · ' + p.sets + ' set' + (p.sets === 1 ? '' : 's')];
   const best = d.records.best_set;
   if (!d.weighted || st.metric === 'reps' || st.metric === 'total') {
     if (st.metric === 'total') return pts.map(p => ({ date: p.date, value: p.total_reps, tip: [...tipBase(p), `${p.total_reps} reps in total`] }));
@@ -261,7 +261,7 @@ function compareCard(d) {
     return el('section', { class: 'card' }, el('div', { class: 'label section-label' }, 'Latest vs previous'),
       el('p', { class: 'muted small' }, 'One session so far. Your next one will be compared with it.'));
   }
-  const col = (title, p) => el('div', { class: 'cmp-col' }, el('div', { class: 'label' }, `${title} · ${shortDate(p.date)}`),
+  const col = (title, p) => el('div', { class: 'cmp-col' }, el('div', { class: 'label' }, `${title} · ${dated(p.date)}`),
     el('div', { class: 'cmp-big' }, setLabel(p.best_set)),
     el('div', { class: 'muted tiny' }, p.weighted ? `e1RM ${kgText(p.e1rm_kg)} · ${p.sets} sets` : `${p.total_reps} reps · ${p.sets} sets`));
   const verdict = !c.comparable ? 'Bodyweight and weighted sessions are different work, so these two are not compared.'
@@ -277,7 +277,7 @@ function compareCard(d) {
 function recordsCard(d) {
   const r = d.records;
   const rec = (label, val, date) => el('div', { class: 'rec-tile' }, el('div', { class: 'label' }, label),
-    el('div', { class: 'rec-val' }, val || '–'), el('div', { class: 'muted tiny' }, date ? shortDate(date) : 'No sets yet'));
+    el('div', { class: 'rec-val' }, val || '–'), el('div', { class: 'muted tiny' }, date ? dated(date) : 'No sets yet'));
   return el('section', { class: 'card' },
     el('div', { class: 'label section-label' }, icon('trophy', 14), 'Personal records'),
     el('div', { class: 'rec-grid' },
@@ -299,7 +299,7 @@ function exerciseDetail() {
     back,
     el('header', { class: 'ex-detail-head' }, thumb({ id: d.exercise_id, name: d.name, muscle_group: d.muscle_group, image: d.image }, 52),
       el('div', { class: 'pr-main' }, el('h2', {}, d.name),
-        el('div', { class: 'muted tiny' }, `${d.points.length} session${d.points.length === 1 ? '' : 's'}` + (d.points.length ? ` · since ${shortDate(d.points[0].date)}` : ''))),
+        el('div', { class: 'muted tiny' }, `${d.points.length} session${d.points.length === 1 ? '' : 's'}` + (d.points.length ? ` · since ${dated(d.points[0].date)}` : ''))),
       el('button', { type: 'button', class: 'act', onclick: () => historySheet({ id: d.exercise_id, name: d.name }) }, icon('history', 16), 'History')),
     d.points.length ? [
       compareCard(d),
@@ -369,6 +369,11 @@ export default async function progress(app) {
     st.tab = 'exercises';
   }
   render();
+}
+
+// dated is shortDate with the year added for dates outside the current year.
+function dated(date) {
+  return shortDate(date, Number(todayLocal().slice(0, 4)));
 }
 
 // todayLocal is today's date in the server's zone, for the chart ranges.

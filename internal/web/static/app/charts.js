@@ -1,5 +1,5 @@
 // The spec's 1-2 strength charts as inline SVG (no chart library). Colours come from CSS classes.
-import { kg, scale, shortDate } from './format.js';
+import { kg, monthYear, scale, shortDate } from './format.js';
 import { el } from './ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -123,7 +123,9 @@ export function lineChart(points, { label, fmt = String }) {
   const x = i => CP.l + 6 + (points.length === 1 ? (CW - CP.l - CP.r - 12) / 2 : i * (CW - CP.l - CP.r - 12) / (points.length - 1));
   const y = v => scale(v, lo, hi, CP.t, CH - CP.b);
   yAxis(svg, ticks, y, fmt);
-  const items = points.map(p => ({ xLabel: shortDate(p.date) }));
+  // Within one year, label days ("Nov 10"); across years, months with the year ("Nov '25").
+  const crossesYear = points[0].date.slice(0, 4) !== points.at(-1).date.slice(0, 4);
+  const items = points.map(p => ({ xLabel: crossesYear ? monthYear(p.date) : shortDate(p.date) }));
   xLabels(svg, items, x);
   if (points.length > 1) {
     const d = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');

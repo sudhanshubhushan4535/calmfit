@@ -127,11 +127,18 @@ export function recordLine(r) {
     : `${r.weight_g ? kg(r.weight_g) + ' kg' : 'Bodyweight'}: ${r.reps} reps (best was ${r.prev_best.reps})`;
 }
 
-// shortDate turns "2026-11-26" into "Nov 26" (UTC arithmetic, no zone shift).
+// shortDate turns "2026-11-26" into "Nov 26" (UTC arithmetic, no zone shift). Given the current
+// year, a date in another year keeps it ("Nov 22, 2025"), so history older than a year is unambiguous.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export function shortDate(date) {
-  const [, m, d] = date.split('-').map(Number);
-  return `${MONTHS[m - 1]} ${d}`;
+export function shortDate(date, thisYear) {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}` + (thisYear && y !== thisYear ? `, ${y}` : '');
+}
+
+// monthYear turns "2025-11-22" into "Nov '25", for axes whose dates cross a year boundary.
+export function monthYear(date) {
+  const [y, m] = date.split('-').map(Number);
+  return `${MONTHS[m - 1]} '${String(y).slice(2)}`;
 }
 
 // setLabel formats one logged or target set; 0 kg reads as bodyweight.
