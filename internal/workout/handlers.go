@@ -62,6 +62,10 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/later", requireUser(http.HandlerFunc(h.later)))
 	mux.Handle("POST /workouts/{id}/sets", requireUser(http.HandlerFunc(h.logSet)))
 	mux.Handle("POST /workouts/{id}/complete", requireUser(http.HandlerFunc(h.complete)))
+	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/swap", requireUser(http.HandlerFunc(h.swap)))
+	mux.Handle("GET /workouts/{id}", requireUser(http.HandlerFunc(h.get)))
+	mux.Handle("PUT /workouts/{id}", requireUser(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /workouts/{id}", requireUser(http.HandlerFunc(h.remove)))
 	mux.Handle("GET /review/weekly", requireUser(http.HandlerFunc(h.weeklyReview)))
 	mux.Handle("GET /progress/weekly", requireUser(http.HandlerFunc(h.weeklyProgress)))
 	mux.Handle("GET /progress/{exerciseID}", requireUser(http.HandlerFunc(h.exerciseProgress)))
@@ -107,6 +111,11 @@ type Exercise struct {
 	Sets             []LoggedSet       `json:"sets"`
 	// Remaining is the targets for the sets not yet logged (R10); empty once completed.
 	Remaining []progression.Target `json:"remaining"`
+	// PlannedID is the routine's exercise this one replaced (a swap, D60); nil when performed as
+	// planned or added. Sets always belong to ID, the exercise actually performed.
+	PlannedID   *string `json:"planned_exercise_id"`
+	PlannedName string  `json:"planned_name"` // "" unless swapped
+	Added       bool    `json:"added"`        // an extra exercise added to a finished workout
 }
 
 // Workout is a started or completed workout.

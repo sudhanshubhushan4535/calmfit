@@ -250,6 +250,23 @@ button:disabled { opacity: .45; cursor: default; }
 .mode-chip.m-custom { background: #e0ecff; color: #1d4ed8; }
 .mode-chip.m-manual { background: var(--card-2); color: var(--muted); }
 .ex-acts { display: flex; gap: .4rem; margin: .8rem 0 .5rem; overflow-x: auto; }
+.swap-note { display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 700; padding: .14rem .5rem; border-radius: 999px; background: var(--butter); color: var(--butter-ink); margin-left: .3rem; }
+/* Edit a finished workout (D60) */
+.ed-sub { display: flex; align-items: center; gap: .35rem; margin: .45rem 0 0; }
+.ed-card .ex-head { margin-bottom: .6rem; }
+.ed-card .swap-note { margin-left: 0; }
+.ed-acts { display: flex; gap: .35rem; }
+.ed-set { display: grid; grid-template-columns: 30px 1fr auto 1fr 44px; align-items: center; gap: .5rem; padding: .3rem 0; }
+.ed-field { display: flex; align-items: center; gap: .35rem; background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 0 .6rem; min-height: 46px; }
+.ed-field input { width: 100%; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); padding: .5rem 0; outline: none; }
+.ed-field:focus-within { border-color: var(--brand-2); }
+.ed-del { width: 40px; height: 40px; }
+.ed-cta { margin-top: .6rem; }
+.ed-danger { margin: 1.6rem 0 1rem; text-align: center; }
+.ed-danger .armed { background: var(--err); color: #fff; }
+.recent-edit { display: flex; justify-content: flex-end; padding: 0 0 .5rem 3.4rem; }
+.recent-ex-row .swap-note { display: flex; width: fit-content; margin: .2rem 0 0; border-radius: 8px; font-weight: 600; }
+
 .act { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); font-size: .85rem; font-weight: 700; flex: none; }
 .last-time { display: flex; align-items: center; gap: .45rem; font-size: .88rem; padding: .5rem .7rem; border-radius: 12px; background: var(--card-2); margin-bottom: .5rem; }
 .last-val { font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; text-align: right; }

@@ -994,3 +994,37 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** the landing page set a distinctive identity; the product should feel like the same thing
   from the first tap. If gym-floor glare makes dark mode missed, it comes back as an explicit
   setting, not an automatic switch.
+
+### D60. Exercise swaps and editable workout history
+- **Choice:**
+  - **One rule:** `workout_exercises.exercise_id` and every set always name the exercise actually
+    performed. Migration 00018 adds `planned_exercise_id` (the routine exercise a swap replaced)
+    and `added` (an extra done on top of the routine). Both are additive with NULL/false defaults,
+    so every existing row means "performed as planned". History, records, charts and the engine
+    read sets by exercise, so a swapped-out exercise is never counted as performed and its
+    replacement gets the progress.
+  - **Swap (open workout):** `POST /workouts/{id}/exercises/{exerciseID}/swap` replaces an exercise
+    with no logged sets by any library or own exercise (the picker's search and "Create …"). It
+    keeps the slot's place, rest and sets × reps. A built-in routine slot is CalmFit auto when the
+    new exercise has an engine config; otherwise the routine editor's default (3 × 8–12, bodyweight
+    3 × 10–15). Its plan comes from its own history, or the usual-weight question. Swapping back
+    clears the mark. Routines are never written. The workout keeps its routine and day, so
+    completing it advances the routine as usual.
+  - **Edit (finished workout):** `GET /workouts/{id}` and `PUT /workouts/{id}` replace the
+    workout's exercises and sets in one transaction. Each entry names the stored exercise it came
+    from (`from`), or none if added. The same exercise keeps its plan and prescription, with the
+    same set limits as live logging. A replaced or added exercise gets a straight-sets
+    prescription matching what was logged and no engine plan, so the engine never mistakes an
+    edit for one of its own sessions (R17). History, records and charts include it at once.
+    - Dates, routine and day never change.
+    - Kept sets keep their `logged_at`; new ones are stamped with the completion time.
+    - A workout must keep at least one set.
+  - **Delete:** `DELETE /workouts/{id}` removes a finished workout and its sets. It is meant for
+    duplicates and workouts logged by mistake. The routine's position doesn't move back.
+  - `/workouts/recent` takes `offset`, so Progress can page back to any workout. "Edit workout"
+    opens from there.
+- **Why:** a busy machine shouldn't need a throwaway routine, and history must match what was
+  really lifted. Storing the actual exercise in the existing column (not a new "actual" column)
+  means no query had to learn a new rule, and the previous release still runs on this schema.
+- **Known limits:** `weekly_stats` (worker-derived, not shown in the app) is written at completion
+  only, so it doesn't see later edits or deletes. The account export includes the new columns.

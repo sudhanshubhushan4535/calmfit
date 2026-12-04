@@ -302,9 +302,11 @@ type RecentWorkout struct {
 
 // RecentExercise is one exercise's sets in a recent workout.
 type RecentExercise struct {
-	ID   string        `json:"id"`
-	Name string        `json:"name"`
-	Sets []records.Set `json:"sets"`
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	PlannedName string        `json:"planned_name"` // the routine exercise it replaced; "" if none (D60)
+	Added       bool          `json:"added"`
+	Sets        []records.Set `json:"sets"`
 }
 
 func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
@@ -319,17 +321,28 @@ func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
+	offset := 0 // older pages, so every finished workout can be reached (and edited, D60)
+	if s := r.URL.Query().Get("offset"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "offset must be ≥ 0")
+			return
+		}
+		offset = n
+	}
 	rows, err := h.DB.Query(ctx, `
 		SELECT w.id::text, w.completed_at, w.started_at, coalesce(w.routine_name, pt.name, ''), w.day,
-		       e.id, e.name, array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
+		       e.id, e.name, coalesce(pe.name, ''), we.added,
+		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
 		FROM (SELECT * FROM workouts WHERE user_id = $1::uuid AND status = 'completed'
-		      ORDER BY completed_at DESC, started_at DESC LIMIT $2) w
+		      ORDER BY completed_at DESC, started_at DESC LIMIT $2 OFFSET $3) w
 		LEFT JOIN program_templates pt ON pt.id = w.template_id
 		JOIN workout_exercises we ON we.workout_id = w.id
 		JOIN exercises e ON e.id = we.exercise_id
+		LEFT JOIN exercises pe ON pe.id = we.planned_exercise_id
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = we.exercise_id
-		GROUP BY w.id, w.completed_at, w.started_at, w.routine_name, pt.name, w.day, e.id, e.name, we.position
-		ORDER BY w.completed_at DESC, w.started_at DESC, we.position`, uid, limit)
+		GROUP BY w.id, w.completed_at, w.started_at, w.routine_name, pt.name, w.day, e.id, e.name, pe.name, we.added, we.position
+		ORDER BY w.completed_at DESC, w.started_at DESC, we.position`, uid, limit, offset)
 	if err != nil {
 		httpx.InternalError(w, "recent: query", err)
 		return
@@ -341,7 +354,7 @@ func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
 		var done, started time.Time
 		var ex RecentExercise
 		var ws, rs []int
-		if err := rows.Scan(&rw.ID, &done, &started, &rw.RoutineName, &rw.Day, &ex.ID, &ex.Name, &ws, &rs); err != nil {
+		if err := rows.Scan(&rw.ID, &done, &started, &rw.RoutineName, &rw.Day, &ex.ID, &ex.Name, &ex.PlannedName, &ex.Added, &ws, &rs); err != nil {
 			httpx.InternalError(w, "recent: scan", err)
 			return
 		}

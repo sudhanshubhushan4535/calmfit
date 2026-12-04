@@ -266,8 +266,10 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT `+exerciseCols+`, we.plan, we.sets, we.reps_low, we.reps_high, we.rest_s
+		SELECT `+exerciseCols+`, we.plan, we.sets, we.reps_low, we.reps_high, we.rest_s,
+		       we.planned_exercise_id, pe.name, we.added
 		FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id
+		LEFT JOIN exercises pe ON pe.id = we.planned_exercise_id
 		WHERE we.workout_id = $1::uuid
 		ORDER BY we.position`, id)
 	if err != nil {
@@ -278,7 +280,9 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	for rows.Next() {
 		var plan *progression.Plan
 		var sets, low, high, rest *int
-		x, err := scanExercise(rows, &plan, &sets, &low, &high, &rest)
+		var plannedID, plannedName *string
+		var added bool
+		x, err := scanExercise(rows, &plan, &sets, &low, &high, &rest, &plannedID, &plannedName, &added)
 		if err != nil {
 			rows.Close()
 			return Workout{}, nil, fmt.Errorf("scan workout exercise: %w", err)
@@ -291,6 +295,10 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 		if err != nil {
 			rows.Close()
 			return Workout{}, nil, err
+		}
+		ex.PlannedID, ex.Added = plannedID, added
+		if plannedName != nil {
+			ex.PlannedName = *plannedName
 		}
 		infos[x.Cfg.ExerciseID] = sl
 		byID[x.Cfg.ExerciseID] = len(w.Exercises)

@@ -37,6 +37,11 @@ const MESSAGES = {
   workout_completed: 'This workout is already finished.',
   no_sets_logged: 'Log at least one set before finishing.',
   unauthorized: 'Please sign in again.',
+  exercise_already_in_workout: 'That exercise is already in this workout.',
+  sets_already_logged: 'Sets are already logged for this exercise. Edit them instead.',
+  exercise_not_found: "That exercise isn't available.",
+  workout_not_completed: 'Finish this workout first; then you can edit it.',
+  workout_not_found: 'This workout no longer exists.',
 };
 export function friendly(err) {
   if (err && MESSAGES[err.code]) return MESSAGES[err.code];

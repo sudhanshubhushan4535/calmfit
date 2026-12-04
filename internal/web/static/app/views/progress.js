@@ -8,6 +8,7 @@ import { setOneChart, weeksChart } from '../charts.js';
 import { icon } from '../icons.js';
 import { historySheet } from './sheets.js';
 
+const RECENT_PAGE = 10;
 let st = null; // {date, currentStart, review, weeks, week, lifts, lift, liftData, records, recent, card, openWorkout}
 
 function stat(value, label) {
@@ -123,8 +124,21 @@ function recentSection() {
           icon(open ? 'up' : 'down', 18)),
         open ? el('ul', { class: 'recent-ex' }, w.exercises.map(x => el('li', {},
           el('button', { type: 'button', class: 'recent-ex-row', onclick: () => historySheet({ id: x.id, name: x.name }) },
-            el('span', { class: 'pr-name' }, x.name), el('span', { class: 'muted small' }, x.sets.map(setLabel).join(' · ')), icon('next', 16))))) : null);
-    })) : empty('calendar', 'No workouts yet', 'Your finished workouts show up here.'));
+            el('span', { class: 'pr-name' }, x.name, x.planned_name ? el('span', { class: 'swap-note block' }, 'Instead of ' + x.planned_name) : x.added ? el('span', { class: 'swap-note block' }, 'Added') : null),
+            el('span', { class: 'muted small' }, x.sets.map(setLabel).join(' · ')), icon('next', 16))))) : null,
+        open ? el('div', { class: 'recent-edit' }, el('button', { type: 'button', class: 'act', onclick: () => st.app.go('edit', w.id) }, icon('edit', 16), 'Edit workout')) : null);
+    })) : empty('calendar', 'No workouts yet', 'Your finished workouts show up here.'),
+    st.recentMore ? el('button', { type: 'button', class: 'link', onclick: ev => busy(ev.currentTarget, loadMoreRecent) }, 'Show older workouts') : null);
+}
+
+// loadMoreRecent appends the next page of finished workouts, so every one can be opened and edited.
+async function loadMoreRecent() {
+  try {
+    const page = await api('GET', `/workouts/recent?limit=${RECENT_PAGE}&offset=${st.recent.length}`);
+    st.recent.push(...page.workouts);
+    st.recentMore = page.workouts.length === RECENT_PAGE;
+    render();
+  } catch (e) { showError(e); }
 }
 
 function render() {
@@ -166,7 +180,7 @@ export default async function progress(app) {
     api('GET', '/progress/weekly?weeks=8'),
     api('GET', '/week').catch(() => null),
     api('GET', '/records').catch(() => ({ records: [] })),
-    api('GET', '/workouts/recent?limit=10').catch(() => ({ workouts: [] })),
+    api('GET', `/workouts/recent?limit=${RECENT_PAGE}`).catch(() => ({ workouts: [] })),
   ]);
   // Lifts to chart: this week's movers first, then every trained exercise (most recent first).
   const lifts = [];
@@ -176,7 +190,7 @@ export default async function progress(app) {
   }
   st = { date: null, currentStart: review.week_start, // the server's current week (Asia/Kolkata)
     review, weeks: weekly.weeks, week, lifts, lift: lifts[0] && lifts[0].id, liftData: null, card: null,
-    records: recs.records, recent: recent.workouts, openWorkout: null, allRecords: false };
+    records: recs.records, recent: recent.workouts, recentMore: recent.workouts.length === RECENT_PAGE, openWorkout: null, allRecords: false, app };
   render();
   if (app.progressFocus === 'records') {
     app.progressFocus = null;
