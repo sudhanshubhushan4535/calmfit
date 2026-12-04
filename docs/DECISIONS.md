@@ -1028,3 +1028,36 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   means no query had to learn a new rule, and the previous release still runs on this schema.
 - **Known limits:** `weekly_stats` (worker-derived, not shown in the app) is written at completion
   only, so it doesn't see later edits or deletes. The account export includes the new columns.
+
+### D61. Progress dashboard: "am I getting stronger?"
+- **Choice:**
+  - **Computed on request, no new table:** like D56, both endpoints read completed workouts and
+    their logged sets. Nothing has to be kept in sync, so swaps, edits and deletes (D60) show up at
+    once. Sets are grouped by `workout_sets.exercise_id`, so a swapped-in exercise gets the
+    progress and the exercise it replaced gets none.
+  - **Overview:** `GET /progress/overview` returns lifetime totals (workouts, sets, volume, and
+    0 kg sets counted apart from volume), plus the last 12 Mon–Sun local weeks: workouts vs
+    `days_per_week`, sets and volume per week. "Weeks trained" counts only the weeks since the
+    first workout, so a new user's average isn't diluted. For each exercise with 2+ comparable
+    sessions in the window, it compares the first with the latest. Trends are sorted biggest gain
+    first and counted as improved / held / lower.
+  - **Exercise detail:** `GET /exercises/{id}/progress` (library or own exercise; others 404)
+    returns every completed session as a point: best set, top set, e1RM, volume, reps. It also
+    returns the records (heaviest, best set, most reps, each with a date) and the latest vs
+    previous session.
+  - **One strength measure:** the D58 Epley estimate, e1RM = weight × (1 + reps / 30). It is
+    labelled an estimate and is only used to compare sets across rep ranges. A session with any
+    weighted set is weighted, and its stray 0 kg sets can't win on reps. Bodyweight sessions are
+    compared by reps, and only with other bodyweight sessions: weighted vs bodyweight is marked
+    not comparable rather than shown as a jump. A change within ±`SameBandPct` is "same".
+  - The pure part (`internal/records/progress.go`) has no I/O and is unit-tested. The SQL part has
+    an integration test, including a swapped exercise.
+  - Progress shows weekly charts, the improved/held/lower counts and the trend list, and opens an
+    exercise's detail with its strength and volume charts.
+- **Why:** the landing page promises progress you can see. Deriving it from sets on every request
+  keeps one source of truth with D60's edits, and at pilot scale (≈ a few hundred sets per user
+  per quarter) the queries are small. The earlier `/progress/{exerciseID}` and `/progress/weekly`
+  stay for the previous release.
+- **Known limits:** one window (12 weeks), not user-selectable. The trend compares two sessions
+  (first vs latest), not a fitted line, so one off day at either end moves it. Volume ignores
+  bodyweight load.
