@@ -212,3 +212,12 @@ test('changeLine shows only weight changes from the engine summary', async () =>
   assert.equal(changeLine('Stalled 3 sessions: -5 kg on every set, then build back up'), 'Stalled 3 sessions: -5 kg on every set, then build back up');
   for (const s of ['Same weights: add a rep on each set', 'Hold: set 1 got 7, aim for 8', 'Start at 20 kg: the lightest option', 'First time: aim for 8–12 reps', '', undefined]) assert.equal(changeLine(s), null, s);
 });
+
+test('the pending queue keeps a set\'s measured rest', async () => {
+  const { Queue, memoryStorage } = await import('./static/app/pending.js');
+  const q = new Queue(memoryStorage(), 'w1');
+  q.add({ exercise_id: 'Squat', set_number: 2, weight_g: 60000, reps: 8, rest_s: 104 });
+  q.add({ exercise_id: 'Squat', set_number: 1, weight_g: 55000, reps: 10 });
+  assert.equal(q.get('Squat', 2).rest_s, 104);
+  assert.equal('rest_s' in q.get('Squat', 1), false); // an edit or set 1 sends none, so the saved rest stays
+});

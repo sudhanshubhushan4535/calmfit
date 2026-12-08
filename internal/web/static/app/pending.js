@@ -38,7 +38,9 @@ export class Queue {
   // add stores a set; a newer value for the same set replaces the older one.
   add(set) {
     const list = this.list().filter(s => !same(s, set));
-    list.push({ exercise_id: set.exercise_id, set_number: set.set_number, weight_g: set.weight_g, reps: set.reps });
+    const keep = { exercise_id: set.exercise_id, set_number: set.set_number, weight_g: set.weight_g, reps: set.reps };
+    if (set.rest_s != null) keep.rest_s = set.rest_s; // the measured rest travels with the set (D64)
+    list.push(keep);
     this.save(list);
   }
   remove(set) {
