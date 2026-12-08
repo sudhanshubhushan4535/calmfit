@@ -449,10 +449,10 @@ func TestFullEngineCycle(t *testing.T) {
 		{[]int{12, 10, 8}, progression.PhaseNormal, 62500, "+2.5 kg on sets 1, 2 and 3"},
 		// Bottom of every range -> same weights, one more rep (R6).
 		{[]int{10, 8, 6}, progression.PhaseNormal, 62500, "Same weights: add a rep on each set"},
-		// Set 1 at the top -> only set 1 goes up (R3, R5).
-		{[]int{12, 9, 7}, progression.PhaseNormal, 65000, "+2.5 kg on set 1"},
-		// Set 1 below its range once -> hold; the others add a rep (R6, R7).
-		{[]int{8, 8, 6}, progression.PhaseNormal, 65000, "Same weights: add a rep on each set"},
+		// Set 3 at the top -> set 3 goes up first; the sets climb from the back (R5, R9).
+		{[]int{11, 9, 8}, progression.PhaseNormal, 62500, "+2.5 kg on set 3"},
+		// Set 1 at the top but sets 2 and 3 not: set 1 waits so it's never heavier than set 2 (R9).
+		{[]int{12, 9, 6}, progression.PhaseNormal, 62500, "Same weights"},
 	}
 
 	var sessions []progression.Session

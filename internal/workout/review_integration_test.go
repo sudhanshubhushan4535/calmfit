@@ -49,7 +49,10 @@ func TestWeeklyReview(t *testing.T) {
 		WHERE workout_id = $1::uuid AND exercise_id = $2`, w6.ID, squat); err != nil {
 		t.Fatal(err)
 	}
+	// A full session: a short one would leave the stall counter alone (R12, D63).
 	e.mustLogSet(t, c, w6.ID, squat, 1, 60000, 11)
+	e.mustLogSet(t, c, w6.ID, squat, 2, 60000, 9)
+	e.mustLogSet(t, c, w6.ID, squat, 3, 60000, 7)
 	e.mustComplete(t, c, w6.ID)
 
 	get := func(query string) workout.WeeklyReview {
@@ -65,10 +68,10 @@ func TestWeeklyReview(t *testing.T) {
 	if r.WeekStart != config.WeekStart(today).Format(time.DateOnly) || r.Done != 3 || r.Planned != 3 {
 		t.Fatalf("this week: %+v", r)
 	}
-	// Incline went up by hand; the pulldown hit 12 (the top of its range) and went up a step (R5).
-	if len(r.WentUp) != 2 || r.WentUp[0].ExerciseID != inclinePress ||
-		r.WentUp[0].From != (review.Set{WeightG: 20000, Reps: 10}) || r.WentUp[0].To != (review.Set{WeightG: 22500, Reps: 8}) ||
-		r.WentUp[1].ExerciseID != pulldown {
+	// Incline went up by hand. The pulldown hit 12 on its only set, but sets 2 and 3 weren't done,
+	// so set 1 waits for them (R8, R9) and nothing else went up.
+	if len(r.WentUp) != 1 || r.WentUp[0].ExerciseID != inclinePress ||
+		r.WentUp[0].From != (review.Set{WeightG: 20000, Reps: 10}) || r.WentUp[0].To != (review.Set{WeightG: 22500, Reps: 8}) {
 		t.Fatalf("went up = %+v", r.WentUp)
 	}
 	if len(r.Stalled) != 1 || r.Stalled[0].ExerciseID != squat {

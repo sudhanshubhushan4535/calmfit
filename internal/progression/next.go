@@ -1,7 +1,9 @@
 package progression
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -80,12 +82,26 @@ func Next(cfg Config, history []Session, cold ColdStart) (Plan, error) {
 	if len(history) == 0 {
 		return r.coldStart(cold)
 	}
-	last := history[len(history)-1]
+	last := ordered(history[len(history)-1])
 	var prev *Session
 	if len(history) >= 2 {
-		prev = &history[len(history)-2]
+		p := ordered(history[len(history)-2])
+		prev = &p
 	}
 	return r.next(last, prev), nil
+}
+
+// ascending returns a copy of sets from lightest to heaviest; equal weights keep their logged order
+// (R3). A heavy first set followed by lighter ones is read as if the sets had climbed.
+func ascending(sets []Set) []Set {
+	out := slices.Clone(sets)
+	slices.SortStableFunc(out, func(a, b Set) int { return cmp.Compare(a.WeightG, b.WeightG) })
+	return out
+}
+
+func ordered(s Session) Session {
+	s.Done = ascending(s.Done)
+	return s
 }
 
 // ranges are each set's rep range (R1): top is the scheme's target, bottom is top − rep_step.
@@ -135,14 +151,17 @@ const (
 	outUp                     // top of the range: one step up (R5)
 	outFail                   // below the range: same weight (R7)
 	outDrop                   // below the range twice at the same weight: one step down (R7)
-	outNew                    // not logged last time: follows the set before it (R8)
+	outNew                    // not logged last time: same target again (R8)
 )
 
 // next applies R3–R14: each set's next weight comes from what was lifted on that set last time.
 func (r rules) next(last Session, prev *Session) Plan {
 	top, bottom := r.ranges()
 	noProgress := 0
-	if prev != nil && !progressed(last, *prev) {
+	switch {
+	case len(last.Done) < SetsPerExercise: // R12: a short session neither stalls nor resets
+		noProgress = last.Plan.NoProgress
+	case prev != nil && !progressed(last, *prev):
 		noProgress = last.Plan.NoProgress + 1
 	}
 
@@ -157,9 +176,6 @@ func (r rules) next(last Session, prev *Session) Plan {
 			if nw > w {
 				nw = w
 			}
-			if k > 0 && nw > sets[k-1].WeightG+r.step {
-				nw = sets[k-1].WeightG + r.step
-			}
 			sets[k] = Target{WeightG: nw, Reps: top[k], Why: "Reset: one step lighter, build back up"}
 		}
 		why := fmt.Sprintf("Stalled 3 sessions: -%s kg on every set, then build back up", kg(r.step))
@@ -167,9 +183,9 @@ func (r rules) next(last Session, prev *Session) Plan {
 	}
 
 	for k := range sets {
-		if k >= len(last.Done) { // R8: not logged last time
-			w := sets[k-1].WeightG
-			sets[k] = Target{WeightG: w, Reps: bottom[k], Why: fmt.Sprintf("Not done last time: same weight as set %d", k)}
+		if k >= len(last.Done) { // R8: not logged last time: repeat last time's target for this set
+			t := last.Plan.Sets[k]
+			sets[k] = Target{WeightG: t.WeightG, Reps: min(max(t.Reps, bottom[k]), top[k]), Why: "Not done last time: same target again"}
 			outs[k] = outNew
 			continue
 		}
@@ -194,12 +210,27 @@ func (r rules) next(last Session, prev *Session) Plan {
 				outs[k] = outFail
 			}
 		}
-		// R9: never more than one step above the set before it.
-		if k > 0 && t.WeightG > sets[k-1].WeightG+r.step {
-			t.WeightG = sets[k-1].WeightG + r.step
-			t.Why = fmt.Sprintf("At most one step (+%s kg) above set %d", kg(r.step), k)
-		}
 		sets[k] = t
+	}
+	// R9: the sets climb. A set that came out lighter than the one before it brings the earlier
+	// sets down to its weight; nothing is ever raised to make the shape.
+	for k := len(sets) - 1; k > 0; k-- {
+		if w := sets[k].WeightG; sets[k-1].WeightG > w {
+			j := k - 1
+			t := Target{WeightG: w, Reps: sets[j].Reps, Why: fmt.Sprintf("%s kg: set %d is never heavier than set %d", kg(w), k, k+1)}
+			if j < len(last.Done) { // reps from what was done on this set at this weight
+				switch got := last.Done[j]; {
+				case got.WeightG == w:
+					t.Reps = min(top[j], got.Reps+1)
+				case got.WeightG > w:
+					t.Reps = top[j]
+				}
+			}
+			sets[j] = t
+			if outs[j] == outUp {
+				outs[j] = outHold
+			}
+		}
 	}
 	return Plan{Phase: PhaseNormal, Sets: sets, Warmups: r.warmups(sets[0].WeightG), Summary: summarize(r, outs), NoProgress: noProgress}
 }
@@ -254,7 +285,7 @@ func setList(ks []int) string {
 }
 
 // progressed reports whether cur beat prev (R11): any set heavier than the same set last time with
-// none lighter, or the same weights and more total reps.
+// none lighter, or the same weights and more total reps, counting only sets logged in both.
 func progressed(cur, prev Session) bool {
 	heavier, lighter := false, false
 	n := min(len(cur.Done), len(prev.Done))
@@ -272,7 +303,7 @@ func progressed(cur, prev Session) bool {
 	if lighter && !heavier {
 		return false
 	}
-	return totalReps(cur.Done) > totalReps(prev.Done)
+	return totalReps(cur.Done[:n]) > totalReps(prev.Done[:n])
 }
 
 func totalReps(sets []Set) int {

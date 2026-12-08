@@ -45,6 +45,11 @@ func NextCustom(rx Prescription, stepG int, equipment string, last *LastSession,
 	if stepG < 0 {
 		return Plan{}, fmt.Errorf("%w: weight step must be ≥ 0", ErrConfig)
 	}
+	if last != nil { // R3: read the last session lightest set first
+		l := *last
+		l.Done = ascending(l.Done)
+		last = &l
+	}
 	lightest := 0
 	if stepG > 0 {
 		lightest = lightestFor(equipment, stepG)

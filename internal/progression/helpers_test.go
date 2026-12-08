@@ -92,14 +92,15 @@ func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 		if st.Reps < bottom[i] || st.Reps > top[i] {
 			t.Fatalf("set %d targets %d reps, outside its range %d–%d (R1): %+v", i+1, st.Reps, bottom[i], top[i], p.Sets)
 		}
-		if i > 0 && st.WeightG > p.Sets[i-1].WeightG+r.step {
-			t.Fatalf("set %d is more than one step above set %d (R9): %+v", i+1, i, p.Sets)
+		if i > 0 && st.WeightG < p.Sets[i-1].WeightG {
+			t.Fatalf("set %d is lighter than set %d: the sets must climb (R9): %+v", i+1, i, p.Sets)
 		}
 	}
 	if len(hist) > 0 {
-		last := hist[len(hist)-1]
-		for k, done := range last.Done {
-			if d := p.Sets[k].WeightG - done.WeightG; d > r.step || d < -r.step {
+		// R3: the logged sets are read lightest first. R14: never more than one step above what was
+		// lifted; lighter is allowed (R9 brings earlier sets down so the sets climb).
+		for k, done := range ascending(hist[len(hist)-1].Done) {
+			if d := p.Sets[k].WeightG - done.WeightG; d > r.step {
 				t.Fatalf("set %d moved %d g from the %d g lifted on it; max one step %d (R14)", k+1, d, done.WeightG, r.step)
 			}
 		}

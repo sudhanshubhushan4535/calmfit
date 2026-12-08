@@ -46,8 +46,8 @@ func TestScenario_DoubleProgressionClimb(t *testing.T) {
 		{want{weights: []float64{20, 20, 20}, reps: []int{12, 10, 8}}, reps(12, 10, 8)},
 		{want{weights: []float64{22.5, 22.5, 22.5}, reps: []int{10, 8, 6}}, reps(11, 9, 7)},
 		{want{weights: []float64{22.5, 22.5, 22.5}, reps: []int{12, 10, 8}}, reps(12, 9, 8)},
-		{want{weights: []float64{25, 22.5, 25}, reps: []int{10, 10, 6}}, reps(10, 10, 6)},
-		{want{weights: []float64{25, 25, 25}, reps: []int{11, 8, 7}}, nil},
+		{want{weights: []float64{22.5, 22.5, 25}, reps: []int{12, 10, 6}}, reps(12, 10, 7)}, // set 3 leads (R9)
+		{want{weights: []float64{25, 25, 25}, reps: []int{10, 8, 8}}, nil},
 	})
 }
 
@@ -55,9 +55,9 @@ func TestScenario_DoubleProgressionClimb(t *testing.T) {
 func TestScenario_RealIncline(t *testing.T) {
 	play(t, incline, usual(25), []turn{
 		{want{weights: []float64{25, 25, 25}}, lifted(s(25, 12))},
-		{want{weights: []float64{27.5, 27.5, 27.5}}, lifted(s(27.5, 10), s(27.5, 7), s(25, 10))},
-		{want{weights: []float64{27.5, 27.5, 27.5}, reps: []int{11, 8, 6}}, lifted(s(25, 12), s(27.5, 10), s(25, 5))},
-		{want{weights: []float64{27.5, 30, 25}, reps: []int{10, 8, 6}}, nil},
+		{want{weights: []float64{25, 25, 25}, reps: []int{12, 10, 8}}, lifted(s(27.5, 10), s(27.5, 7), s(25, 10))},
+		{want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 10, 8}}, lifted(s(25, 12), s(27.5, 10), s(25, 5))},
+		{want{weights: []float64{25, 25, 30}, reps: []int{12, 8, 6}}, nil},
 	})
 }
 

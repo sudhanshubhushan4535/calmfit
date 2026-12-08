@@ -59,13 +59,13 @@ func TestR3_PerSetAnchoring(t *testing.T) {
 	runRuleTable(t, []ruleCase{
 		{name: "incline press after 27.5×10 · 27.5×7 · 25×10", cfg: incline, cold: usual(25),
 			steps: steps(lifted(s(25, 12)), lifted(s(27.5, 10), s(27.5, 7), s(25, 10))),
-			want:  want{weights: []float64{27.5, 27.5, 27.5}, reps: []int{11, 8, 6}}},
+			want:  want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 10, 8}}},
 		{name: "incline press after 25×12 · 27.5×10 · 25×5", cfg: incline, cold: usual(25),
 			steps: steps(lifted(s(27.5, 10), s(27.5, 7), s(25, 10)), lifted(s(25, 12), s(27.5, 10), s(25, 5))),
-			want:  want{weights: []float64{27.5, 30, 25}, reps: []int{10, 8, 6}}},
-		{name: "a lighter back-off set stays lighter", cfg: squat, cold: usual(60),
+			want:  want{weights: []float64{25, 25, 30}, reps: []int{12, 8, 6}}},
+		{name: "a lighter last set is read as set 1", cfg: squat, cold: usual(60),
 			steps: steps(lifted(s(60, 11), s(60, 9), s(50, 7))),
-			want:  want{weights: []float64{60, 60, 50}, reps: []int{12, 10, 8}}},
+			want:  want{weights: []float64{50, 62.5, 62.5}, reps: []int{10, 8, 6}}},
 	})
 }
 
@@ -124,9 +124,9 @@ func TestR5_Increase(t *testing.T) {
 		{name: "only set 3 at the top", cfg: squat, cold: usual(60), steps: steps(reps(11, 9, 8)),
 			want: want{weights: []float64{60, 60, 62.5}, reps: []int{12, 10, 6}, why: "+2.5 kg on set 3"}},
 		{name: "above the top counts", cfg: lateral, cold: usual(5), steps: steps(reps(15, 9, 7)),
-			want: want{weights: []float64{7.5, 5, 5}, reps: []int{10, 10, 8}}},
+			want: want{weights: []float64{5, 5, 5}, reps: []int{12, 10, 8}}}, // set 1 waits: the sets climb (R9)
 		{name: "high-rep machine", cfg: calf, cold: usual(40), steps: steps(reps(18, 14, 12)),
-			want: want{weights: []float64{45, 40, 45}, reps: []int{15, 15, 9}}},
+			want: want{weights: []float64{40, 40, 45}, reps: []int{18, 15, 9}}},
 	})
 }
 
@@ -155,20 +155,37 @@ func TestR7_Failure(t *testing.T) {
 	})
 }
 
-// R8: a set not logged last time follows the set before it, aiming for the bottom of its range.
+// R8: a set not logged last time repeats last time's target for that set (R9 still caps it).
 func TestR8_MissingSet(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "only set 1 logged", cfg: incline, cold: usual(25), steps: steps(lifted(s(25, 12))),
-			want: want{weights: []float64{27.5, 27.5, 27.5}, reps: []int{10, 8, 6}}},
+		{name: "only set 1 logged: sets 2 and 3 keep their targets", cfg: incline, cold: usual(25), steps: steps(lifted(s(25, 12))),
+			want: want{weights: []float64{25, 25, 25}, reps: []int{12, 10, 8}}}, // set 1 waits for sets 2 and 3 (R9)
+		{name: "one heavy set doesn't move the sets not done", cfg: squat, cold: usual(60), steps: steps(steady, lifted(s(70, 8))),
+			want: want{weights: []float64{60, 60, 60}, reps: []int{12, 10, 8}}},
 	})
 }
 
-// R9: a set is never more than one step above the set before it.
+// R3: sets are read lightest first, so a heavy set 1 followed by lighter sets counts as climbing.
+func TestR3_Ordering(t *testing.T) {
+	runRuleTable(t, []ruleCase{
+		{name: "65 · 62.5 · 60 is read as 60 · 62.5 · 65", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(65, 8), s(62.5, 9), s(60, 11))),
+			want:  want{weights: []float64{60, 62.5, 67.5}, reps: []int{12, 10, 6}}},
+		{name: "same as logging them in order", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(60, 11), s(62.5, 9), s(65, 8))),
+			want:  want{weights: []float64{60, 62.5, 67.5}, reps: []int{12, 10, 6}}},
+	})
+}
+
+// R9: the sets climb: a set is never lighter than the set before it; earlier sets come down.
 func TestR9_Shape(t *testing.T) {
 	runRuleTable(t, []ruleCase{
-		{name: "set 3 heavy last time is capped one step above set 2", cfg: squat, cold: usual(60),
+		{name: "a heavier set 3 goes up on its own", cfg: squat, cold: usual(60),
 			steps: steps(lifted(s(50, 11), s(50, 9), s(55, 8))),
-			want:  want{weights: []float64{50, 50, 52.5}}},
+			want:  want{weights: []float64{50, 50, 57.5}, reps: []int{12, 10, 6}}},
+		{name: "set 2 waits for set 3", cfg: squat, cold: usual(60),
+			steps: steps(lifted(s(60, 11), s(60, 10), s(60, 7))),
+			want:  want{weights: []float64{60, 60, 60}, reps: []int{12, 10, 8}}},
 	})
 }
 
@@ -216,6 +233,7 @@ func TestR11_Progress(t *testing.T) {
 		{"same weights, same reps", ss(s(60, 10)), ss(s(60, 10)), false},
 		{"lighter", ss(s(57.5, 12)), ss(s(60, 10)), false},
 		{"mixed weights: total reps decide", ss(s(62.5, 8), s(57.5, 12)), ss(s(60, 10), s(60, 9)), true},
+		{"fewer sets: only sets done in both count", ss(s(60, 11)), ss(s(60, 10), s(60, 9), s(60, 7)), true},
 	}
 	for _, tt := range tests {
 		if got := progressed(tt.cur, tt.prev); got != tt.want {
@@ -232,6 +250,10 @@ func TestR12_Stall(t *testing.T) {
 			want: want{weights: []float64{60, 60, 60}}},
 		{name: "three: reset one step lighter", cfg: squat, cold: usual(60), steps: steps(same, same, same, same),
 			want: want{weights: []float64{57.5, 57.5, 57.5}, reps: []int{12, 10, 8}, stalled: true, why: "Stalled 3 sessions"}},
+		{name: "a short session neither stalls nor resets", cfg: squat, cold: usual(60), steps: steps(same, same, same, lifted(s(60, 10))),
+			want: want{weights: []float64{60, 60, 60}}},
+		{name: "the count carries on after it", cfg: squat, cold: usual(60), steps: steps(same, same, same, lifted(s(60, 10)), same),
+			want: want{weights: []float64{57.5, 57.5, 57.5}, stalled: true}},
 	})
 }
 
@@ -319,11 +341,11 @@ func TestR16_Why(t *testing.T) {
 	if got := kg(62500); got != "62.5" {
 		t.Errorf("kg = %q", got)
 	}
-	_, p := simulate(t, squat, usual(60), reps(8, 10, 7), reps(8, 10, 7))
-	if p.Summary != "-2.5 kg on set 1: under range twice; +2.5 kg on set 2: you hit the top of the range; same weight, one more rep on the rest" {
+	_, p := simulate(t, squat, usual(60), reps(8, 9, 8), reps(8, 9, 8))
+	if p.Summary != "-2.5 kg on set 1: under range twice; +2.5 kg on set 3: you hit the top of the range; same weight, one more rep on the rest" {
 		t.Errorf("summary = %q", p.Summary)
 	}
-	if p.Sets[0].Why != "-2.5 kg: under 10 reps two sessions in a row" || p.Sets[2].Why != "Same weight: 7 last time, aim for 8" {
+	if p.Sets[0].Why != "-2.5 kg: under 10 reps two sessions in a row" || p.Sets[1].Why != "Same weight: 9 last time, aim for 10" {
 		t.Errorf("per-set whys = %q / %q / %q", p.Sets[0].Why, p.Sets[1].Why, p.Sets[2].Why)
 	}
 }

@@ -1010,3 +1010,21 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   - Body weight isn't recorded anywhere in v1, so the dashboard doesn't show it.
 - **Why:** the earlier per-exercise dashboard (D61) was rolled back. This is one picture of
   "am I getting stronger?" across the program, honest about what it measures (strength, not muscle).
+
+### D63. Sets climb; short sessions don't distort the plan
+- **Choice:** three engine changes (docs/progression.md R3, R8, R9, R11, R12, R14):
+  - **Read lightest first (R3).** A logged session's sets are sorted by weight before the engine
+    reads them. Starting too heavy and dropping the weight is common; the weights are the truth, the
+    order isn't a plan. Custom slots (R18) do the same.
+  - **The sets climb (R9).** A set is never lighter than the set before it. A set that comes out
+    lighter brings the earlier sets down to its weight; nothing is raised to make the shape. Progress
+    leads from the last set. The old "at most one step above the set before" cap is gone: with
+    sorted sets, R14 (at most one step above what was lifted on that set) already bounds every jump.
+  - **Short sessions (R8, R11, R12).** A set not done repeats its own last target, so one heavy set on
+    a 1-set day can't raise the plan. Only sets done in both sessions are compared for progress, and
+    a short session neither counts towards a stall nor resets it.
+- **Why:** the pilot user asked for set 1 → 2 → 3 to always go up, and asked what happens on days
+  they do 1–2 sets, sometimes heavier. Before, 65×8 · 62.5×9 · 60×11 gave 65×10 · 62.5×10 · 62.5×6
+  (set 1 asked for reps it never got), and a single 70×8 set pulled every set to 70.
+- **Trade-off:** a set 1 that tops out waits until set 2 has caught up. It's conservative, but it
+  never prescribes a weight that wasn't earned.

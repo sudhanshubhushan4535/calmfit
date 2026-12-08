@@ -100,3 +100,16 @@ func TestR18ManualPlanNeverInvents(t *testing.T) {
 		t.Fatalf("with history: %v %v", w, r)
 	}
 }
+
+// R3 applies to custom slots too: a heavy first set followed by lighter ones starts from the lightest.
+func TestR18OrdersSetsLightestFirst(t *testing.T) {
+	rx := Prescription{Sets: 3, RepsLow: 8, RepsHigh: 12}
+	last := &LastSession{SameRx: true, Done: []Set{{WeightG: 30000, Reps: 8}, {WeightG: 25000, Reps: 10}, {WeightG: 25000, Reps: 9}}}
+	p, err := NextCustom(rx, 2500, "dumbbell", last, ColdStart{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, r := weightsReps(p); !eqInts(w, []int{25000, 25000, 25000}) || !eqInts(r, []int{11, 10, 9}) {
+		t.Fatalf("weights %v reps %v, want 25 kg × 11/10/9", w, r)
+	}
+}

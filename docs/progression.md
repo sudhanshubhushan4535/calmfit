@@ -37,12 +37,17 @@ never guesses one; a step ≤ 0 is a config error. The seed fills it with these 
 
 Any other equipment is an error. Internally, weights are **integer grams**.
 
-## R3. Each set progresses on its own (D58)
+## R3. Each set progresses on its own (D58), read lightest first (D63)
 A set's next weight comes from **what was actually lifted on that same set last session**, not
-from set 1 plus fixed jumps. Sets can sit at different weights (for example a lighter back-off set
-3), and each one moves by the rules below. This replaced the earlier "set 1 decides, sets ascend one
-step each" model, which prescribed weights the lifter had never done (27.5×10 · 27.5×7 · 25×10
-led to 27.5 / 30 / 32.5).
+from set 1 plus fixed jumps. This replaced the earlier "set 1 decides, sets ascend one step each"
+model, which prescribed weights the lifter had never done (27.5×10 · 27.5×7 · 25×10 led to
+27.5 / 30 / 32.5).
+
+Before a logged session is read, its sets are **put in order from lightest to heaviest** (equal
+weights keep the order they were logged in). Starting too heavy and dropping the weight on later
+sets is common; the weights are what was lifted, the order isn't a plan. So 65×8 · 62.5×9 · 60×11
+is read as 60×11 · 62.5×9 · 65×8 and gives 60×12 · 62.5×10 · 67.5×6. Custom slots (R18) do the
+same.
 
 ## R4. Warm-ups (suggested, not logged), compound exercises only
 - Two warm-ups at about 50% and 75% of set 1's weight, **2 reps each**.
@@ -66,11 +71,18 @@ Example: 60 × 10 · 60 × 8 · 60 × 6 → 60 × 11 · 60 × 9 · 60 × 7.
 - Below the bottom **two sessions in a row at the same weight** on that set: **one step down**,
   aiming for the bottom. Never below the lightest option (it holds there instead).
 
-## R8. A set not logged last time
-It takes the weight planned for the set before it and aims for the bottom of its own range.
+## R8. A set not logged last time (D63)
+It **repeats its own target from last time** (weight and reps, reps kept inside its range). A short
+session (1 or 2 sets) moves only the sets that were done, so one heavy set on a short day can't
+raise the sets that were skipped, and R9 then keeps the plan climbing. Example (squat, last full
+session 60×11 · 60×9 · 60×7): a short day of one set at 70×8 gives 60×12 · 60×10 · 60×8.
 
-## R9. Shape
-A set is never more than **one step above the set before it**. Lighter later sets are fine.
+## R9. Shape: the sets climb (D63)
+A set is **never lighter than the set before it**. If a set comes out lighter than the one before,
+the earlier sets come down to its weight (nothing is ever raised to make the shape); a set brought
+down to a weight it was done at aims for one more rep (up to the top of its range). So progress
+leads from the last set: set 3 can go up first, then set 2 and set 1 follow.
+Example: 60×11 · 60×10 · 60×7 → set 2 earned +2.5 kg but set 3 holds at 60, so 60×12 · 60×10 · 60×8.
 
 ## R10. In-session adjustment (all exercises)
 While the workout is open, after each logged set:
@@ -83,12 +95,14 @@ set 1 = 27.5 × 9 → set 2 becomes 27.5.
 ## R11. Progress
 A session **progressed** compared with the previous one on that exercise if some set is heavier
 than the same set last time and none is lighter, or the weights are the same and the total reps
-are higher. Mixed heavier/lighter sets are decided by total reps.
+are higher. Mixed heavier/lighter sets are decided by total reps. Only sets logged in **both**
+sessions are compared (D63), so a short session isn't "fewer reps".
 
 ## R12. Stall
 Three sessions in a row without progress (needs 4 sessions of history): `stalled = true`, and every
 set goes **one step lighter** (not below the lightest option) aiming for the top of its range, to
-build back up. The counter resets after any session that progressed.
+build back up. The counter resets after any session that progressed. A **short session** (fewer
+sets than prescribed) leaves the counter as it was: it neither counts as a stall nor resets it (D63).
 
 ## R13. Cold start (no history)
 The user gives their **usual weight**. It is rounded down to the step and raised to the lightest
@@ -96,7 +110,8 @@ option if needed. "Don't know" uses the lightest option. All three sets start at
 aiming for the top of each range (12/10/8); from the next session R3–R9 apply per set.
 
 ## R14. Safety
-- Each set's next weight is within **one step** of the weight actually lifted on that set.
+- Each set's next weight is at most **one step above** the weight actually lifted on that set
+  (sets read lightest first, R3). Lighter is always allowed (R7, R9, R12).
 - Within a session, sets rise by at most one step (R10).
 - **Logged weights are the truth.**
 
