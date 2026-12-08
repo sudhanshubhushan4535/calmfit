@@ -85,7 +85,8 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
       ev.currentTarget.disabled = true;
       try {
         const it = await api('POST', '/exercises', { name, muscle_group: st.group || null });
-        toast(`Created "${it.name}" as your own exercise`);
+        toast(it.existing ? `"${it.name}" ${it.own ? 'is already one of your exercises' : 'is in the library'}: using that one`
+          : `Created "${it.name}" as your own exercise`);
         if (once) { s.close(); return onPick(it); }
         if (onPick) onPick(it);
         reload();

@@ -286,4 +286,19 @@ func TestExerciseLibrarySearchAndPaging(t *testing.T) {
 		t.Fatalf("another user sees it: %+v", other.Items)
 	}
 	e.must(t, c, "POST", "/exercises", `{"name":""}`, http.StatusBadRequest)
+
+	// The same name again (any case) returns the user's own exercise; a library name returns the
+	// library one. Nothing new is created, so history isn't split across two ids (D64).
+	first := decode[library.Item](t, e.must(t, c, "POST", "/exercises", `{"name":"Zercher Carry Thing"}`, http.StatusOK))
+	again := decode[library.Item](t, e.must(t, c, "POST", "/exercises", `{"name":"zercher carry thing"}`, http.StatusOK))
+	if !first.Existing || !again.Existing || first.ID != again.ID || !again.Own {
+		t.Fatalf("same name twice: %+v / %+v", first, again)
+	}
+	if lib := decode[library.Item](t, e.must(t, c, "POST", "/exercises", `{"name":"barbell squat"}`, http.StatusOK)); lib.ID != "Barbell_Squat" || lib.Own || !lib.Existing {
+		t.Fatalf("library name: %+v", lib)
+	}
+	// Another user's own exercise with the same name is theirs alone: this one gets a new one.
+	if mine := decode[library.Item](t, e.must(t, o, "POST", "/exercises", `{"name":"Zercher Carry Thing"}`, http.StatusCreated)); mine.ID == first.ID || mine.Existing {
+		t.Fatalf("other user's create: %+v", mine)
+	}
 }

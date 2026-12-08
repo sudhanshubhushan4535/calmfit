@@ -78,6 +78,9 @@ type Item struct {
 	HasEngine    bool    `json:"has_engine"`
 	Own          bool    `json:"own"`
 	Image        *string `json:"image"` // first image, or null: the app draws a fallback
+	// Existing is set by POST /exercises when the name matched an exercise the user can already
+	// see (a library name or alias, or one of their own), which is returned instead of a new one.
+	Existing bool `json:"existing,omitempty"`
 }
 
 // Page is the response of GET /exercises.
@@ -150,7 +153,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 // create adds a user's own exercise. Only the name is required; it gets logging and history but no
-// automatic progression (R18), and is visible only to its owner.
+// automatic progression (R18), and is visible only to its owner: other users never see it, so two
+// users' names for one movement can't clash or leak. A name the user can already see is reused.
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
 	var body struct {
@@ -178,6 +182,27 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Equipment != nil && utf8.RuneCountInString(*body.Equipment) > 30 {
 		httpx.WriteError(w, http.StatusBadRequest, "equipment must be at most 30 characters")
+		return
+	}
+	// Same name (any case) as a library exercise or alias, or as one of the user's own: return that
+	// one, so the user doesn't split one exercise's history across two ids (D64). Library first.
+	var ex Item
+	err := h.DB.QueryRow(r.Context(), `
+		SELECT id, name, muscle_group, equipment, movement_type, default_rest_s, rep_scheme IS NOT NULL,
+		       owner_id IS NOT NULL, image_paths[1]
+		FROM exercises
+		WHERE (owner_id IS NULL OR owner_id = $1::uuid)
+		  AND (lower(name) = lower($2) OR (owner_id IS NULL AND EXISTS (SELECT 1 FROM unnest(aliases) a WHERE lower(a) = lower($2))))
+		ORDER BY owner_id IS NOT NULL, id
+		LIMIT 1`, uid, body.Name).Scan(&ex.ID, &ex.Name, &ex.MuscleGroup, &ex.Equipment, &ex.MovementType,
+		&ex.DefaultRestS, &ex.HasEngine, &ex.Own, &ex.Image)
+	switch {
+	case err == nil:
+		ex.Existing = true
+		httpx.WriteJSON(w, http.StatusOK, ex)
+		return
+	case !errors.Is(err, pgx.ErrNoRows):
+		httpx.InternalError(w, "exercise: find existing", err)
 		return
 	}
 	b := make([]byte, 8)
