@@ -115,11 +115,9 @@ export function streakLine(n) {
   return `${n} ${n === 1 ? 'week' : 'weeks'} in a row on target`;
 }
 
-// recordLine describes one new record: "Heaviest ever: 27.5 kg × 6 (was 25 kg)".
+// recordLine describes one new personal record (D66): "10 kg × 12 (was 12.5 kg × 2)".
 export function recordLine(r) {
-  return r.kind === 'heaviest'
-    ? `Heaviest ever: ${kg(r.weight_g)} kg × ${r.reps} (was ${kg(r.prev_best.weight_g)} kg)`
-    : `${r.weight_g ? kg(r.weight_g) + ' kg' : 'Bodyweight'}: ${r.reps} reps (best was ${r.prev_best.reps})`;
+  return `${setLabel(r)} (was ${setLabel(r.prev_best)})`;
 }
 
 // shortDate turns "2026-11-26" into "Nov 26" (UTC arithmetic, no zone shift).

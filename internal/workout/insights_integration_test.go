@@ -46,7 +46,7 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	if len(sum.Records) != 1 {
 		t.Fatalf("records: %+v", sum.Records)
 	}
-	if r := sum.Records[0]; r.Kind != records.KindHeaviest || r.WeightG != 27500 || r.Reps != 6 || r.PrevBest.WeightG != 25000 || r.ExerciseID != inclinePress {
+	if r := sum.Records[0]; r.Kind != records.KindBest || r.WeightG != 27500 || r.Reps != 6 || r.PrevBest.WeightG != 25000 || r.ExerciseID != inclinePress {
 		t.Fatalf("record: %+v", r)
 	}
 	// vs last time (D58): best set 25×8 (≈31.7) → 27.5×6 (33.0) is +4.2%, stronger.
@@ -68,11 +68,11 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	if got := h.Sessions[1].Sets; len(got) != 3 || got[2] != (records.Set{WeightG: 25000, Reps: 8}) {
 		t.Fatalf("real previous sets: %+v", got)
 	}
-	if h.Records.Heaviest == nil || h.Records.Heaviest.WeightG != 27500 || h.Records.MostReps.Reps != 13 {
+	if h.Records.Best == nil || h.Records.Best.WeightG != 27500 || h.Records.Heaviest.WeightG != 27500 || h.Records.MostReps.Reps != 13 {
 		t.Fatalf("history records: %+v", h.Records)
 	}
 	// An exercise never done has an empty history, not an error; a stranger's exercise is a 404.
-	if h := decode[workout.ExerciseHistory](t, e.must(t, c, "GET", "/exercises/Barbell_Squat/history", "", http.StatusOK)); len(h.Sessions) != 0 || h.Records.Heaviest != nil {
+	if h := decode[workout.ExerciseHistory](t, e.must(t, c, "GET", "/exercises/Barbell_Squat/history", "", http.StatusOK)); len(h.Sessions) != 0 || h.Records.Best != nil {
 		t.Fatalf("empty history: %+v", h)
 	}
 	e.must(t, c, "GET", "/exercises/Nope/history", "", http.StatusNotFound)

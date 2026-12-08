@@ -170,8 +170,8 @@ test('weekly target copy is forgiving', () => {
 });
 
 test('completion copy, records and dates', () => {
-  assert.equal(recordLine({ kind: 'heaviest', weight_g: 27500, reps: 6, prev_best: { weight_g: 25000, reps: 8 } }), 'Heaviest ever: 27.5 kg × 6 (was 25 kg)');
-  assert.equal(recordLine({ kind: 'reps_at_weight', weight_g: 0, reps: 18, prev_best: { weight_g: 0, reps: 15 } }), 'Bodyweight: 18 reps (best was 15)');
+  assert.equal(recordLine({ kind: 'best', weight_g: 10000, reps: 12, prev_best: { weight_g: 12500, reps: 2 } }), '10 kg × 12 (was 12.5 kg × 2)');
+  assert.equal(recordLine({ kind: 'best', weight_g: 0, reps: 18, prev_best: { weight_g: 0, reps: 15 } }), '18 reps (was 15 reps)');
   assert.equal(shortDate('2026-11-26'), 'Nov 26');
   assert.equal(setLabel({ weight_g: 60000, reps: 12 }), '60 kg × 12');
   assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');

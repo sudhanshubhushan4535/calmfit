@@ -29,6 +29,8 @@ type Best struct {
 
 // Records are an exercise's all-time bests.
 type Records struct {
+	// Best is the personal record (D66): the best set by BetterPR; nil for no sessions.
+	Best *Best `json:"best"`
 	// Heaviest is the heaviest weight lifted (most reps at it as the tie-break); nil for no sessions.
 	Heaviest *Best `json:"heaviest"`
 	// MostReps is the most reps in one set at any weight.
@@ -47,6 +49,10 @@ func Compute(sessions []Session) Records {
 				continue
 			}
 			b := Best{WeightG: set.WeightG, Reps: set.Reps, Date: s.Date}
+			if r.Best == nil || BetterPR(b, *r.Best) {
+				c := b
+				r.Best = &c
+			}
 			if cur, ok := byW[set.WeightG]; !ok || set.Reps > cur.Reps || (set.Reps == cur.Reps && s.Date < cur.Date) {
 				byW[set.WeightG] = b
 			}
@@ -76,46 +82,64 @@ func better(a, b Best) bool {
 	return a.Date < b.Date
 }
 
-// Kinds of new record.
-const (
-	KindHeaviest     = "heaviest"       // a weight never lifted before on this exercise
-	KindRepsAtWeight = "reps_at_weight" // more reps than ever at a weight lifted before
-)
+// MaxPRReps is the most reps a set may have for its estimated 1-rep max to count, as in the
+// strength index: past it the estimate is unreliable.
+const MaxPRReps = 20
+
+// prKey ranks a set for personal records: tier, then value. Tier 2 is a loaded set of at most
+// MaxPRReps reps, valued by estimated 1-rep max; tier 1 a loaded set with more reps, valued by reps;
+// tier 0 bodyweight, valued by reps.
+func prKey(s Set) (int, float64) {
+	switch {
+	case s.WeightG > 0 && s.Reps <= MaxPRReps:
+		return 2, Score(s)
+	case s.WeightG > 0:
+		return 1, float64(s.Reps)
+	default:
+		return 0, float64(s.Reps)
+	}
+}
+
+// BetterPR says whether a beats b as a personal record (D66): the higher tier, then the higher value,
+// then the heavier weight, then the earlier date (the record was set the first time).
+func BetterPR(a, b Best) bool {
+	ta, va := prKey(Set{WeightG: a.WeightG, Reps: a.Reps})
+	tb, vb := prKey(Set{WeightG: b.WeightG, Reps: b.Reps})
+	switch {
+	case ta != tb:
+		return ta > tb
+	case math.Abs(va-vb) > 1e-9:
+		return va > vb
+	case a.WeightG != b.WeightG:
+		return a.WeightG > b.WeightG
+	default:
+		return a.Date < b.Date
+	}
+}
+
+// KindBest is the one kind of new record (D66): a set that beats the exercise's personal record.
+const KindBest = "best"
 
 // New is a record set in the current session.
 type New struct {
 	Kind     string `json:"kind"`
 	WeightG  int    `json:"weight_g"`
 	Reps     int    `json:"reps"`
-	PrevBest *Set   `json:"prev_best"` // the previous best it beat: heaviest set, or best reps at this weight
+	PrevBest *Set   `json:"prev_best"` // the personal record it beat
 }
 
-// NewIn returns the records the current session set against every earlier session (at most one per
-// exercise: a new heaviest weight, else the heaviest weight with more reps than before). The first
-// ever session sets no records: there is nothing to beat.
+// NewIn returns the record the current session set against every earlier session: its best set, if
+// that beats the previous personal record (a tie is not a record). The first ever session sets no
+// records: there is nothing to beat.
 func NewIn(earlier []Session, current []Set) *New {
 	if len(earlier) == 0 || len(current) == 0 {
 		return nil
 	}
-	prev := Compute(earlier)
-	if prev.Heaviest == nil {
+	prev, cur := Compute(earlier).Best, Compute([]Session{{Date: "~", Sets: current}}).Best
+	if prev == nil || cur == nil || !BetterPR(*cur, Best{WeightG: prev.WeightG, Reps: prev.Reps, Date: "~"}) {
 		return nil
 	}
-	cur := Compute([]Session{{Sets: current}})
-	if h := cur.Heaviest; h != nil && h.WeightG > prev.Heaviest.WeightG {
-		return &New{Kind: KindHeaviest, WeightG: h.WeightG, Reps: h.Reps,
-			PrevBest: &Set{WeightG: prev.Heaviest.WeightG, Reps: prev.Heaviest.Reps}}
-	}
-	prevAt := map[int]int{}
-	for _, b := range prev.ByWeight {
-		prevAt[b.WeightG] = b.Reps
-	}
-	for _, b := range cur.ByWeight { // heaviest first
-		if p, ok := prevAt[b.WeightG]; ok && b.Reps > p {
-			return &New{Kind: KindRepsAtWeight, WeightG: b.WeightG, Reps: b.Reps, PrevBest: &Set{WeightG: b.WeightG, Reps: p}}
-		}
-	}
-	return nil
+	return &New{Kind: KindBest, WeightG: cur.WeightG, Reps: cur.Reps, PrevBest: &Set{WeightG: prev.WeightG, Reps: prev.Reps}}
 }
 
 // Week is one Mon–Sun week's completed workouts against the target.

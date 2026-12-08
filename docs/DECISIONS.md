@@ -1048,3 +1048,26 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   chart and the story-card maker are removed from the screen. Their endpoints stay.
 - **Why:** the pilot user's requests from training: busy machines, days to skip, a timer that
   doesn't take over the screen, and a Progress tab with less on it.
+
+### D65. The Progress tab is the strength dashboard; one control per job
+- **Choice:** Progress opens the strength dashboard (D62) directly. Under it, two tiles open sheets:
+  **Personal records** and **Workout history**. History is one card per workout (date, day, and
+  each exercise's sets), newest first, swiped sideways. The weekly target left Progress; it's on Home.
+  `#/dashboard` stays as an alias.
+- **Duplicates removed:** exercise card **How to** (the photo opens it) and **History** (the
+  "Last time" row opens it, and now also holds the "vs last time" chip); the "Auto progression" label
+  (only a user's own exercise is labelled); the workout header %; Home's "Today's step" line (the hero
+  says it) and quick-action row (each repeated a tab or the hero's routine pill). Home's Last workout
+  tile opens the history cards. The rest time moved into the sticky header clock ("Rest 1:22")
+  instead of a floating pill that could cover the log button.
+- **Why:** the pilot user asked for fewer repeats and for Progress to be the graph they share.
+
+### D66. A personal record is the best set by estimated 1-rep max
+- **Choice:** one PR per exercise: the set with the highest estimated 1RM (Epley, as D58/D62),
+  shown as the real set ("10 kg × 12"). Sets over 20 reps don't count (as the strength index) unless
+  there is nothing else, then most reps; bodyweight is most reps. Ties: heavier, then earlier.
+  `records.BetterPR` is the one rule for `GET /records`, the history sheet and the after-workout
+  "New PR" (which replaces the heaviest / reps-at-weight kinds of D-records). The list is ordered by
+  when the PR was set, with NEW for the last 7 days.
+- **Why:** "heaviest weight" crowned 12.5 kg × 2 over 10 kg × 12. One rule that matches the strength
+  graph is easier to trust than several record kinds.

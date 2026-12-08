@@ -10,7 +10,6 @@ import today from './views/today.js';
 import workout from './views/workout.js';
 import next from './views/next.js';
 import plate from './views/plate.js';
-import progress from './views/progress.js';
 import account from './views/account.js';
 import routines from './views/routines.js';
 import routineEdit from './views/routine.js';
@@ -22,7 +21,7 @@ const FULL = new Set(['signin', 'onboarding', 'workout', 'next', 'overview', 'ro
 // Which tab a non-tab route belongs to.
 const TAB_OF = { overview: 'routines', routine: 'routines', account: 'today', dashboard: 'progress' };
 
-export const views = { signin, onboarding, today, workout, next, plate, progress, account, routines, routine: routineEdit, overview, dashboard };
+export const views = { signin, onboarding, today, workout, next, plate, progress: dashboard, account, routines, routine: routineEdit, overview, dashboard };
 
 export const app = {
   me: null,

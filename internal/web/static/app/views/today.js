@@ -1,5 +1,6 @@
 // Home: greeting, the next workout (the one obvious action), the weekly target with its forgiving
-// streak, the last workout, today's plate and a few quick actions.
+// streak, the last workout (opens the history cards) and today's plate. D65 dropped the quick-action
+// row: every shortcut repeated a tab or the routine button on the workout card.
 import { api } from '../api.js';
 import { el, screen, ring, toast, showError, busy } from '../ui.js';
 import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume } from '../format.js';
@@ -19,11 +20,8 @@ function today() {
 
 function header(app, next) {
   const initial = ((app.me.name || app.me.email || '?')[0] || '?').toUpperCase();
-  const day = dayName(next.day);
   return el('header', { class: 'home-head' },
-    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me)),
-      el('p', { class: 'today-line' }, el('span', { class: 'today-dot', 'aria-hidden': 'true' }),
-        next.in_progress_workout_id ? ['Today: finish your ', el('b', {}, day), ' workout'] : ['Today\'s step: ', el('b', {}, day)])),
+    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me))),
     el('a', { class: 'avatar', href: '#/account', 'aria-label': 'Profile and settings' }, initial));
 }
 
@@ -84,12 +82,13 @@ function weekCard(w) {
       el('div', { class: 'streak' + (w.streak ? ' on' : '') }, icon('flame', 16), streakLine(w.streak))));
 }
 
-function lastCard(last) {
+function lastCard(app, last) {
   if (!last) {
     return el('div', { class: 'card tile-card p-peach' }, el('div', { class: 'label' }, 'Last workout'),
       el('div', { class: 'tile-big' }, 'None yet'), el('div', { class: 'muted tiny' }, 'Your first one is ready'));
   }
-  return el('a', { class: 'card tile-card p-peach', href: '#/progress' },
+  // Tapping opens the workout history cards (D65), newest first: this workout is the first card.
+  return el('a', { class: 'card tile-card p-peach', href: '#/progress', onclick: () => { app.progressFocus = 'history'; } },
     el('div', { class: 'label' }, 'Last workout'),
     el('div', { class: 'tile-big' }, dayName(last.day)),
     el('div', { class: 'muted tiny' }, `${shortDate(last.date)} · ${last.sets} sets · ${volume(last.volume_g)}`));
@@ -103,15 +102,6 @@ function plateCard(plate) {
     el('div', { class: 'muted tiny' }, plate && plate.streak ? `${plate.streak} good day${plate.streak === 1 ? '' : 's'} in a row` : 'Protein + fiber, no counting'));
 }
 
-function quick(app) {
-  const q = (ic, label, onclick) => el('button', { type: 'button', class: 'quick', onclick }, el('span', { class: 'quick-ico' }, icon(ic, 20)), label);
-  return el('section', { class: 'quick-row' },
-    q('swap', 'Switch routine', () => openSwitcher(app)),
-    q('history', 'History', () => app.go('progress')),
-    q('trophy', 'Records', () => { app.progressFocus = 'records'; app.go('progress'); }),
-    q('book', 'Protein guide', () => { location.href = '/guide/protein'; }));
-}
-
 export default async function home(app) {
   const [next, week, plate, recent] = await Promise.all([
     api('GET', '/workouts/next'),
@@ -123,6 +113,5 @@ export default async function home(app) {
     header(app, next),
     hero(app, next),
     weekCard(week),
-    el('div', { class: 'tile-grid' }, lastCard(recent.workouts[0]), plateCard(plate)),
-    quick(app));
+    el('div', { class: 'tile-grid' }, lastCard(app, recent.workouts[0]), plateCard(plate)));
 }

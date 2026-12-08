@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
@@ -378,41 +379,72 @@ type ExerciseRecord struct {
 
 func (h *Handler) allRecords(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
-	// Heaviest set per exercise (most reps at it, earliest first), plus when it was last trained.
+	// Every completed set, folded per exercise with records.BetterPR (D66) so the list, the history
+	// sheet and the after-workout PR all use one rule. Most recently set record first.
 	rows, err := h.DB.Query(r.Context(), `
-		WITH sets AS (
-			SELECT s.exercise_id, s.weight_g, s.reps, w.completed_at, w.id AS workout_id
-			FROM workouts w JOIN workout_sets s ON s.workout_id = w.id
-			WHERE w.user_id = $1::uuid AND w.status = 'completed'
-		), best AS (
-			SELECT DISTINCT ON (exercise_id) exercise_id, weight_g, reps, completed_at
-			FROM sets ORDER BY exercise_id, weight_g DESC, reps DESC, completed_at
-		), last AS (
-			SELECT exercise_id, max(completed_at) AS last_at, count(DISTINCT workout_id) AS n FROM sets GROUP BY exercise_id
-		)
-		SELECT b.exercise_id, e.name, coalesce(e.muscle_group, ''), b.weight_g, b.reps, b.completed_at, l.last_at, l.n
-		FROM best b JOIN last l USING (exercise_id) JOIN exercises e ON e.id = b.exercise_id
-		ORDER BY l.last_at DESC, e.name`, uid)
+		SELECT s.exercise_id, e.name, coalesce(e.muscle_group, ''), s.weight_g, s.reps, w.completed_at, w.id::text
+		FROM workouts w JOIN workout_sets s ON s.workout_id = w.id JOIN exercises e ON e.id = s.exercise_id
+		WHERE w.user_id = $1::uuid AND w.status = 'completed'
+		ORDER BY w.completed_at`, uid)
 	if err != nil {
 		httpx.InternalError(w, "records: query", err)
 		return
 	}
 	defer rows.Close()
-	out := []ExerciseRecord{}
+	type acc struct {
+		er       ExerciseRecord
+		at, last time.Time
+		seen     map[string]bool
+	}
+	by := map[string]*acc{}
 	for rows.Next() {
-		var er ExerciseRecord
-		var at, last time.Time
-		if err := rows.Scan(&er.ExerciseID, &er.Name, &er.MuscleGroup, &er.WeightG, &er.Reps, &at, &last, &er.Sessions); err != nil {
+		var id, name, muscle, wid string
+		var set records.Set
+		var at time.Time
+		if err := rows.Scan(&id, &name, &muscle, &set.WeightG, &set.Reps, &at, &wid); err != nil {
 			httpx.InternalError(w, "records: scan", err)
 			return
 		}
-		er.Date = at.In(h.Cfg.Location).Format(time.DateOnly)
-		er.LastDate = last.In(h.Cfg.Location).Format(time.DateOnly)
-		out = append(out, er)
+		a := by[id]
+		if a == nil {
+			a = &acc{er: ExerciseRecord{ExerciseID: id, Name: name, MuscleGroup: muscle}, seen: map[string]bool{}}
+			by[id] = a
+		}
+		if !a.seen[wid] {
+			a.seen[wid] = true
+			a.er.Sessions++
+		}
+		a.last = at
+		if set.Reps <= 0 {
+			continue
+		}
+		// Rows come oldest first, so a tie keeps the earlier set; the date field only orders here.
+		cand := records.Best{WeightG: set.WeightG, Reps: set.Reps, Date: "1"}
+		if a.at.IsZero() || records.BetterPR(cand, records.Best{WeightG: a.er.WeightG, Reps: a.er.Reps, Date: "0"}) {
+			a.er.WeightG, a.er.Reps, a.at = set.WeightG, set.Reps, at
+		}
 	}
 	if err := rows.Err(); err != nil {
 		httpx.InternalError(w, "records: rows", err)
 		return
+	}
+	list := make([]*acc, 0, len(by))
+	for _, a := range by {
+		if !a.at.IsZero() {
+			a.er.Date = a.at.In(h.Cfg.Location).Format(time.DateOnly)
+			a.er.LastDate = a.last.In(h.Cfg.Location).Format(time.DateOnly)
+			list = append(list, a)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if !list[i].at.Equal(list[j].at) {
+			return list[i].at.After(list[j].at)
+		}
+		return list[i].er.Name < list[j].er.Name
+	})
+	out := make([]ExerciseRecord, len(list))
+	for i, a := range list {
+		out[i] = a.er
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"records": out})
 }

@@ -68,7 +68,7 @@ export function historySheet(ex, today) {
         el('div', {}, el('div', { class: 'label' }, 'Last time · ' + shortDate(h.sessions[0].date)),
           el('div', { class: 'cmp-sets muted' }, h.sessions[0].sets.map(setLabel).join(' · ')))) : null,
       el('div', { class: 'rec-row' },
-        recordTile('Heaviest', r.heaviest),
+        recordTile('Personal record', r.best),
         recordTile('Most reps', r.most_reps),
         el('div', { class: 'rec-tile' }, el('div', { class: 'label' }, 'Sessions'),
           el('div', { class: 'rec-val' }, String(h.sessions.length) + (h.sessions.length >= 30 ? '+' : '')),

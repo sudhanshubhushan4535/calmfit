@@ -42,7 +42,7 @@ export default async function next(app) {
         stat('Sets', `${s.sets_done}/${s.sets_planned}`),
         stat('Volume', volume(s.volume_g || 0)))),
     sum.records && sum.records.length ? el('section', { class: 'card' },
-      el('div', { class: 'label section-label' }, icon('trophy', 14), 'New records'),
+      el('div', { class: 'label section-label' }, icon('trophy', 14), sum.records.length === 1 ? 'New PR' : 'New PRs'),
       el('ul', { class: 'records' }, sum.records.map(r => el('li', { class: 'record' },
         el('span', { class: 'record-ico' }, icon('trophy', 18)),
         el('div', {}, el('div', { class: 'rec-name' }, r.name), el('div', { class: 'muted small' }, recordLine(r))))))) : null,

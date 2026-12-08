@@ -1,4 +1,4 @@
-// Progress dashboard (D62): one screen to screenshot. Workouts in the chosen range, the Push / Pull /
+// Progress dashboard (D62; the Progress tab since D65): one screen to screenshot. Workouts in the chosen range, the Push / Pull /
 // Legs strength index (estimated 1RM, 100 = each exercise's first session; computed on the server
 // over all history, so the baseline never moves with the range) and where each line ends.
 import { api } from '../api.js';
@@ -6,6 +6,7 @@ import { el, screen, toast } from '../ui.js';
 import { shiftDate } from '../format.js';
 import { strengthChart } from '../charts.js';
 import { icon } from '../icons.js';
+import { recordsSheet, workoutsSheet } from './logbook.js';
 
 const RANGES = [['30d', '30 Days', 30], ['3m', '3 Months', 91], ['6m', '6 Months', 182], ['1y', '1 Year', 365], ['custom', 'Custom']];
 const GROUPS = [['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs']];
@@ -41,7 +42,8 @@ function tile(g, name, all, pts) {
 }
 
 function render() {
-  if (!st || document.body.dataset.route !== 'dashboard') return;
+  if (!st || !['progress', 'dashboard'].includes(document.body.dataset.route)) return;
+  const tab = document.body.dataset.route === 'progress';
   const { data, from, to } = st;
   const inRange = d => d >= from && d <= to;
   const workouts = data.workouts.filter(inRange).length;
@@ -56,7 +58,8 @@ function render() {
 
   screen(
     el('header', { class: 'dash-head' },
-      el('button', { type: 'button', class: 'icon-btn dash-ctl', 'aria-label': 'back to progress', onclick: () => history.length > 1 ? history.back() : location.hash = '#/progress' }, icon('back', 20)),
+      tab ? el('span', { class: 'icon-btn dash-ctl dash-spacer', 'aria-hidden': 'true' })
+        : el('button', { type: 'button', class: 'icon-btn dash-ctl', 'aria-label': 'back', onclick: () => history.length > 1 ? history.back() : location.hash = '#/progress' }, icon('back', 20)),
       el('div', { class: 'dash-title' }, el('div', { class: 'eyebrow' }, 'CalmFit · Progress'), el('h1', {}, 'Strength'), el('div', { class: 'muted small' }, rangeLine(from, to))),
       el('button', { type: 'button', class: 'icon-btn dash-ctl', 'aria-label': 'clean view for a screenshot', onclick: shotMode }, icon('layers', 20))),
     el('div', { class: 'chips dash-ctl' }, RANGES.map(([k, label]) => el('button', { type: 'button', class: 'chip' + (st.range === k ? ' on' : ''),
@@ -68,7 +71,10 @@ function render() {
       anyPoints ? strengthChart(lines, from, to, fmt)
         : el('p', { class: 'muted small dash-empty' }, 'No Push, Pull or Legs sessions in this range yet.'),
       el('div', { class: 'ppl' }, GROUPS.map(([g, name]) => tile(g, name, data.series[g] || [], lines[g])))),
-    el('p', { class: 'muted tiny dash-note' }, '100 = each exercise’s first session. Estimated 1-rep max: strength, not muscle size.'));
+    el('p', { class: 'muted tiny dash-note' }, '100 = each exercise’s first session. Estimated 1-rep max: strength, not muscle size.'),
+    el('div', { class: 'dash-tiles dash-ctl' },
+      el('button', { type: 'button', class: 'card dash-tile', onclick: () => recordsSheet() }, icon('trophy', 20), el('span', {}, 'Personal records'), icon('next', 16)),
+      el('button', { type: 'button', class: 'card dash-tile', onclick: () => workoutsSheet() }, icon('history', 20), el('span', {}, 'Workout history'), icon('next', 16))));
 }
 
 // shotMode hides the controls for a clean screenshot; any tap brings them back.
@@ -87,9 +93,15 @@ function shotMode(ev) {
   }, 0);
 }
 
-export default async function dashboard() {
+// The Progress tab (#/progress) and the full-screen #/dashboard are the same view (D65). Home's
+// History and Records shortcuts land here and open their sheet.
+export default async function dashboard(app) {
   const today = localToday();
   const data = await api('GET', '/progress/strength');
-  st = { data, today, range: '30d', from: shiftDate(today, -29), to: today };
+  st = { data, today, range: st ? st.range : '30d', from: st ? st.from : shiftDate(today, -29), to: st ? st.to : today };
   render();
+  const focus = app && app.progressFocus;
+  if (app) app.progressFocus = null;
+  if (focus === 'records') recordsSheet();
+  if (focus === 'history') workoutsSheet();
 }

@@ -25,7 +25,11 @@ func TestCompute(t *testing.T) {
 			t.Fatalf("by weight[%d] = %+v, want %+v", i, r.ByWeight[i], want[i])
 		}
 	}
-	if e := Compute(nil); e.Heaviest != nil || e.MostReps != nil || len(e.ByWeight) != 0 {
+	// Best set by estimated 1RM: 60×13 ≈ 86.0 beats 62.5×10 ≈ 83.3 and the heaviest, 65×8 ≈ 82.3.
+	if r.Best == nil || *r.Best != (Best{60000, 13, "2026-11-26"}) {
+		t.Fatalf("best: %+v", r.Best)
+	}
+	if e := Compute(nil); e.Best != nil || e.Heaviest != nil || e.MostReps != nil || len(e.ByWeight) != 0 {
 		t.Fatalf("empty: %+v", e)
 	}
 	// A tie keeps the earliest date (the record was set then).
@@ -35,8 +39,30 @@ func TestCompute(t *testing.T) {
 	}
 }
 
+func TestBetterPR(t *testing.T) {
+	b := func(w, r int, d string) Best { return Best{w, r, d} }
+	cases := []struct {
+		name string
+		a, b Best
+		want bool
+	}{
+		{"more estimated 1RM wins over heavier", b(10000, 12, "2"), b(12500, 2, "1"), true},    // 14.0 vs 13.3
+		{"heavier with 30 reps loses to 20 reps", b(60000, 30, "1"), b(40000, 20, "1"), false}, // over 20 drops a tier
+		{"equal set: earlier wins", b(50000, 10, "1"), b(50000, 10, "2"), true},
+		{"over 20 reps never beats a counted set", b(60000, 40, "1"), b(20000, 5, "1"), false},
+		{"over 20 reps only: most reps", b(20000, 30, "1"), b(25000, 25, "1"), true},
+		{"bodyweight: most reps", b(0, 18, "1"), b(0, 15, "1"), true},
+		{"loaded beats bodyweight", b(5000, 5, "1"), b(0, 30, "1"), true},
+	}
+	for _, c := range cases {
+		if got := BetterPR(c.a, c.b); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}
+
 func TestNewIn(t *testing.T) {
-	earlier := []Session{{Date: "2026-11-20", Sets: []Set{s(60000, 12), s(62500, 10)}}}
+	earlier := []Session{{Date: "2026-11-20", Sets: []Set{s(60000, 12), s(62500, 10)}}} // best 60×12 = 84.0
 	cases := []struct {
 		name    string
 		earlier []Session
@@ -44,20 +70,19 @@ func TestNewIn(t *testing.T) {
 		want    *New
 	}{
 		{"first session is not a record", nil, []Set{s(60000, 12)}, nil},
-		{"heavier than ever", earlier, []Set{s(60000, 12), s(65000, 6)}, &New{KindHeaviest, 65000, 6, &Set{62500, 10}}},
-		{"more reps at a known weight", earlier, []Set{s(60000, 13), s(62500, 10)}, &New{KindRepsAtWeight, 60000, 13, &Set{60000, 12}}},
-		{"heaviest such weight wins", earlier, []Set{s(60000, 13), s(62500, 11)}, &New{KindRepsAtWeight, 62500, 11, &Set{62500, 10}}},
+		{"heavier and better", earlier, []Set{s(60000, 12), s(65000, 9)}, &New{KindBest, 65000, 9, &Set{60000, 12}}},
+		{"more reps at the same weight", earlier, []Set{s(62500, 11)}, &New{KindBest, 62500, 11, &Set{60000, 12}}},
+		{"lighter with more reps can win", earlier, []Set{s(55000, 18)}, &New{KindBest, 55000, 18, &Set{60000, 12}}}, // 88.0
+		{"heavier but worse is not a record", earlier, []Set{s(65000, 6)}, nil},                                      // 78.0
 		{"equal is not a record", earlier, []Set{s(60000, 12), s(62500, 10)}, nil},
-		{"a new lighter weight is not a record", earlier, []Set{s(55000, 15)}, nil},
-		{"bodyweight reps", []Session{{Sets: []Set{s(0, 15)}}}, []Set{s(0, 18)}, &New{KindRepsAtWeight, 0, 18, &Set{0, 15}}},
+		{"bodyweight reps", []Session{{Sets: []Set{s(0, 15)}}}, []Set{s(0, 18)}, &New{KindBest, 0, 18, &Set{0, 15}}},
 	}
 	for _, c := range cases {
 		got := NewIn(c.earlier, c.cur)
 		switch {
 		case c.want == nil && got != nil:
 			t.Errorf("%s: got %+v, want none", c.name, got)
-		case c.want != nil && (got == nil || got.Kind != c.want.Kind || got.WeightG != c.want.WeightG ||
-			got.Reps != c.want.Reps || *got.PrevBest != *c.want.PrevBest):
+		case c.want != nil && (got == nil || *got.PrevBest != *c.want.PrevBest || got.Kind != c.want.Kind || got.WeightG != c.want.WeightG || got.Reps != c.want.Reps):
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}

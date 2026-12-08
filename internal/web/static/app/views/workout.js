@@ -10,7 +10,7 @@ import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
-import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
+import { historySheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
 import { rxLabel } from './overview.js';
 import { openPicker } from './picker.js';
 
@@ -64,31 +64,26 @@ function targetFor(ex, n) {
   return (n > logged && ex.remaining[n - 1 - logged]) || ex.plan.sets[n - 1];
 }
 
-// ---- Rest stopwatch (D64): a small pill counting up since the last logged set. The start is kept
+// ---- Rest stopwatch (D64): counts up since the last logged set (shown in the header clock). The start is kept
 // in sessionStorage, so a reload keeps it. Logging the next set of the same exercise records the gap.
 const LAST_KEY = () => 'calmfit.lastlog.' + st.wo.id;
 function saveLast() {
   try { st.lastLog ? sessionStorage.setItem(LAST_KEY(), JSON.stringify(st.lastLog)) : sessionStorage.removeItem(LAST_KEY()); } catch {}
 }
 
-function restPill() {
-  const now = Date.now();
-  if (!timer.running(st.lastLog, now)) return null;
-  const secs = timer.elapsed(st.lastLog.at, now);
-  const ex = st.wo.exercises.find(e => e.id === st.lastLog.exerciseId);
-  const ready = ex && ex.rest_s > 0 && secs >= ex.rest_s; // the exercise's usual rest has passed
-  return el('div', { class: 'rest-pill' + (ready ? ' ready' : ''), role: 'timer', 'aria-live': 'off', 'aria-label': 'Rest since your last set' },
-    icon('timer', 15), el('span', {}, 'Rest ' + timer.clock(secs)));
-}
-
-function paintDock() {
-  const host = document.getElementById('rest-host');
-  if (host) host.replaceChildren(...[restPill()].filter(Boolean));
-}
-
+// paintClock fills the header clock (D65): "Rest 1:22" while resting (lime once the exercise's usual
+// rest has passed), otherwise the workout's elapsed time. In the sticky header, so it never covers a
+// button.
 function paintClock() {
-  const c = document.getElementById('wo-elapsed');
-  if (c) c.textContent = timer.clock(Math.floor((Date.now() - Date.parse(st.wo.started_at)) / 1000));
+  const c = document.getElementById('wo-clock');
+  if (!c) return;
+  const now = Date.now();
+  const resting = timer.running(st.lastLog, now);
+  const ex = resting && st.wo.exercises.find(e => e.id === st.lastLog.exerciseId);
+  const secs = resting ? timer.elapsed(st.lastLog.at, now) : Math.floor((now - Date.parse(st.wo.started_at)) / 1000);
+  c.className = 'wo-clock' + (resting ? ' rest' : '') + (ex && ex.rest_s > 0 && secs >= ex.rest_s ? ' ready' : '');
+  c.setAttribute('aria-label', resting ? 'Rest since your last set' : 'Workout time');
+  c.lastElementChild.textContent = (resting ? 'Rest ' : '') + timer.clock(secs);
 }
 
 function startTick() {
@@ -96,7 +91,6 @@ function startTick() {
   tick = setInterval(() => {
     if (!st || document.body.dataset.route !== 'workout') { clearInterval(tick); tick = null; return; }
     paintClock();
-    paintDock();
   }, 500);
 }
 
@@ -190,7 +184,8 @@ function coldStart(ex) {
     el('p', { class: 'muted tiny' }, '"I don\'t know" starts you at the lightest weight.'));
 }
 
-const MODE = { auto: 'Auto progression', custom: 'Your sets × reps', manual: 'Your exercise' };
+// Only the unusual mode is labelled (D65): auto and custom say themselves in the header's sets × reps.
+const MODE = { manual: 'Your exercise · no auto-progression' };
 
 function lastLine(ex) {
   const span = el('span', { class: 'last-val' }, st.last.has(ex.id) ? st.last.get(ex.id) || 'First time' : '…');
@@ -203,13 +198,13 @@ function lastLine(ex) {
     })
       .catch(() => { span.textContent = '–'; });
   }
-  return el('div', { class: 'last-time' }, icon('history', 15), el('span', { class: 'muted' }, 'Last time'), span);
-}
-
-// vsLine compares the sets logged so far with last time's (D58); nothing until a set is logged.
-function vsLine(ex) {
+  // One row (D65): last time's sets, and once a set is logged, how today compares (D58). Tapping it
+  // opens the full history (it replaced a separate History button).
   const chip = trendChip(compareSets(st.lastSets.get(ex.id), ex.sets));
-  return chip ? el('div', { class: 'trend-row' }, el('span', { class: 'trend-chip t-' + chip.trend }, chip.text), el('span', { class: 'muted tiny' }, 'vs last time')) : null;
+  return el('button', { type: 'button', class: 'last-time', 'aria-label': 'History of ' + ex.name,
+    onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) },
+    el('span', { class: 'last-top' }, icon('history', 15), el('span', { class: 'muted' }, 'Last time'), span, icon('next', 15, 'last-go')),
+    chip ? el('span', { class: 'last-vs' }, el('span', { class: 'trend-chip t-' + chip.trend }, chip.text), el('span', { class: 'muted tiny' }, 'today vs last time')) : null);
 }
 
 function exerciseCard(ex, i) {
@@ -223,18 +218,15 @@ function exerciseCard(ex, i) {
         el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
         el('h2', {}, ex.name),
         ex.swapped_from ? el('div', { class: 'muted tiny' }, 'Instead of ' + ex.swapped_from) : null,
-        el('span', { class: 'mode-chip m-' + ex.mode }, MODE[ex.mode] || '')),
+        ex.mode === 'manual' ? el('span', { class: 'mode-chip m-manual' }, MODE.manual) : null),
       el('div', { class: 'ex-count' + (allDone ? ' done' : '') }, allDone ? icon('check', 18) : `${doneSets}/${n}`)),
     el('div', { class: 'ex-acts' },
-      el('button', { type: 'button', class: 'act', onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) }, icon('history', 16), 'History'),
-      el('button', { type: 'button', class: 'act', onclick: () => howToSheet(ex) }, icon('info', 16), 'How to'),
       doneSets === 0 ? el('button', { type: 'button', class: 'act', onclick: () => swapSheet(ex) }, icon('swap', 16), 'Swap') : null,
       allDone ? null : el('button', { type: 'button', class: 'act', onclick: ev => busy(ev.currentTarget, async () => {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }
       }) }, icon('later', 16), 'Do later')),
-    lastLine(ex),
-    vsLine(ex));
+    lastLine(ex));
   if (ex.needs_usual_weight) {
     card.append(coldStart(ex));
     return card;
@@ -296,15 +288,14 @@ function render() {
         el('div', { class: 'wo-titles' },
           el('div', { class: 'muted tiny' }, st.wo.routine_name || ''),
           el('h1', {}, dayName(st.wo.day))),
-        el('div', { class: 'wo-clock' }, icon('timer', 16), el('span', { id: 'wo-elapsed' }, '0:00'))),
+        el('div', { class: 'wo-clock', id: 'wo-clock', role: 'timer', 'aria-live': 'off' }, icon('timer', 16), el('span', {}, '0:00'))),
       el('div', { class: 'progress-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(logged) },
         el('div', { class: 'progress-fill', style: `width:${pct}%` })),
       el('div', { class: 'wo-stats muted small' },
-        el('span', {}, `${logged} of ${total} sets`), el('span', {}, `${exDone} of ${st.wo.exercises.length} exercises`), el('strong', {}, `${pct}%`))),
+        el('span', {}, `${logged} of ${total} sets`), el('span', {}, `${exDone} of ${st.wo.exercises.length} exercises`))),
     st.app.me.voice_enabled ? voicePanel(st, sync, replaceExercise, render) : null,
     st.wo.exercises.map(exerciseCard),
-    finishBar(),
-    el('div', { id: 'rest-host', class: 'rest-host' }, restPill()));
+    finishBar());
   paintClock();
   window.scrollTo(0, y); // re-rendering must not jump the page while logging
 }
