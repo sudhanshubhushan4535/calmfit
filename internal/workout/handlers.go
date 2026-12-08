@@ -61,6 +61,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("POST /workouts/skip", requireUser(http.HandlerFunc(h.skipDay)))
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/cold-start", requireUser(http.HandlerFunc(h.coldStart)))
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/later", requireUser(http.HandlerFunc(h.later)))
+	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/swap", requireUser(http.HandlerFunc(h.swap)))
 	mux.Handle("POST /workouts/{id}/sets", requireUser(http.HandlerFunc(h.logSet)))
 	mux.Handle("POST /workouts/{id}/complete", requireUser(http.HandlerFunc(h.complete)))
 	mux.Handle("GET /review/weekly", requireUser(http.HandlerFunc(h.weeklyReview)))
@@ -102,7 +103,8 @@ type Exercise struct {
 	PlannedSets  int                       `json:"planned_sets"`
 	RestS        int                       `json:"rest_s"`
 	Own          bool                      `json:"own"`
-	Image        string                    `json:"image"` // "" when the exercise has no photo
+	SwappedFrom  string                    `json:"swapped_from"` // the routine's exercise this one replaced today; "" if none (D64)
+	Image        string                    `json:"image"`        // "" when the exercise has no photo
 	// NeedsUsualWeight is true when there is no history and no cold-start answer yet (Plan is nil).
 	NeedsUsualWeight bool              `json:"needs_usual_weight"`
 	Plan             *progression.Plan `json:"plan"`

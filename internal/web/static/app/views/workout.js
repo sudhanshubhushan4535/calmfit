@@ -12,6 +12,7 @@ import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
 import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
 import { rxLabel } from './overview.js';
+import { openPicker } from './picker.js';
 
 let st = null; // {app, wo, queue, drafts, flushing, finishArmed, rest, last}
 let tick = null;
@@ -254,11 +255,13 @@ function exerciseCard(ex, i) {
       el('div', { class: 'ex-title' },
         el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
         el('h2', {}, ex.name),
+        ex.swapped_from ? el('div', { class: 'muted tiny' }, 'Instead of ' + ex.swapped_from) : null,
         el('span', { class: 'mode-chip m-' + ex.mode }, MODE[ex.mode] || '')),
       el('div', { class: 'ex-count' + (allDone ? ' done' : '') }, allDone ? icon('check', 18) : `${doneSets}/${n}`)),
     el('div', { class: 'ex-acts' },
       el('button', { type: 'button', class: 'act', onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) }, icon('history', 16), 'History'),
       el('button', { type: 'button', class: 'act', onclick: () => howToSheet(ex) }, icon('info', 16), 'How to'),
+      doneSets === 0 ? el('button', { type: 'button', class: 'act', onclick: () => swapSheet(ex) }, icon('swap', 16), 'Swap') : null,
       allDone ? null : el('button', { type: 'button', class: 'act', onclick: ev => busy(ev.currentTarget, async () => {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }
@@ -276,6 +279,20 @@ function exerciseCard(ex, i) {
   }
   for (let k = 1; k <= n; k++) card.append(setRow(ex, k));
   return card;
+}
+
+// swapSheet: the machine is busy, do another exercise in its place today (D64). Starts on the same
+// muscle group; the routine isn't changed.
+function swapSheet(ex) {
+  openPicker({ title: 'Swap ' + ex.name, once: true, group: ex.muscle_group,
+    isAdded: id => st.wo.exercises.some(e => e.id === id),
+    onPick: async it => {
+      try {
+        st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/swap`, { exercise_id: it.id });
+        render();
+        toast(`Swapped: ${it.name} today. ${ex.swapped_from || ex.name} stays in your routine.`);
+      } catch (e) { showError(e); }
+    } });
 }
 
 function finishBar() {
