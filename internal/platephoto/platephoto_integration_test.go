@@ -302,3 +302,25 @@ func TestReserveLimits(t *testing.T) {
 		t.Fatalf("cooldown: %v", err)
 	}
 }
+
+// A per-user override (PLATE_PHOTO_USER_LIMITS) raises one account's limit; others keep the default.
+func TestPlatePhotoPerUserLimit(t *testing.T) {
+	per := map[string]int{}
+	e := setup(t, &fakeAnalyzer{}, platephoto.Limits{UserDaily: 1, GlobalDaily: 300, PerUser: per})
+	per[strings.ToLower(e.prefix)+"vip@example.com"] = 2 // Login gives sub@example.com
+	vip := testutil.Login(t, e.url, e.fv, e.prefix+"vip")
+	other := testutil.Login(t, e.url, e.fv, e.prefix+"other")
+	post := func(c *http.Client) int {
+		s, _ := send(t, c, "POST", e.url+"/plate/photo", "image/jpeg", jpeg("meal"))
+		return s
+	}
+	if _, m := send(t, vip, "GET", e.url+"/plate/photo/quota", "", nil); m["limit"] != 2.0 || m["left"] != 2.0 {
+		t.Fatalf("vip quota: %v", m)
+	}
+	if a, b, c := post(vip), post(vip), post(vip); a != 200 || b != 200 || c != 429 {
+		t.Fatalf("vip: %d %d %d", a, b, c)
+	}
+	if a, b := post(other), post(other); a != 200 || b != 429 {
+		t.Fatalf("other: %d %d", a, b)
+	}
+}

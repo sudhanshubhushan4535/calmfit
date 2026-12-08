@@ -15,6 +15,9 @@ type Limits struct {
 	UserDaily   int           // successful analyses per user per local day
 	GlobalDaily int           // analyses per local day across all users
 	Cooldown    time.Duration // minimum gap between one user's requests (0 = none)
+	// PerUser overrides UserDaily for some accounts, keyed by lower-case email
+	// (PLATE_PHOTO_USER_LIMITS, set only in the server's env file).
+	PerUser map[string]int
 }
 
 // DefaultLimits: 3 per user, 300 in all, one request per 15 s.
@@ -94,4 +97,19 @@ func Left(ctx context.Context, db *pgxpool.Pool, uid string, day time.Time, l Li
 	err := db.QueryRow(ctx, `SELECT count(*) FROM plate_photos WHERE user_id = $1::uuid AND local_date = $2::date AND `+counts,
 		uid, day, staleAfter.Seconds()).Scan(&used)
 	return max(0, l.UserDaily-used), err
+}
+
+// For returns l with UserDaily set for the signed-in user uid: their PerUser override, if any.
+func (l Limits) For(ctx context.Context, db *pgxpool.Pool, uid string) (Limits, error) {
+	if len(l.PerUser) == 0 {
+		return l, nil
+	}
+	var email string
+	if err := db.QueryRow(ctx, `SELECT coalesce(lower(email), '') FROM users WHERE id = $1::uuid`, uid).Scan(&email); err != nil {
+		return l, fmt.Errorf("platephoto: user email: %w", err)
+	}
+	if n, ok := l.PerUser[email]; ok {
+		l.UserDaily = n
+	}
+	return l, nil
 }

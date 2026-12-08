@@ -78,12 +78,17 @@ type Quota struct {
 
 func (h *Handler) quota(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
-	left, err := Left(r.Context(), h.DB, uid, h.today(), h.Limits)
+	l, err := h.Limits.For(r.Context(), h.DB, uid)
 	if err != nil {
 		httpx.InternalError(w, "platephoto: quota", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, Quota{Enabled: h.Analyzer != nil, Limit: h.Limits.UserDaily, Left: left})
+	left, err := Left(r.Context(), h.DB, uid, h.today(), l)
+	if err != nil {
+		httpx.InternalError(w, "platephoto: quota", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, Quota{Enabled: h.Analyzer != nil, Limit: l.UserDaily, Left: left})
 }
 
 // Analysis is the answer to POST /plate/photo.
@@ -124,8 +129,13 @@ func (h *Handler) analyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	l, err := h.Limits.For(ctx, h.DB, uid)
+	if err != nil {
+		httpx.InternalError(w, "platephoto: limits", err)
+		return
+	}
 	day := h.today()
-	id, left, err := Reserve(ctx, h.DB, uid, day, h.Model, h.Limits)
+	id, left, err := Reserve(ctx, h.DB, uid, day, h.Model, l)
 	var cool *CooldownError
 	switch {
 	case errors.Is(err, ErrUserLimit):
@@ -158,7 +168,7 @@ func (h *Handler) analyze(w http.ResponseWriter, r *http.Request) {
 	if status != "ok" {
 		left++ // it didn't count
 	}
-	q := Quota{Enabled: true, Limit: h.Limits.UserDaily, Left: left}
+	q := Quota{Enabled: true, Limit: l.UserDaily, Left: left}
 	switch {
 	case status == "not_food":
 		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": errNotFood, "note": res.Note, "quota": q})

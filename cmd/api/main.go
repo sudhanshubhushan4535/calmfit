@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -97,8 +98,8 @@ func run() error {
 	var analyzer platephoto.Analyzer
 	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
 		analyzer = platephoto.NewClaudeAnalyzer(key, photoModel)
-		log.Printf("plate photo on (%s; %d per user, %d in all per day; %s cooldown)",
-			photoModel, photoLimits.UserDaily, photoLimits.GlobalDaily, photoLimits.Cooldown)
+		log.Printf("plate photo on (%s; %d per user, %d in all per day; %s cooldown; %d per-user overrides)",
+			photoModel, photoLimits.UserDaily, photoLimits.GlobalDaily, photoLimits.Cooldown, len(photoLimits.PerUser))
 	} else {
 		log.Printf("plate photo off: ANTHROPIC_API_KEY is not set")
 	}
@@ -220,6 +221,19 @@ func platePhotoLimits() (platephoto.Limits, error) {
 			return l, fmt.Errorf("%s must be a whole number ≥ %d, got %q", v.name, v.min, s)
 		}
 		v.set(n)
+	}
+	// PLATE_PHOTO_USER_LIMITS="a@example.com=9,b@example.com=5": a different daily limit for some accounts.
+	if s := strings.TrimSpace(os.Getenv("PLATE_PHOTO_USER_LIMITS")); s != "" {
+		l.PerUser = map[string]int{}
+		for _, pair := range strings.Split(s, ",") {
+			email, num, ok := strings.Cut(strings.TrimSpace(pair), "=")
+			n, err := strconv.Atoi(strings.TrimSpace(num))
+			email = strings.ToLower(strings.TrimSpace(email))
+			if !ok || err != nil || n < 1 || !strings.Contains(email, "@") {
+				return l, fmt.Errorf("PLATE_PHOTO_USER_LIMITS: want email=N[,email=N], got %q", pair)
+			}
+			l.PerUser[email] = n
+		}
 	}
 	return l, nil
 }
