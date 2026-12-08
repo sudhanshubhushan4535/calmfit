@@ -1,7 +1,7 @@
 // Home: greeting, the next workout (the one obvious action), the weekly target with its forgiving
 // streak, the last workout, today's plate and a few quick actions.
 import { api } from '../api.js';
-import { el, screen, ring } from '../ui.js';
+import { el, screen, ring, toast, showError, busy } from '../ui.js';
 import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume } from '../format.js';
 import { icon } from '../icons.js';
 import { openSwitcher } from './switcher.js';
@@ -48,7 +48,29 @@ function hero(app, next) {
       el('button', { type: 'button', class: 'btn-lime', onclick: () => (resuming ? app.go('workout') : app.go('overview')) },
         icon('play', 18), resuming ? 'Resume workout' : 'Start workout'),
       resuming ? null : el('button', { type: 'button', class: 'btn-ghost-light', onclick: () => app.go('overview') }, 'Preview')),
-    el('p', { class: 'hero-note' }, 'Missed a day? Nothing breaks. This workout waits for you.'));
+    el('p', { class: 'hero-note' }, 'Missed a day? Nothing breaks. This workout waits for you.'),
+    skipButton(app, next));
+}
+
+// skipButton moves the routine past this day without logging anything (D64). Two taps, like Finish.
+function skipButton(app, next) {
+  if (next.day_count < 2) return null;
+  let armed = false;
+  const day = dayName(next.day);
+  const btn = el('button', { type: 'button', class: 'hero-skip', onclick: ev => busy(ev.currentTarget, async () => {
+    if (!armed) { armed = true; btn.textContent = `Skip ${day}? Tap again`; return; }
+    try {
+      const p = await api('POST', '/workouts/skip');
+      toast(`Skipped ${day}. Next up: ${dayName(p.day)}.`);
+      app.render();
+    } catch (e) {
+      armed = false;
+      btn.textContent = `Skip ${day} day`;
+      if (e.code === 'workout_in_progress') toast('You have sets logged today. Finish this workout instead.');
+      else showError(e);
+    }
+  }) }, `Skip ${day} day`);
+  return btn;
 }
 
 function weekCard(w) {

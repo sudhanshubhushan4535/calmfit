@@ -58,6 +58,7 @@ type Handler struct {
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	mux.Handle("GET /workouts/next", requireUser(http.HandlerFunc(h.next)))
 	mux.Handle("POST /workouts/start", requireUser(http.HandlerFunc(h.start)))
+	mux.Handle("POST /workouts/skip", requireUser(http.HandlerFunc(h.skipDay)))
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/cold-start", requireUser(http.HandlerFunc(h.coldStart)))
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/later", requireUser(http.HandlerFunc(h.later)))
 	mux.Handle("POST /workouts/{id}/sets", requireUser(http.HandlerFunc(h.logSet)))
