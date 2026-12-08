@@ -37,6 +37,16 @@ const MESSAGES = {
   workout_completed: 'This workout is already finished.',
   no_sets_logged: 'Log at least one set before finishing.',
   unauthorized: 'Please sign in again.',
+  photo_unavailable: "Plate photos aren't switched on yet.",
+  unsupported_image: 'Use a JPEG, PNG or WebP photo.',
+  image_too_large: 'That photo is over 5 MB. Try another.',
+  photo_daily_limit: "You've used today's plate photos. More tomorrow.",
+  photo_global_limit: 'Daily limit reached, try tomorrow.',
+  photo_cooldown: 'One photo every 15 seconds. Try again in a moment.',
+  not_food: "This doesn't look like food.",
+  photo_unreadable: "Couldn't read that photo (it didn't count). Try again with the whole plate in good light.",
+  photo_analysis_failed: "Couldn't analyse the photo right now (it didn't count). Please try again.",
+  meal_not_found: 'That meal can no longer be saved.',
 };
 export function friendly(err) {
   if (err && MESSAGES[err.code]) return MESSAGES[err.code];

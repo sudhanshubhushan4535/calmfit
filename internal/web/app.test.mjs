@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kg, target, sets, dayName, stepWeight, stepReps, friendly } from './static/app/format.js';
 import { parse } from './static/app/router.js';
+import { plateScore, scaleItem, totals, fitSize } from './static/app/photo.js';
 
 test('kg drops trailing zeros', () => {
   assert.equal(kg(20000), '20');
@@ -231,4 +232,28 @@ test('the cold-start prefill is a sensible weight per exercise, not one step', a
   assert.equal(starterWeight({ id: 'Kettlebell_Swing', equipment: 'kettlebell', weight_step_g: 4000 }), 12000);
   assert.equal(starterWeight({ id: 'New_Cable_Thing', equipment: 'cable', movement_type: 'isolation', weight_step_g: 5000 }), 15000);
   assert.equal(starterWeight({ id: 'Arnold_Press', equipment: 'dumbbell', weight_step_g: 5000 }), 10000); // rounded to the step
+});
+
+test('plate photo score mirrors platephoto.Score', () => {
+  // the same cases as internal/platephoto TestScore
+  for (const [p, f, want] of [[0, 0, 0], [30, 10, 100], [60, 25, 100], [30, 0, 65], [0, 10, 35], [15, 5, 50], [20, 4, 57], [-5, NaN, 0], [Infinity, 10, 35]]) {
+    assert.equal(plateScore(p, f), want, `plateScore(${p}, ${f})`);
+  }
+});
+
+test('editing a portion scales every macro', () => {
+  const dal = { name: 'Dal', portion: '1 katori', grams: 150, calories: 180, protein_g: 9, carbs_g: 25, fat_g: 5, fiber_g: 4 };
+  assert.deepEqual(scaleItem(dal, 150), { ...dal });
+  assert.deepEqual(scaleItem(dal, 300, ' Moong dal '), { name: 'Moong dal', portion: '300 g', grams: 300, calories: 360, protein_g: 18, carbs_g: 50, fat_g: 10, fiber_g: 8 });
+  assert.equal(scaleItem(dal, 50).protein_g, 3);
+  assert.equal(scaleItem(dal, -10).grams, 0);
+  assert.equal(scaleItem(dal, 99999).grams, 3000);
+  const roti = { name: 'Roti', portion: '2 roti', grams: 80, calories: 240, protein_g: 8, carbs_g: 44, fat_g: 4, fiber_g: 6 };
+  assert.deepEqual(totals([roti, dal]), { calories: 420, protein_g: 17, carbs_g: 69, fat_g: 9, fiber_g: 10, score: 72 });
+});
+
+test('photos are resized to 1024 px on the long edge, never up', () => {
+  assert.deepEqual(fitSize(4032, 3024), { w: 1024, h: 768 });
+  assert.deepEqual(fitSize(3024, 4032), { w: 768, h: 1024 });
+  assert.deepEqual(fitSize(800, 600), { w: 800, h: 600 });
 });

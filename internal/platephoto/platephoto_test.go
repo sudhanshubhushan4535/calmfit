@@ -23,12 +23,12 @@ func TestScore(t *testing.T) {
 		want           int
 	}{
 		{0, 0, 0},
-		{30, 10, 100},  // both targets met
-		{60, 25, 100},  // capped at the targets
-		{30, 0, 65},    // no fiber only lowers the score
-		{0, 10, 35},    // fiber alone
-		{15, 5, 50},    // half of each: 32.5 + 17.5
-		{20, 4, 57},    // 43.33 + 14 = 57.3
+		{30, 10, 100}, // both targets met
+		{60, 25, 100}, // capped at the targets
+		{30, 0, 65},   // no fiber only lowers the score
+		{0, 10, 35},   // fiber alone
+		{15, 5, 50},   // half of each: 32.5 + 17.5
+		{20, 4, 57},   // 43.33 + 14 = 57.3
 		{-5, math.NaN(), 0},
 		{math.Inf(1), 10, 35},
 	}

@@ -91,7 +91,9 @@ func left(m map[string]any) float64 { return m["quota"].(map[string]any)["left"]
 func TestPlatePhotoFlow(t *testing.T) {
 	e := setup(t, &fakeAnalyzer{}, platephoto.Limits{UserDaily: 3, GlobalDaily: 300})
 	c := testutil.Login(t, e.url, e.fv, e.prefix+"a")
-	post := func(tag string) (int, map[string]any) { return send(t, c, "POST", e.url+"/plate/photo", "image/jpeg", jpeg(tag)) }
+	post := func(tag string) (int, map[string]any) {
+		return send(t, c, "POST", e.url+"/plate/photo", "image/jpeg", jpeg(tag))
+	}
 
 	if s, m := send(t, c, "GET", e.url+"/plate/photo/quota", "", nil); s != 200 || m["enabled"] != true || m["left"] != 3.0 {
 		t.Fatalf("quota: %d %v", s, m)
