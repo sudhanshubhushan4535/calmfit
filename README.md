@@ -13,6 +13,25 @@ outbox → Kafka, Redis (rate limiting only).
 The full README (architecture, schema, Kafka design, voice eval, deployment) is written with the
 Day 7 release.
 
+## Plate photo → macros (D68)
+
+On the Nutrition tab, "Snap your plate" sends one photo (resized in the app to 1024 px, JPEG) to
+`POST /plate/photo`. The API asks Claude (`CLAUDE_MODEL`, default `claude-haiku-5-5`) for the foods,
+portions and macros as strict JSON, validates it, and returns items with calories, protein, carbs,
+fat and fiber plus a plate score (65% protein, 35% fiber). The user can edit names and portions; the
+app rescales macros and `PUT /plate/photo/{id}` saves the final meal. **The image is never stored.**
+
+- **Key:** `ANTHROPIC_API_KEY` in `.env` (dev) or `.env.prod` (VM), server-side only. Without it the
+  app runs normally and the photo routes answer `503 photo_unavailable`.
+- **Limits (env):** `PLATE_PHOTO_USER_DAILY` (3 successful analyses per user per IST day),
+  `PLATE_PHOTO_GLOBAL_DAILY` (300 per day in all), `PLATE_PHOTO_COOLDOWN_S` (15). Failed and
+  not-food results don't count. Enforced in Postgres under an advisory lock, so concurrent uploads
+  can't overshoot.
+- **Cost log:** every request is a `plate_photos` row with its status, model and token counts:
+  `SELECT local_date, count(*), sum(input_tokens), sum(output_tokens) FROM plate_photos GROUP BY 1;`
+- **Uploads:** jpeg/png/webp only (header and bytes must agree), at most 5 MB; nginx allows 6 MB
+  and 75 s on this one route.
+
 ## Backups and restore
 
 ```

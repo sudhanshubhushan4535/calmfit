@@ -50,6 +50,10 @@ services:
       METRICS_ADDR: ":9101"
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}
+      PLATE_PHOTO_USER_DAILY: ${PLATE_PHOTO_USER_DAILY:-3}
+      PLATE_PHOTO_GLOBAL_DAILY: ${PLATE_PHOTO_GLOBAL_DAILY:-300}
+      PLATE_PHOTO_COOLDOWN_S: ${PLATE_PHOTO_COOLDOWN_S:-15}
       GOMEMLIMIT: 200MiB
     depends_on:
       postgres: { condition: service_healthy }

@@ -1088,3 +1088,22 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Not changed:** the engine (R13). It's only the prefill the user confirms; "I don't know" still
   starts at the lightest option.
 - **Why:** one step (2.5 kg) for every exercise looked broken to a new user and cost many taps.
+
+### D68. Plate photo → macros, with hard cost limits in Postgres
+- **Choice:** one photo (resized in the app to 1024 px, JPEG 0.8) goes to Claude (`CLAUDE_MODEL`,
+  default `claude-haiku-5-5`) through the official SDK: structured JSON output, thinking off, effort
+  low, max_tokens 800, 30 s per attempt and one retry on 5xx/529 only. Go validates the reply strictly
+  (all fields, no extras, numbers in range) and recomputes totals from the items. The plate score is
+  `platephoto.Score`: 65 points for protein (30 g target), 35 for fiber (10 g); no fiber only lowers it.
+  The app mirrors it to rescale when the user edits a portion; the server recomputes on save.
+- **Limits:** 3 successful analyses per user per IST day, 300 per day in all, one request per 15 s
+  (env). Reserve runs under a transaction-scoped advisory lock (check + insert a pending row), so
+  concurrent uploads can't overshoot; the lock is never held during the model call. Failed and
+  not-food results don't count; a pending row stops counting after 3 minutes (a crashed request).
+- **Stored:** a `plate_photos` row per request (status, model, tokens) and the user's final meal JSON.
+  The image is never stored or logged. The photo is the only content sent; no user id or name.
+- **No key:** the API starts anyway and the routes answer 503 `photo_unavailable`.
+- **Edge:** nginx allows 6 MB and 75 s on `/plate/photo` only; the handler extends the server's
+  15 s read/write deadlines for that request.
+- **Why:** the pilot wanted macros without typing; the limits cap the worst-case spend at a few
+  dollars a day.
