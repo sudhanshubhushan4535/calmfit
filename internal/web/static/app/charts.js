@@ -40,21 +40,6 @@ export function setOneChart(p) {
   return svg;
 }
 
-// weeksChart: workouts done (green) vs planned (grey) per week.
-export function weeksChart(weeks) {
-  const svg = frame('Workouts per week, done vs planned');
-  const hi = Math.max(1, ...weeks.map(w => Math.max(w.done, w.planned)));
-  const slot = (W - PAD.l - PAD.r) / weeks.length, bw = Math.min(14, slot / 3);
-  const y = v => scale(v, 0, hi, PAD.t, H - PAD.b);
-  weeks.forEach((w, i) => {
-    const cx = PAD.l + slot * i + slot / 2;
-    svg.append(s('rect', { x: cx - bw - 1, y: y(w.planned), width: bw, height: H - PAD.b - y(w.planned), class: 'bar-planned' }));
-    svg.append(s('rect', { x: cx + 1, y: y(w.done), width: bw, height: H - PAD.b - y(w.done), class: 'bar-done' }));
-    svg.append(s('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'label' }, w.week_start.slice(8) + '/' + w.week_start.slice(5, 7)));
-  });
-  return svg;
-}
-
 // ── Strength index (D62): Push, Pull and Legs lines on a real date axis, 100 = baseline ──────────
 const SW = 340, SH = 210, SP = { l: 30, r: 10, t: 14, b: 26 };
 const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;

@@ -1028,3 +1028,23 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   (set 1 asked for reps it never got), and a single 70×8 set pulled every set to 70.
 - **Trade-off:** a set 1 that tops out waits until set 2 has caught up. It's conservative, but it
   never prescribes a weight that wasn't earned.
+
+### D64. Gym-floor fixes: swap, skip a day, rest stopwatch, no duplicate exercises, a shorter Progress tab
+- **Swap** (`POST /workouts/{id}/exercises/{exerciseID}/swap`): replace an exercise for today only,
+  before any of its sets are logged. The new one gets its own plan from its own history, and the
+  routine is unchanged. Reuses `planned_exercise_id` (00018); swapping back clears it. A user's own
+  exercise in an auto slot gets 3 × 8–12. Unlike D60 there's no editing of finished workouts.
+- **Skip a day** (`POST /workouts/skip`): the rotation moves on as if the day were done; nothing is
+  logged, so progression, records, the week target and the strength index don't change. An empty
+  started workout is dropped; one with sets must be finished.
+- **Rest stopwatch:** the countdown dock is replaced by a small pill that counts up from the last
+  logged set. The next set of the same exercise records the gap in `workout_sets.rest_s` (00019,
+  additive), measured on the phone at tap time. Not recorded: set 1, another exercise in between, a
+  gap over 10 min (a break; the pill stops too). An edit keeps the first measurement.
+- **Own exercises** stay private to their owner. Creating one whose name (any case) matches a
+  library name or alias, or one of the user's own, returns that one instead.
+- **Progress tab:** the strength dashboard link, this week, records and recent workouts. The weekly
+  review card, the set-1 chart (per-exercise charts stay in the history sheet), the workouts-per-week
+  chart and the story-card maker are removed from the screen. Their endpoints stay.
+- **Why:** the pilot user's requests from training: busy machines, days to skip, a timer that
+  doesn't take over the screen, and a Progress tab with less on it.
