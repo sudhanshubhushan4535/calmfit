@@ -15,14 +15,15 @@ import (
 type QuickFood struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
-	Unit  string `json:"unit"` // what one tap is
-	Per   Totals `json:"per"`  // macros for one unit
+	Short string `json:"short"` // chip label
+	Unit  string `json:"unit"`  // what one tap is
+	Per   Totals `json:"per"`   // macros for one unit
 	Count int    `json:"count"`
 }
 
-// QuickFoods is the fixed list. One scoop (~30 g) of a typical whey concentrate.
+// QuickFoods is the fixed list. Whey: one ~30 g scoop of a typical concentrate.
 var QuickFoods = []QuickFood{
-	{ID: "whey", Name: "Whey protein", Unit: "1 scoop (30 g)",
+	{ID: "whey", Name: "Whey protein", Short: "Whey", Unit: "1 scoop",
 		Per: Totals{Calories: 120, ProteinG: 24, CarbsG: 3, FatG: 1.5, FiberG: 0}},
 }
 

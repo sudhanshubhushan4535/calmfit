@@ -1109,7 +1109,7 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   dollars a day.
 
 ### D69. Quick add: one tap for whey
-- **Choice:** a "Quick add" card on the Nutrition tab with a − / + stepper for "1 scoop whey"
+- **Choice:** a "Quick add" card on the Nutrition tab: one chip per food (tap adds a serving, a long press or the 5 s "Undo" removes one; today's protein in the header) so 8–12 foods fit in 2–3 rows. First food: "1 scoop whey"
   (30 g: 24 g protein, 120 kcal, fixed in `platephoto.QuickFoods`). Each tap is a `quick_adds` row
   (user, IST day, food); − removes today's latest. No AI, no daily limit beyond 20 taps per food.
 - **Why:** a photo can't tell a protein shake from kheer (the pilot's first try); a tap is exact and

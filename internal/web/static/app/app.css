@@ -746,8 +746,14 @@ button.photo-card { width: 100%; text-align: left; align-items: center; gap: .8r
 .photo-note { display: flex; gap: .4rem; align-items: flex-start; background: var(--soft); color: var(--soft-ink); border-radius: 12px; padding: .55rem .7rem; font-size: .9rem; margin: .8rem 0 .4rem; }
 .photo-save { width: 100%; margin-top: .6rem; }
 
-/* Quick add (D69) */
-.quick-food { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding-top: .4rem; }
-.quick-food .stepper { flex: none; }
-.quick-today { margin-top: .2rem; font-size: .85rem; font-weight: 700; color: var(--brand-2); }
-.quick-food > div:first-child { flex: 1; min-width: 0; }
+/* Quick add (D69): chips */
+.qchips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .5rem 0 .45rem; }
+.qchip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink);
+  font: inherit; font-weight: 700; display: inline-flex; align-items: center; gap: .3rem; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.qchip:active { transform: scale(.97); }
+.qchip.on { background: var(--brand-2); border-color: transparent; color: #fff; }
+.qchip-plus { font-size: 1.15rem; line-height: 1; color: var(--brand-2); }
+.qchip-n { font-variant-numeric: tabular-nums; opacity: .9; }
+.quick-total { font-size: .9rem; font-weight: 800; color: var(--brand-2); }
+.quick-undo { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .88rem; font-weight: 600; }
+.quick-undo .ghost { min-height: 36px; padding: 0 .6rem; }

@@ -1,7 +1,7 @@
 // Plate check (spec "Plate check"): after each of 3 meals, tap Protein ✓ and Fiber ✓. Shown as a
 // daily score %, with the streak of good plate days. No grams, no calories, no guilt.
 import { api, ApiError } from '../api.js';
-import { el, screen, showError, ring, sheet, toast, busy, stepper } from '../ui.js';
+import { el, screen, showError, ring, sheet, toast, busy } from '../ui.js';
 import { icon } from '../icons.js';
 import { weekday, friendly } from '../format.js';
 import { scaleItem, totals, fitSize } from '../photo.js';
@@ -68,32 +68,50 @@ export default async function plate() {
   render();
 }
 
-// ---- Quick add (D69): one tap for a fixed food, no photo ----
+// ---- Quick add (D69): chips, one tap per serving, no photo ----
 
 let quickBusy = false;
+let lastAdd = null; // {food, timer}: the "Undo" line under the chips
 function quickStep(food, n) {
-  if (quickBusy) return;
   const f = st.quick.foods.find(x => x.id === food);
-  if (n < 0 && f.count === 0) return;
+  if (quickBusy || (n < 0 && f.count === 0)) return;
   quickBusy = true;
   f.count += n; // show the tap at once
+  clearTimeout(lastAdd && lastAdd.timer);
+  lastAdd = n > 0 ? { food, timer: setTimeout(() => { lastAdd = null; render(); }, 5000) } : null;
   render();
   api(n > 0 ? 'POST' : 'DELETE', `/plate/quick/${food}`)
     .then(d => { st.quick = d; })
-    .catch(e => { f.count -= n; showError(e); })
+    .catch(e => { f.count -= n; lastAdd = null; showError(e); })
     .finally(() => { quickBusy = false; render(); });
+}
+
+// chip: tap adds one; a long press (or right click) removes one.
+function quickChip(f) {
+  let held = null, longPressed = false;
+  const start = () => { longPressed = false; held = setTimeout(() => { longPressed = true; quickStep(f.id, -1); }, 550); };
+  const stop = () => clearTimeout(held);
+  return el('button', { type: 'button', class: 'qchip' + (f.count ? ' on' : ''),
+    'aria-label': `${f.name}: ${f.count} today. Tap to add ${f.unit}; long press to remove one.`,
+    onpointerdown: start, onpointerup: stop, onpointerleave: stop, onpointercancel: stop,
+    oncontextmenu: e => { e.preventDefault(); },
+    onclick: () => { if (!longPressed) quickStep(f.id, 1); } },
+    f.count ? null : el('span', { class: 'qchip-plus', 'aria-hidden': 'true' }, '+'),
+    f.short || f.name, f.count ? el('span', { class: 'qchip-n' }, '×' + f.count) : null);
 }
 
 function quickCard() {
   const q = st.quick;
   if (!q || !q.foods.length) return null;
+  const f = lastAdd && q.foods.find(x => x.id === lastAdd.food);
   return el('section', { class: 'card quick-card' },
-    el('div', { class: 'label' }, 'Quick add'),
-    q.foods.map(f => el('div', { class: 'quick-food' },
-      el('div', {}, el('strong', {}, f.name),
-        el('div', { class: 'muted small' }, `${f.per.protein_g} g protein · 1 scoop`),
-        f.count ? el('div', { class: 'quick-today' }, `Today ${Math.round(f.per.protein_g * f.count * 10) / 10} g`) : null),
-      stepper(f.name, String(f.count), n => quickStep(f.id, n), f.count === 1 ? 'scoop' : 'scoops'))));
+    el('div', { class: 'section-row' }, el('div', { class: 'label' }, 'Quick add'),
+      q.totals.protein_g > 0 ? el('div', { class: 'quick-total' }, `Today ${fmt(q.totals.protein_g)} g protein`) : null),
+    el('div', { class: 'qchips' }, q.foods.map(quickChip)),
+    f ? el('div', { class: 'quick-undo', role: 'status' },
+      el('span', {}, `Added ${f.unit} ${f.short ? f.short.toLowerCase() : ''}: +${fmt(f.per.protein_g)} g protein`),
+      el('button', { type: 'button', class: 'ghost', onclick: () => quickStep(f.id, -1) }, 'Undo'))
+      : el('div', { class: 'muted tiny' }, 'Tap to add one serving. Long press to remove one.'));
 }
 
 // ---- Plate photo → macros (D68) ----
