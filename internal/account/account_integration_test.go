@@ -84,6 +84,11 @@ func (e *env) populate(t *testing.T, c *http.Client, uid string) string {
 		INSERT INTO reminder_log (user_id, local_date) VALUES ($1::uuid, '2026-11-10')`, uid); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.db.Exec(context.Background(), `
+		INSERT INTO plate_photos (user_id, local_date, status, model, meal, score)
+		VALUES ($1::uuid, '2026-11-10', 'ok', 'claude-haiku-5-5', '{"items":[]}', 50)`, uid); err != nil {
+		t.Fatal(err)
+	}
 	return w.ID
 }
 
@@ -117,7 +122,7 @@ func (e *env) count(t *testing.T, table, uid string) int {
 }
 
 var ownedTables = []string{"sessions", "user_programs", "workouts", "workout_exercises", "workout_sets", "plate_checks", "weekly_stats",
-	"push_subscriptions", "reminder_log", "analytics_events", "routines", "routine_days", "routine_exercises"}
+	"push_subscriptions", "reminder_log", "analytics_events", "routines", "routine_days", "routine_exercises", "plate_photos"}
 
 func TestDeleteAccount(t *testing.T) {
 	e := setup(t)

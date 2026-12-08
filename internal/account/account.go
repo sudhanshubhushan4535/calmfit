@@ -26,7 +26,7 @@ var (
 	// (users is anonymised into a tombstone rather than deleted.)
 	ExportedTables = []string{"users", "user_programs", "workouts", "workout_exercises", "workout_sets",
 		"plate_checks", "weekly_stats", "sessions", "push_subscriptions", "reminder_log", "analytics_events",
-		"routines", "routine_days", "routine_exercises"}
+		"routines", "routine_days", "routine_exercises", "plate_photos"}
 	// InternalTables are plumbing, not user data. The user's outbox rows are deleted on deletion,
 	// except the user.deleted event itself; processed_events holds only event ids.
 	InternalTables = []string{"outbox", "processed_events", "goose_db_version"}
@@ -72,6 +72,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 			`DELETE FROM routines WHERE user_id = $1::uuid`,   // cascades to routine_days and routine_exercises
 			`DELETE FROM exercises WHERE owner_id = $1::uuid`, // the user's own exercises, now unreferenced
 			`DELETE FROM plate_checks WHERE user_id = $1::uuid`,
+			`DELETE FROM plate_photos WHERE user_id = $1::uuid`,
 			`DELETE FROM weekly_stats WHERE user_id = $1::uuid`,
 			`DELETE FROM push_subscriptions WHERE user_id = $1::uuid`,
 			`DELETE FROM reminder_log WHERE user_id = $1::uuid`,
@@ -106,6 +107,7 @@ type Export struct {
 	Program     json.RawMessage `json:"program"`      // null before onboarding
 	Workouts    json.RawMessage `json:"workouts"`     // with exercises (plan snapshot) and sets
 	PlateChecks json.RawMessage `json:"plate_checks"` // one row per meal
+	PlatePhotos json.RawMessage `json:"plate_photos"` // photo analyses: status, tokens and the saved meal (D68); no images
 	WeeklyStats json.RawMessage `json:"weekly_stats"` // derived by the worker
 	Sessions    json.RawMessage `json:"sessions"`     // times only; the token hash is never exported
 	// Push subscriptions without their encryption keys, and the days a reminder was sent.
@@ -158,6 +160,10 @@ var exportQueries = []struct {
 	{"plate_checks", `SELECT coalesce(json_agg(json_build_object('local_date', local_date, 'meal', meal,
 		'protein', protein, 'fiber', fiber, 'updated_at', updated_at) ORDER BY local_date, meal), '[]')
 		FROM plate_checks WHERE user_id = $1::uuid`},
+	{"plate_photos", `SELECT coalesce(json_agg(json_build_object('local_date', local_date, 'created_at', created_at,
+		'status', status, 'model', model, 'input_tokens', input_tokens, 'output_tokens', output_tokens,
+		'meal', meal, 'score', score, 'saved_at', saved_at) ORDER BY created_at), '[]')
+		FROM plate_photos WHERE user_id = $1::uuid`},
 	{"weekly_stats", `SELECT coalesce(json_agg(json_build_object('week_start', week_start, 'workouts', workouts,
 		'sets', sets, 'volume_g', volume_g, 'updated_at', updated_at) ORDER BY week_start), '[]')
 		FROM weekly_stats WHERE user_id = $1::uuid`},
@@ -179,7 +185,7 @@ var exportQueries = []struct {
 func Load(ctx context.Context, db *pgxpool.Pool, uid string, now time.Time) (Export, error) {
 	x := Export{ExportedAt: now.UTC()}
 	dest := map[string]*json.RawMessage{"user": &x.User, "program": &x.Program, "workouts": &x.Workouts,
-		"plate_checks": &x.PlateChecks, "weekly_stats": &x.WeeklyStats, "sessions": &x.Sessions,
+		"plate_checks": &x.PlateChecks, "plate_photos": &x.PlatePhotos, "weekly_stats": &x.WeeklyStats, "sessions": &x.Sessions,
 		"push_subscriptions": &x.PushSubscriptions, "reminders": &x.Reminders,
 		"analytics_events": &x.AnalyticsEvents, "routines": &x.Routines, "custom_exercises": &x.CustomExercises}
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {

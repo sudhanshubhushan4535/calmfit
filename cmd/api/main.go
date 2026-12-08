@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/sudhanshubhushan4535/calmfit/internal/auth"
 	"github.com/sudhanshubhushan4535/calmfit/internal/config"
 	"github.com/sudhanshubhushan4535/calmfit/internal/metrics"
+	"github.com/sudhanshubhushan4535/calmfit/internal/platephoto"
 	"github.com/sudhanshubhushan4535/calmfit/internal/ratelimit"
 	"github.com/sudhanshubhushan4535/calmfit/internal/server"
 	"github.com/sudhanshubhushan4535/calmfit/internal/voice"
@@ -84,6 +86,23 @@ func run() error {
 		opts = append(opts, server.WithVoice(voice.NewAPIParser(key, cfg.Voice.Model), limiter))
 		log.Printf("voice logging on (%s, %d parses per user per day)", cfg.Voice.Model, cfg.Voice.DailyLimit)
 	}
+
+	// Plate photo → macros (D68). Without ANTHROPIC_API_KEY the app still starts; the photo routes
+	// answer 503 photo_unavailable. Bad limit values fail here.
+	photoLimits, err := platePhotoLimits()
+	if err != nil {
+		return err
+	}
+	photoModel := envOr("CLAUDE_MODEL", "claude-haiku-5-5")
+	var analyzer platephoto.Analyzer
+	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
+		analyzer = platephoto.NewClaudeAnalyzer(key, photoModel)
+		log.Printf("plate photo on (%s; %d per user, %d in all per day; %s cooldown)",
+			photoModel, photoLimits.UserDaily, photoLimits.GlobalDaily, photoLimits.Cooldown)
+	} else {
+		log.Printf("plate photo off: ANTHROPIC_API_KEY is not set")
+	}
+	opts = append(opts, server.WithPlatePhoto(analyzer, photoModel, photoLimits))
 
 	// Reminders are optional: without a VAPID public key the push routes don't exist (D47).
 	if key := os.Getenv("VAPID_PUBLIC_KEY"); key != "" {
@@ -177,4 +196,30 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// platePhotoLimits reads PLATE_PHOTO_USER_DAILY, PLATE_PHOTO_GLOBAL_DAILY and PLATE_PHOTO_COOLDOWN_S
+// (defaults 3, 300, 15). Each must be a whole number: at least 1 (the cooldown may be 0).
+func platePhotoLimits() (platephoto.Limits, error) {
+	l := platephoto.DefaultLimits
+	for _, v := range []struct {
+		name string
+		min  int
+		set  func(int)
+	}{
+		{"PLATE_PHOTO_USER_DAILY", 1, func(n int) { l.UserDaily = n }},
+		{"PLATE_PHOTO_GLOBAL_DAILY", 1, func(n int) { l.GlobalDaily = n }},
+		{"PLATE_PHOTO_COOLDOWN_S", 0, func(n int) { l.Cooldown = time.Duration(n) * time.Second }},
+	} {
+		s := os.Getenv(v.name)
+		if s == "" {
+			continue
+		}
+		n, err := strconv.Atoi(s)
+		if err != nil || n < v.min {
+			return l, fmt.Errorf("%s must be a whole number ≥ %d, got %q", v.name, v.min, s)
+		}
+		v.set(n)
+	}
+	return l, nil
 }
