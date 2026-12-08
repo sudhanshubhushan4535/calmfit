@@ -278,16 +278,25 @@ func TestReserveLimits(t *testing.T) {
 	}
 
 	// A failed request frees its place; a pending one older than the stale window does too.
+	// (Which users got the 3 places is random, so use whichever rows exist.)
 	var some string
-	_ = db.QueryRow(ctx, `SELECT id::text FROM plate_photos WHERE local_date = $1 AND user_id = $2::uuid LIMIT 1`, day, c).Scan(&some)
+	if err := db.QueryRow(ctx, `SELECT id::text FROM plate_photos WHERE local_date = $1 LIMIT 1`, day).Scan(&some); err != nil {
+		t.Fatal(err)
+	}
 	if err := platephoto.Record(ctx, db, some, "failed", platephoto.Usage{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := platephoto.Reserve(ctx, db, c, day, "m", g); err != nil {
 		t.Fatalf("after a failure: %v", err)
 	}
-	_, _ = db.Exec(ctx, `UPDATE plate_photos SET created_at = now() - interval '10 minutes' WHERE local_date = $1 AND user_id = $2::uuid`, day, c)
-	if _, _, err := platephoto.Reserve(ctx, db, b, day, "m", platephoto.Limits{UserDaily: 3, GlobalDaily: 3}); err != nil {
+	if _, _, err := platephoto.Reserve(ctx, db, c, day, "m", g); !errors.Is(err, platephoto.ErrGlobalLimit) {
+		t.Fatalf("full again: %v", err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE plate_photos SET created_at = now() - interval '10 minutes'
+		WHERE id = (SELECT id FROM plate_photos WHERE local_date = $1 AND status = 'pending' LIMIT 1)`, day); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := platephoto.Reserve(ctx, db, b, day, "m", g); err != nil {
 		t.Fatalf("after stale pending rows: %v", err)
 	}
 
@@ -322,5 +331,50 @@ func TestPlatePhotoPerUserLimit(t *testing.T) {
 	}
 	if a, b := post(other), post(other); a != 200 || b != 429 {
 		t.Fatalf("other: %d %d", a, b)
+	}
+}
+
+func TestQuickAddWhey(t *testing.T) {
+	e := setup(t, nil, platephoto.DefaultLimits) // works without an API key
+	c := testutil.Login(t, e.url, e.fv, e.prefix+"q")
+	other := testutil.Login(t, e.url, e.fv, e.prefix+"q2")
+	whey := func(m map[string]any) (float64, float64) {
+		f := m["foods"].([]any)[0].(map[string]any)
+		return f["count"].(float64), m["totals"].(map[string]any)["protein_g"].(float64)
+	}
+	if s, m := send(t, c, "GET", e.url+"/plate/quick", "", nil); s != 200 {
+		t.Fatalf("get: %d %v", s, m)
+	} else if n, p := whey(m); n != 0 || p != 0 {
+		t.Fatalf("start: %v %v", n, p)
+	}
+	send(t, c, "POST", e.url+"/plate/quick/whey", "", nil)
+	s, m := send(t, c, "POST", e.url+"/plate/quick/whey", "", nil)
+	if n, p := whey(m); s != 200 || n != 2 || p != 48 {
+		t.Fatalf("two scoops: %d %v %v", s, n, p)
+	}
+	s, m = send(t, c, "DELETE", e.url+"/plate/quick/whey", "", nil)
+	if n, p := whey(m); s != 200 || n != 1 || p != 24 {
+		t.Fatalf("undo: %d %v %v", s, n, p)
+	}
+	// Someone else's day is separate; unknown foods are refused; removing below 0 is a no-op.
+	if _, m := send(t, other, "GET", e.url+"/plate/quick", "", nil); m["foods"].([]any)[0].(map[string]any)["count"] != 0.0 {
+		t.Fatalf("other user: %v", m)
+	}
+	if s, _ := send(t, c, "POST", e.url+"/plate/quick/pizza", "", nil); s != 404 {
+		t.Fatalf("unknown food: %d", s)
+	}
+	send(t, c, "DELETE", e.url+"/plate/quick/whey", "", nil)
+	if s, m := send(t, c, "DELETE", e.url+"/plate/quick/whey", "", nil); s != 200 || m["foods"].([]any)[0].(map[string]any)["count"] != 0.0 {
+		t.Fatalf("below zero: %d %v", s, m)
+	}
+	// Capped per day.
+	for range 20 {
+		send(t, c, "POST", e.url+"/plate/quick/whey", "", nil)
+	}
+	if s, m := send(t, c, "POST", e.url+"/plate/quick/whey", "", nil); s != 429 || m["error"] != "quick_limit" {
+		t.Fatalf("cap: %d %v", s, m)
+	}
+	if s, _ := send(t, http.DefaultClient, "POST", e.url+"/plate/quick/whey", "", nil); s != 401 {
+		t.Fatalf("signed out: %d", s)
 	}
 }

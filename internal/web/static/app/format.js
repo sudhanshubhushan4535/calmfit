@@ -47,6 +47,7 @@ const MESSAGES = {
   photo_unreadable: "Couldn't read that photo (it didn't count). Try again with the whole plate in good light.",
   photo_analysis_failed: "Couldn't analyse the photo right now (it didn't count). Please try again.",
   meal_not_found: 'That meal can no longer be saved.',
+  quick_limit: "That's the most for one day.",
 };
 export function friendly(err) {
   if (err && MESSAGES[err.code]) return MESSAGES[err.code];

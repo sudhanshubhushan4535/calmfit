@@ -1,14 +1,14 @@
 // Plate check (spec "Plate check"): after each of 3 meals, tap Protein ✓ and Fiber ✓. Shown as a
 // daily score %, with the streak of good plate days. No grams, no calories, no guilt.
 import { api, ApiError } from '../api.js';
-import { el, screen, showError, ring, sheet, toast, busy } from '../ui.js';
+import { el, screen, showError, ring, sheet, toast, busy, stepper } from '../ui.js';
 import { icon } from '../icons.js';
 import { weekday, friendly } from '../format.js';
 import { scaleItem, totals, fitSize } from '../photo.js';
 
 const MEALS = [['breakfast', 'Breakfast', 'sun'], ['lunch', 'Lunch', 'bowl'], ['dinner', 'Dinner', 'moon']];
 
-let st = null; // {summary, quota}
+let st = null; // {summary, quota, quick}
 
 function toggle(meal, field) {
   const today = st.summary.today;
@@ -47,6 +47,7 @@ function render() {
           el('div', { class: 'muted tiny' }, `Protein matters most: ${good_day_min} of ${today.max} points makes a good plate day.`))),
       MEALS.map(mealRow)),
     photoCard(),
+    quickCard(),
     el('section', { class: 'card' },
       el('div', { class: 'section-row' }, el('div', { class: 'label' }, 'Your week'),
         streak > 0 ? el('div', { class: 'streak on' }, icon('flame', 16), `${streak} good ${streak === 1 ? 'day' : 'days'} in a row`) : null),
@@ -61,9 +62,38 @@ function render() {
 }
 
 export default async function plate() {
-  const [summary, quota] = await Promise.all([api('GET', '/plate'), api('GET', '/plate/photo/quota').catch(() => null)]);
-  st = { summary, quota };
+  const [summary, quota, quick] = await Promise.all([api('GET', '/plate'),
+    api('GET', '/plate/photo/quota').catch(() => null), api('GET', '/plate/quick').catch(() => null)]);
+  st = { summary, quota, quick };
   render();
+}
+
+// ---- Quick add (D69): one tap for a fixed food, no photo ----
+
+let quickBusy = false;
+function quickStep(food, n) {
+  if (quickBusy) return;
+  const f = st.quick.foods.find(x => x.id === food);
+  if (n < 0 && f.count === 0) return;
+  quickBusy = true;
+  f.count += n; // show the tap at once
+  render();
+  api(n > 0 ? 'POST' : 'DELETE', `/plate/quick/${food}`)
+    .then(d => { st.quick = d; })
+    .catch(e => { f.count -= n; showError(e); })
+    .finally(() => { quickBusy = false; render(); });
+}
+
+function quickCard() {
+  const q = st.quick;
+  if (!q || !q.foods.length) return null;
+  return el('section', { class: 'card quick-card' },
+    el('div', { class: 'label' }, 'Quick add'),
+    q.foods.map(f => el('div', { class: 'quick-food' },
+      el('div', {}, el('strong', {}, f.name),
+        el('div', { class: 'muted small' }, `${f.per.protein_g} g protein · 1 scoop`),
+        f.count ? el('div', { class: 'quick-today' }, `Today ${Math.round(f.per.protein_g * f.count * 10) / 10} g`) : null),
+      stepper(f.name, String(f.count), n => quickStep(f.id, n), f.count === 1 ? 'scoop' : 'scoops'))));
 }
 
 // ---- Plate photo → macros (D68) ----

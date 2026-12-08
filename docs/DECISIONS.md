@@ -1107,3 +1107,10 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   15 s read/write deadlines for that request.
 - **Why:** the pilot wanted macros without typing; the limits cap the worst-case spend at a few
   dollars a day.
+
+### D69. Quick add: one tap for whey
+- **Choice:** a "Quick add" card on the Nutrition tab with a − / + stepper for "1 scoop whey"
+  (30 g: 24 g protein, 120 kcal, fixed in `platephoto.QuickFoods`). Each tap is a `quick_adds` row
+  (user, IST day, food); − removes today's latest. No AI, no daily limit beyond 20 taps per food.
+- **Why:** a photo can't tell a protein shake from kheer (the pilot's first try); a tap is exact and
+  free. More foods only when asked.

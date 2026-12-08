@@ -59,6 +59,9 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("GET /plate/photo/quota", requireUser(http.HandlerFunc(h.quota)))
 	mux.Handle("POST /plate/photo", requireUser(http.HandlerFunc(h.analyze)))
 	mux.Handle("PUT /plate/photo/{id}", requireUser(http.HandlerFunc(h.save)))
+	mux.Handle("GET /plate/quick", requireUser(http.HandlerFunc(h.quickGet)))
+	mux.Handle("POST /plate/quick/{food}", requireUser(http.HandlerFunc(h.quickAdd)))
+	mux.Handle("DELETE /plate/quick/{food}", requireUser(http.HandlerFunc(h.quickRemove)))
 }
 
 func (h *Handler) today() time.Time {

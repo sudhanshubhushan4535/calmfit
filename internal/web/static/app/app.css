@@ -745,3 +745,9 @@ button.photo-card { width: 100%; text-align: left; align-items: center; gap: .8r
 .pi-portion { font-weight: 700; color: var(--brand-2); }
 .photo-note { display: flex; gap: .4rem; align-items: flex-start; background: var(--soft); color: var(--soft-ink); border-radius: 12px; padding: .55rem .7rem; font-size: .9rem; margin: .8rem 0 .4rem; }
 .photo-save { width: 100%; margin-top: .6rem; }
+
+/* Quick add (D69) */
+.quick-food { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding-top: .4rem; }
+.quick-food .stepper { flex: none; }
+.quick-today { margin-top: .2rem; font-size: .85rem; font-weight: 700; color: var(--brand-2); }
+.quick-food > div:first-child { flex: 1; min-width: 0; }
