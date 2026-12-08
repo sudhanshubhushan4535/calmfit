@@ -64,6 +64,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("POST /workouts/{id}/complete", requireUser(http.HandlerFunc(h.complete)))
 	mux.Handle("GET /review/weekly", requireUser(http.HandlerFunc(h.weeklyReview)))
 	mux.Handle("GET /progress/weekly", requireUser(http.HandlerFunc(h.weeklyProgress)))
+	mux.Handle("GET /progress/strength", requireUser(http.HandlerFunc(h.strengthIndex)))
 	mux.Handle("GET /progress/{exerciseID}", requireUser(http.HandlerFunc(h.exerciseProgress)))
 	mux.Handle("GET /exercises/{id}/history", requireUser(http.HandlerFunc(h.exerciseHistory)))
 	mux.Handle("GET /workouts/recent", requireUser(http.HandlerFunc(h.recentWorkouts)))

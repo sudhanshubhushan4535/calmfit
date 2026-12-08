@@ -994,3 +994,19 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** the landing page set a distinctive identity; the product should feel like the same thing
   from the first tap. If gym-floor glare makes dark mode missed, it comes back as an explicit
   setting, not an automatic switch.
+
+### D62. Progress dashboard: one Push / Pull / Legs strength index
+- **Choice:** `#/dashboard` (linked from Progress) is a single screen to screenshot: workouts in
+  the chosen range, one strength-index line each for Push, Pull and Legs, and where each line ends.
+  Ranges: 30 days (default), 3 / 6 months, 1 year, custom. A "clean view" hides the controls.
+  - `GET /progress/strength` computes the lines on request from logged sets (no new table or
+    migration). Per set, Epley e1RM = weight × (1 + reps/30); sets above 20 reps are skipped.
+    Per workout, an exercise counts once (its best set).
+  - Baseline = the exercise's first session ever, per group (Push / Pull / Legs from the day name).
+    It is all-time, so changing the date range never resets it to 100.
+  - A workout's index is 100 + the mean % change of the exercises in it that already have a
+    baseline. A first session only sets a baseline, never counts as 0 %, so a new exercise cannot
+    drag a line down. A later workout with nothing comparable gets no point, and rest days get none.
+  - Body weight isn't recorded anywhere in v1, so the dashboard doesn't show it.
+- **Why:** the earlier per-exercise dashboard (D61) was rolled back. This is one picture of
+  "am I getting stronger?" across the program, honest about what it measures (strength, not muscle).

@@ -132,6 +132,8 @@ function render() {
   const y = window.scrollY;
   screen(
     el('header', { class: 'page-head' }, el('h1', {}, 'Progress'), el('p', { class: 'muted' }, 'Every number here comes from sets you logged.')),
+    el('a', { class: 'card dash-link', href: '#/dashboard' }, icon('chart', 20), el('div', {}, el('strong', {}, 'Strength dashboard'),
+      el('div', { class: 'muted small' }, 'Push, Pull and Legs over time, screenshot-ready')), icon('next', 18)),
     weekCard(),
     reviewSection(),
     strengthSection(),

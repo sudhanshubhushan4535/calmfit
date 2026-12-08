@@ -15,13 +15,14 @@ import account from './views/account.js';
 import routines from './views/routines.js';
 import routineEdit from './views/routine.js';
 import overview from './views/overview.js';
+import dashboard from './views/dashboard.js';
 
 // Routes without the tab bar are full-screen.
-const FULL = new Set(['signin', 'onboarding', 'workout', 'next', 'overview', 'routine']);
+const FULL = new Set(['signin', 'onboarding', 'workout', 'next', 'overview', 'routine', 'dashboard']);
 // Which tab a non-tab route belongs to.
-const TAB_OF = { overview: 'routines', routine: 'routines', account: 'today' };
+const TAB_OF = { overview: 'routines', routine: 'routines', account: 'today', dashboard: 'progress' };
 
-export const views = { signin, onboarding, today, workout, next, plate, progress, account, routines, routine: routineEdit, overview };
+export const views = { signin, onboarding, today, workout, next, plate, progress, account, routines, routine: routineEdit, overview, dashboard };
 
 export const app = {
   me: null,
