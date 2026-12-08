@@ -284,20 +284,11 @@ button:disabled { opacity: .45; cursor: default; }
 .cold { background: var(--soft); border-radius: 18px; padding: .9rem; margin-top: .5rem; }
 .cold-q { margin: 0 0 .7rem; font-weight: 700; }
 .finish { padding: .6rem 0 1.5rem; }
-.rest-host { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 9; }
-.rest-dock {
-  display: flex; align-items: center; gap: .75rem; background: #0e1a13; color: #fff; border-radius: 22px; padding: .6rem .7rem;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .35); animation: rise .2s ease;
-}
-.rest-dock .ring-bg { stroke: rgba(255, 255, 255, .15); }
-.rest-dock .ring-fg { stroke: var(--lime); }
-.rest-dock.over { background: #14532d; }
-.rest-clock { font-weight: 850; font-variant-numeric: tabular-nums; font-size: .98rem; }
-.rest-text { flex: 1; min-width: 0; }
-.rest-next { font-weight: 700; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rest-acts { display: flex; gap: .35rem; }
-.rest-btn { min-width: 46px; height: 44px; border-radius: 14px; border: 0; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 800; padding: 0 .55rem; }
-.rest-btn.skip { background: var(--lime); color: var(--lime-ink); }
+.rest-host { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 9; display: flex; justify-content: center; pointer-events: none; }
+.rest-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .95rem; border-radius: 999px; background: var(--brand); color: #fff;
+  font-weight: 800; font-size: .92rem; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+.rest-pill.ready { background: var(--lime); color: var(--lime-ink); }
+.set-rest { margin-left: .45rem; font-size: .75rem; font-weight: 600; color: var(--muted); }
 @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
 
 /* Workout complete */

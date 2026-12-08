@@ -304,7 +304,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	}
 
 	rows, err = q.Query(ctx, `
-		SELECT exercise_id, set_number, weight_g, reps, logged_at
+		SELECT exercise_id, set_number, weight_g, reps, logged_at, rest_s
 		FROM workout_sets WHERE workout_id = $1::uuid
 		ORDER BY exercise_id, set_number`, id)
 	if err != nil {
@@ -313,7 +313,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	for rows.Next() {
 		var exID string
 		var s LoggedSet
-		if err := rows.Scan(&exID, &s.SetNumber, &s.WeightG, &s.Reps, &s.LoggedAt); err != nil {
+		if err := rows.Scan(&exID, &s.SetNumber, &s.WeightG, &s.Reps, &s.LoggedAt, &s.RestS); err != nil {
 			rows.Close()
 			return Workout{}, nil, fmt.Errorf("scan set: %w", err)
 		}

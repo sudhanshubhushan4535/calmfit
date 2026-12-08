@@ -129,16 +129,20 @@ test('standalone detection: display-mode on Android/desktop, navigator.standalon
 });
 
 import * as timer from './static/app/timer.js';
-test('rest timer is a deadline: counts down, adjusts, never negative', () => {
-  const t = timer.start(90, 1_000_000);
-  assert.equal(timer.remaining(t, 1_000_000), 90);
-  assert.equal(timer.remaining(t, 1_000_000 + 30_500), 60); // rounds up: 59.5 s left shows 60
-  assert.equal(timer.remaining(t, 1_000_000 + 200_000), 0);
-  const longer = timer.adjust(t, 15, 1_000_000 + 30_000);
-  assert.equal(timer.remaining(longer, 1_000_000 + 30_000), 75);
-  const skipped = timer.adjust(t, -600, 1_000_000);
-  assert.equal(timer.remaining(skipped, 1_000_000), 0);
-  assert.equal(timer.progress(t, 1_000_000 + 45_000), 0.5);
+test('rest stopwatch: counts up, records only set n-1 → n of the same exercise, stops at 10 min', () => {
+  const t0 = 1_000_000;
+  const last = { exerciseId: 'Barbell_Squat', setNumber: 1, at: t0 };
+  assert.equal(timer.elapsed(t0, t0 + 95_900), 95);
+  assert.equal(timer.restFor(last, 'Barbell_Squat', 2, t0 + 95_000), 95);
+  assert.equal(timer.restFor(last, 'Barbell_Squat', 3, t0 + 95_000), null, 'set 2 was skipped');
+  assert.equal(timer.restFor(last, 'Leg_Extensions', 2, t0 + 95_000), null, 'another exercise');
+  assert.equal(timer.restFor(last, 'Barbell_Squat', 1, t0 + 95_000), null, 'nothing before set 1');
+  assert.equal(timer.restFor(null, 'Barbell_Squat', 2, t0), null);
+  assert.equal(timer.restFor(last, 'Barbell_Squat', 2, t0 + 600_000), 600);
+  assert.equal(timer.restFor(last, 'Barbell_Squat', 2, t0 + 601_000), null, 'over 10 min is a break');
+  assert.equal(timer.running(last, t0 + 600_000), true);
+  assert.equal(timer.running(last, t0 + 601_000), false, 'never logged again: the pill stops');
+  assert.equal(timer.running(null, t0), false);
   assert.equal(timer.clock(75), '1:15');
   assert.equal(timer.clock(5), '0:05');
 });
@@ -171,16 +175,6 @@ test('completion copy, records and dates', () => {
   assert.equal(shortDate('2026-11-26'), 'Nov 26');
   assert.equal(setLabel({ weight_g: 60000, reps: 12 }), '60 kg × 12');
   assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');
-});
-
-test('skipping the rest turns the timer off for that exercise only', () => {
-  let off = [];
-  assert.equal(timer.isOff(off, 'Barbell_Squat'), false);
-  off = timer.turnOff(off, 'Barbell_Squat');
-  off = timer.turnOff(off, 'Barbell_Squat'); // twice is the same as once
-  assert.deepEqual(off, ['Barbell_Squat']);
-  assert.equal(timer.isOff(off, 'Barbell_Squat'), true);
-  assert.equal(timer.isOff(off, 'Leg_Extensions'), false, 'the next exercise keeps its timer');
 });
 
 import { score, compareSets, trendChip, headline, trendOf } from './static/app/format.js';

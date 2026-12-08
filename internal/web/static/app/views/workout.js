@@ -1,10 +1,10 @@
 // The workout (spec steps 3, 6, 9; D56): one card per exercise, one tap ✓ per set with +/− steppers,
 // the usual-weight question on a first-ever exercise, "Do later", how-to and history sheets, last
-// time's numbers, elapsed time and progress, and a rest timer after every set.
+// time's numbers, elapsed time and progress, and a small rest stopwatch between sets (D64).
 // Every set goes through the pending queue and is flushed in order, because the server only accepts
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
-import { el, screen, stepper, toast, showError, busy, ring } from '../ui.js';
+import { el, screen, stepper, toast, showError, busy } from '../ui.js';
 import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
@@ -14,7 +14,7 @@ import { historySheet, howToSheet, loadHistory, lastTimeLine, forgetHistory, thu
 import { rxLabel } from './overview.js';
 import { openPicker } from './picker.js';
 
-let st = null; // {app, wo, queue, drafts, flushing, finishArmed, rest, last}
+let st = null; // {app, wo, queue, drafts, flushing, finishArmed, lastLog, last}
 let tick = null;
 
 function storage() {
@@ -64,61 +64,26 @@ function targetFor(ex, n) {
   return (n > logged && ex.remaining[n - 1 - logged]) || ex.plan.sets[n - 1];
 }
 
-// ---- Rest timer: a deadline kept in sessionStorage, so a reload keeps it. ----
-const REST_KEY = () => 'calmfit.rest.' + st.wo.id;
-const REST_OFF_KEY = () => 'calmfit.restoff.' + st.wo.id; // exercises whose timer was skipped
-function saveRest() {
-  try {
-    st.rest ? sessionStorage.setItem(REST_KEY(), JSON.stringify(st.rest)) : sessionStorage.removeItem(REST_KEY());
-    sessionStorage.setItem(REST_OFF_KEY(), JSON.stringify(st.restOff));
-  } catch {}
-}
-function startRest(ex, n) {
-  const secs = ex.rest_s ?? 180;
-  const total = st.wo.exercises.reduce((a, e) => a + setsOf(e), 0);
-  if (secs <= 0 || loggedCount() >= total || timer.isOff(st.restOff, ex.id)) { st.rest = null; saveRest(); return; }
-  const nextLabel = n < setsOf(ex) ? `Set ${n + 1} of ${ex.name}` : nextExerciseName(ex);
-  st.rest = { ...timer.start(secs, Date.now()), exerciseId: ex.id, label: nextLabel, done: false };
-  saveRest();
-}
-// skipRest ends this rest; skipping a running timer also turns it off for this exercise this session.
-function skipRest() {
-  const r = st.rest;
-  if (r && r.exerciseId && timer.remaining(r, Date.now()) > 0) {
-    st.restOff = timer.turnOff(st.restOff, r.exerciseId);
-    const ex = st.wo.exercises.find(e => e.id === r.exerciseId);
-    if (ex && ex.sets.length < setsOf(ex)) toast(`Rest timer off for ${ex.name} today.`);
-  }
-  st.rest = null;
-  saveRest();
-  paintDock();
-}
-function nextExerciseName(ex) {
-  const i = st.wo.exercises.findIndex(e => e.id === ex.id);
-  const nx = st.wo.exercises.slice(i + 1).find(e => e.sets.length < setsOf(e)) || st.wo.exercises.find(e => e.sets.length < setsOf(e) && e.id !== ex.id);
-  return nx ? nx.name : 'Finish';
+// ---- Rest stopwatch (D64): a small pill counting up since the last logged set. The start is kept
+// in sessionStorage, so a reload keeps it. Logging the next set of the same exercise records the gap.
+const LAST_KEY = () => 'calmfit.lastlog.' + st.wo.id;
+function saveLast() {
+  try { st.lastLog ? sessionStorage.setItem(LAST_KEY(), JSON.stringify(st.lastLog)) : sessionStorage.removeItem(LAST_KEY()); } catch {}
 }
 
-function restDock() {
-  const r = st.rest;
-  if (!r) return null;
+function restPill() {
   const now = Date.now();
-  const left = timer.remaining(r, now);
-  const set = delta => { st.rest = { ...st.rest, ...timer.adjust(st.rest, delta, Date.now()) }; saveRest(); paintDock(); };
-  return el('div', { class: 'rest-dock' + (left === 0 ? ' over' : ''), role: 'timer', 'aria-live': 'off' },
-    ring(timer.progress(r, now), 58, el('div', { class: 'rest-clock' }, timer.clock(left))),
-    el('div', { class: 'rest-text' },
-      el('div', { class: 'label light' }, left === 0 ? 'Rest over' : 'Rest'),
-      el('div', { class: 'rest-next' }, left === 0 ? `Go: ${r.label}` : `Next: ${r.label}`)),
-    el('div', { class: 'rest-acts' },
-      left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds less', onclick: () => set(-15) }, '−15') : null,
-      left > 0 ? el('button', { type: 'button', class: 'rest-btn', 'aria-label': '15 seconds more', onclick: () => set(15) }, '+15') : null,
-      el('button', { type: 'button', class: 'rest-btn skip', onclick: skipRest }, left > 0 ? 'Skip' : 'Done')));
+  if (!timer.running(st.lastLog, now)) return null;
+  const secs = timer.elapsed(st.lastLog.at, now);
+  const ex = st.wo.exercises.find(e => e.id === st.lastLog.exerciseId);
+  const ready = ex && ex.rest_s > 0 && secs >= ex.rest_s; // the exercise's usual rest has passed
+  return el('div', { class: 'rest-pill' + (ready ? ' ready' : ''), role: 'timer', 'aria-live': 'off', 'aria-label': 'Rest since your last set' },
+    icon('timer', 15), el('span', {}, 'Rest ' + timer.clock(secs)));
 }
 
 function paintDock() {
   const host = document.getElementById('rest-host');
-  if (host) host.replaceChildren(...[restDock()].filter(Boolean));
+  if (host) host.replaceChildren(...[restPill()].filter(Boolean));
 }
 
 function paintClock() {
@@ -131,15 +96,7 @@ function startTick() {
   tick = setInterval(() => {
     if (!st || document.body.dataset.route !== 'workout') { clearInterval(tick); tick = null; return; }
     paintClock();
-    if (st.rest) {
-      const left = timer.remaining(st.rest, Date.now());
-      if (left === 0 && !st.rest.done) {
-        st.rest.done = true;
-        saveRest();
-        if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
-      }
-      paintDock();
-    }
+    paintDock();
   }, 500);
 }
 
@@ -151,11 +108,20 @@ function loggedCount() {
 function logSet(ex, n) {
   const key = ex.id + ':' + n;
   const d = st.drafts[key];
-  const editing = ex.sets.some(s => s.set_number === n);
-  st.queue.add({ exercise_id: ex.id, set_number: n, weight_g: d.weight_g, reps: d.reps }); // on the phone first
+  const editing = ex.sets.some(s => s.set_number === n) || st.queue.has(ex.id, n);
+  const set = { exercise_id: ex.id, set_number: n, weight_g: d.weight_g, reps: d.reps };
+  if (!editing) { // an edit keeps the rest measured the first time
+    const now = Date.now();
+    const rest = timer.restFor(st.lastLog, ex.id, n, now);
+    if (rest !== null) set.rest_s = rest;
+    st.lastLog = { exerciseId: ex.id, setNumber: n, at: now };
+  }
+  st.queue.add(set); // on the phone first
   delete st.drafts[key];
   for (let m = n + 1; m <= setsOf(ex); m++) delete st.drafts[ex.id + ':' + m]; // re-prefill from new targets
-  if (!editing) startRest(ex, n);
+  const total = st.wo.exercises.reduce((a, e) => a + setsOf(e), 0);
+  if (loggedCount() >= total) st.lastLog = null; // the last set of the workout: nothing to rest for
+  saveLast();
   sync();
 }
 
@@ -177,7 +143,8 @@ function setRow(ex, n) {
     const hit = logged.reps >= t.reps && logged.weight_g >= t.weight_g;
     return el('div', { class: 'set done' },
       el('span', { class: 'set-badge ok' }, icon('check', 16)),
-      el('span', { class: 'set-val' }, setLabel(logged)),
+      el('span', { class: 'set-val' }, setLabel(logged),
+        logged.rest_s != null ? el('span', { class: 'set-rest' }, 'rest ' + timer.clock(logged.rest_s)) : null),
       el('span', { class: 'set-tag' + (hit ? ' hit' : '') }, hit ? 'Target hit' : `Target ${setLabel(t)}`),
       el('button', { type: 'button', class: 'link small', onclick: () => {
         st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps };
@@ -305,7 +272,7 @@ function finishBar() {
       if (skipped > 0 && !st.finishArmed) { st.finishArmed = true; return render(); }
       try {
         st.app.summary = await api('POST', `/workouts/${st.wo.id}/complete`);
-        st.rest = null; saveRest();
+        st.lastLog = null; saveLast();
         forgetHistory();
         st.app.go('next');
       } catch (e) { st.finishArmed = false; showError(e); render(); }
@@ -337,18 +304,15 @@ function render() {
     st.app.me.voice_enabled ? voicePanel(st, sync, replaceExercise, render) : null,
     st.wo.exercises.map(exerciseCard),
     finishBar(),
-    el('div', { id: 'rest-host', class: 'rest-host' }, restDock()));
+    el('div', { id: 'rest-host', class: 'rest-host' }, restPill()));
   paintClock();
   window.scrollTo(0, y); // re-rendering must not jump the page while logging
 }
 
 export default async function workout(app) {
   const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
-  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, rest: null, restOff: [], last: new Map(), lastSets: new Map() };
-  try {
-    st.rest = JSON.parse(sessionStorage.getItem(REST_KEY()) || 'null');
-    st.restOff = JSON.parse(sessionStorage.getItem(REST_OFF_KEY()) || '[]');
-  } catch {}
+  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, lastLog: null, last: new Map(), lastSets: new Map() };
+  try { st.lastLog = JSON.parse(sessionStorage.getItem(LAST_KEY()) || 'null'); } catch {}
   startTick();
   await sync(); // sets left unsaved before a refresh or crash go first
 }

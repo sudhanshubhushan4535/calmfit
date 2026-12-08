@@ -30,6 +30,7 @@ const (
 
 	maxBodyBytes = 4 << 10
 	maxWeightG   = progression.MaxWeightG
+	maxRestS     = 600 // a longer gap is a break, not a rest (D64)
 )
 
 // Error codes returned as {"error": code}.
@@ -83,6 +84,7 @@ type LoggedSet struct {
 	WeightG   int       `json:"weight_g"`
 	Reps      int       `json:"reps"`
 	LoggedAt  time.Time `json:"logged_at"`
+	RestS     *int      `json:"rest_s"` // rest before this set, seconds; nil = not measured (D64)
 }
 
 // Exercise is one exercise in a workout or a preview.
@@ -592,6 +594,7 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		SetNumber  int    `json:"set_number"`
 		WeightG    int    `json:"weight_g"`
 		Reps       int    `json:"reps"`
+		RestS      *int   `json:"rest_s"` // rest since the previous set of this exercise, measured by the app
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -609,6 +612,12 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 	case body.Reps < progression.MinReps || body.Reps > progression.MaxReps:
 		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("reps must be %d–%d", progression.MinReps, progression.MaxReps))
 		return
+	case body.RestS != nil && (*body.RestS < 0 || *body.RestS > maxRestS):
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("rest_s must be 0–%d", maxRestS))
+		return
+	}
+	if body.SetNumber == 1 {
+		body.RestS = nil // nothing before set 1 to rest from
 	}
 
 	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
@@ -637,12 +646,14 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 				return apiError{http.StatusBadRequest, fmt.Sprintf("log set %d first", body.SetNumber-1)}
 			}
 		}
-		// Upsert: a retry or an edit of the same set never creates a second row.
+		// Upsert: a retry or an edit of the same set never creates a second row. An edit sends no
+		// rest, so the measured one is kept.
 		_, err = tx.Exec(ctx, `
-			INSERT INTO workout_sets (workout_id, exercise_id, set_number, weight_g, reps) VALUES ($1::uuid, $2, $3, $4, $5)
+			INSERT INTO workout_sets (workout_id, exercise_id, set_number, weight_g, reps, rest_s) VALUES ($1::uuid, $2, $3, $4, $5, $6)
 			ON CONFLICT (workout_id, exercise_id, set_number)
-			DO UPDATE SET weight_g = EXCLUDED.weight_g, reps = EXCLUDED.reps, logged_at = now()`,
-			id, body.ExerciseID, body.SetNumber, body.WeightG, body.Reps)
+			DO UPDATE SET weight_g = EXCLUDED.weight_g, reps = EXCLUDED.reps, logged_at = now(),
+			              rest_s = coalesce(EXCLUDED.rest_s, workout_sets.rest_s)`,
+			id, body.ExerciseID, body.SetNumber, body.WeightG, body.Reps, body.RestS)
 		return err
 	})
 	if err != nil {
