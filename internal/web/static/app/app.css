@@ -292,7 +292,9 @@ button:disabled { opacity: .45; cursor: default; }
 .rest-row.ready .rest-goal { color: var(--lime-ink); opacity: .75; }
 .rest-row.ready .rest-bar { background: rgba(0,0,0,.12); }
 .rest-row.ready .rest-bar i { background: var(--lime-ink); }
-.set-rest { display: inline-flex; align-items: center; gap: .2rem; margin-left: .55rem; padding: .1rem .45rem; border-radius: 999px; background: var(--card-2); font-size: .76rem; font-weight: 700; color: var(--muted); vertical-align: middle; }
+.rest-gap { display: flex; justify-content: center; align-items: center; height: 0; position: relative; z-index: 1; }
+.rest-gap span { display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .5rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  font-size: .74rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
 
 /* Workout complete */

@@ -1060,7 +1060,7 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   tile opens the history cards. The rest time shows inside the next set's card ("Rest 1:22 · usual
   1:30" with a bar, lime when ready) instead of a floating pill that could cover the log button; the
   header clock stays the workout's elapsed time.
-  Each logged set keeps its rest as a small clock chip ("⏱ 1:44"). The set card no longer repeats the
+  Each measured rest sits as a small clock chip on the line between the two sets ("⏱ 1:44"; 3 sets, 2 rests). The set card no longer repeats the
   per-set reason (its target says what to lift), and the last-time row drops the "Last time" word:
   the history icon says it.
   The plan's green reason box became one short line, the engine summary's first clause, shown only
@@ -1079,3 +1079,12 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   when the PR was set, with NEW for the last 7 days.
 - **Why:** "heaviest weight" crowned 12.5 kg × 2 over 10 kg × 12. One rule that matches the strength
   graph is easier to trust than several record kinds.
+
+### D67. The cold-start question opens on a sensible weight
+- **Choice:** "What weight do you usually lift for 10–12 reps?" is prefilled from a per-exercise table
+  (`static/app/starter.js`): a common working weight for someone a few months in (squat 40 kg, lateral
+  raise 5 kg per hand, leg press 80 kg), rounded to the step and never under the empty bar. Fallback by
+  equipment and compound/isolation for exercises added later. Dumbbells say "kg per hand".
+- **Not changed:** the engine (R13). It's only the prefill the user confirms; "I don't know" still
+  starts at the lightest option.
+- **Why:** one step (2.5 kg) for every exercise looked broken to a new user and cost many taps.

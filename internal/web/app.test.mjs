@@ -221,3 +221,14 @@ test('the pending queue keeps a set\'s measured rest', async () => {
   assert.equal(q.get('Squat', 2).rest_s, 104);
   assert.equal('rest_s' in q.get('Squat', 1), false); // an edit or set 1 sends none, so the saved rest stays
 });
+
+test('the cold-start prefill is a sensible weight per exercise, not one step', async () => {
+  const { starterWeight } = await import('./static/app/starter.js');
+  assert.equal(starterWeight({ id: 'Barbell_Squat', equipment: 'barbell', weight_step_g: 2500 }), 40000);
+  assert.equal(starterWeight({ id: 'Side_Lateral_Raise', equipment: 'dumbbell', weight_step_g: 2500 }), 5000);
+  assert.equal(starterWeight({ id: 'Leg_Press', equipment: 'machine', weight_step_g: 5000 }), 80000);
+  assert.equal(starterWeight({ id: 'Landmine_Press', equipment: 'barbell', weight_step_g: 2500 }), 20000); // never under the bar
+  assert.equal(starterWeight({ id: 'Kettlebell_Swing', equipment: 'kettlebell', weight_step_g: 4000 }), 12000);
+  assert.equal(starterWeight({ id: 'New_Cable_Thing', equipment: 'cable', movement_type: 'isolation', weight_step_g: 5000 }), 15000);
+  assert.equal(starterWeight({ id: 'Arnold_Press', equipment: 'dumbbell', weight_step_g: 5000 }), 10000); // rounded to the step
+});

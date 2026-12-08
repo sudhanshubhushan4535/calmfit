@@ -8,6 +8,7 @@ import { el, screen, stepper, toast, showError, busy } from '../ui.js';
 import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
+import { starterWeight } from '../starter.js';
 import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
 import { historySheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
@@ -138,6 +139,15 @@ function logSet(ex, n) {
   sync();
 }
 
+// restGap is the rest taken before logged set n, drawn on the line between set n-1 and set n (D65):
+// 3 sets show 2 rests. Nothing for set 1, a set not logged yet, or a rest that wasn't measured.
+function restGap(ex, n) {
+  const s = n > 1 && !st.drafts[ex.id + ':' + n] ? ex.sets.find(x => x.set_number === n) : null;
+  if (!s || s.rest_s == null) return null;
+  return el('div', { class: 'rest-gap', 'aria-label': `Rest between set ${n - 1} and ${n}: ${timer.clock(s.rest_s)}` },
+    el('span', {}, icon('timer', 13), timer.clock(s.rest_s)));
+}
+
 function setRow(ex, n) {
   const key = ex.id + ':' + n;
   const logged = ex.sets.find(s => s.set_number === n);
@@ -157,8 +167,7 @@ function setRow(ex, n) {
     return el('div', { class: 'set done' },
       el('span', { class: 'set-badge ok' }, icon('check', 16)),
       el('span', { class: 'set-val' }, setLabel(logged),
-        // The rest taken before this set stays on it (D65): a small clock, so it reads as "rested 1:42".
-        logged.rest_s != null ? el('span', { class: 'set-rest', 'aria-label': 'Rested ' + timer.clock(logged.rest_s) }, icon('timer', 13), timer.clock(logged.rest_s)) : null),
+        null),
       el('span', { class: 'set-tag' + (hit ? ' hit' : '') }, hit ? 'Target hit' : `Target ${setLabel(t)}`),
       el('button', { type: 'button', class: 'link small', onclick: () => {
         st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps };
@@ -187,7 +196,8 @@ function setRow(ex, n) {
 
 function coldStart(ex) {
   const key = ex.id + ':usual';
-  st.drafts[key] ||= Math.max(ex.weight_step_g, 2500);
+  st.drafts[key] ||= starterWeight(ex); // a common starting weight for this exercise (D67), not 2.5 kg
+  const floor = ex.equipment === 'barbell' ? 20000 : ex.weight_step_g;
   const send = body => async ev => busy(ev.currentTarget, async () => {
     try {
       replaceExercise(await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/cold-start`, body));
@@ -196,8 +206,10 @@ function coldStart(ex) {
     } catch (e) { showError(e); }
   });
   return el('div', { class: 'cold' },
-    el('p', { class: 'cold-q' }, 'First time on this exercise. What weight do you usually lift?'),
-    stepper('usual weight', kg(st.drafts[key]), s => { st.drafts[key] = Math.max(ex.weight_step_g, st.drafts[key] + s * ex.weight_step_g); render(); }, 'kg'),
+    el('p', { class: 'cold-q' }, 'First time on this exercise. What weight do you usually lift for 10–12 reps?'),
+    stepper('usual weight', kg(st.drafts[key]), s => { st.drafts[key] = Math.max(floor, st.drafts[key] + s * ex.weight_step_g); render(); },
+      ex.equipment === 'dumbbell' ? 'kg per hand' : 'kg'),
+    el('p', { class: 'muted tiny' }, 'Filled in with a common starting weight. Change it to yours.'),
     el('div', { class: 'row' },
       el('button', { type: 'button', class: 'btn-primary', onclick: send({ usual_kg: st.drafts[key] / 1000 }) }, 'Use this weight'),
       el('button', { type: 'button', class: 'btn-secondary', onclick: send({ dont_know: true }) }, "I don't know")),
@@ -256,7 +268,7 @@ function exerciseCard(ex, i) {
     card.append(el('div', { class: 'warmups muted small' }, 'Warm-up (not logged): ' +
       ex.plan.warmups.map(w => `${kg(w.weight_g)} kg × ${w.reps}`).join(' · ')));
   }
-  for (let k = 1; k <= n; k++) card.append(setRow(ex, k));
+  for (let k = 1; k <= n; k++) card.append(...[restGap(ex, k), setRow(ex, k)].filter(Boolean)); // DOM append would print "null"
   return card;
 }
 
