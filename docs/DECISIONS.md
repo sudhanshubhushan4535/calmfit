@@ -1056,10 +1056,12 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   `#/dashboard` stays as an alias.
 - **Duplicates removed:** exercise card **How to** (the photo opens it) and **History** (the
   "Last time" row opens it, and now also holds the "vs last time" chip); the "Auto progression" label
-  (only a user's own exercise is labelled); the workout header %; Home's "Today's step" line (the hero
-  says it) and quick-action row (each repeated a tab or the hero's routine pill). Home's Last workout
-  tile opens the history cards. The rest time moved into the sticky header clock ("Rest 1:22")
-  instead of a floating pill that could cover the log button.
+  (only a user's own exercise is labelled); the workout header %; Home's quick-action row (each repeated a tab or the hero's routine pill). Home's Last workout
+  tile opens the history cards. The rest time shows inside the next set's card ("Rest 1:22 · usual
+  1:30" with a bar, lime when ready) instead of a floating pill that could cover the log button; the
+  header clock stays the workout's elapsed time.
+- **Home wording:** the "Today's step: Pull" line stays; the hero no longer says "Your next workout"
+  (it read as not-today), and a one-day routine's label says "Today" rather than "Next up".
 - **Why:** the pilot user asked for fewer repeats and for Progress to be the graph they share.
 
 ### D66. A personal record is the best set by estimated 1-rep max

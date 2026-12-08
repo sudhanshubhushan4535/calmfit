@@ -20,8 +20,11 @@ function today() {
 
 function header(app, next) {
   const initial = ((app.me.name || app.me.email || '?')[0] || '?').toUpperCase();
+  const day = dayName(next.day);
   return el('header', { class: 'home-head' },
-    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me))),
+    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me)),
+      el('p', { class: 'today-line' }, el('span', { class: 'today-dot', 'aria-hidden': 'true' }),
+        next.in_progress_workout_id ? ['Today: finish your ', el('b', {}, day), ' workout'] : ['Today\'s step: ', el('b', {}, day)])),
     el('a', { class: 'avatar', href: '#/account', 'aria-label': 'Profile and settings' }, initial));
 }
 
@@ -34,8 +37,9 @@ function hero(app, next) {
       resuming ? el('span', { class: 'pill' }, icon('layers', 14), next.routine_name || 'Your routine')
         : el('button', { type: 'button', class: 'pill pill-btn', 'aria-label': `Routine: ${next.routine_name || 'Your routine'}. Switch routine`, onclick: () => openSwitcher(app) },
           icon('layers', 14), next.routine_name || 'Your routine', el('span', { class: 'pill-change' }, 'Change', icon('down', 14))),
-      el('span', { class: 'hero-label' }, resuming ? 'In progress' : next.day_count > 1 ? `Day ${next.day_index + 1} of ${next.day_count}` : 'Next up')),
-    el('div', { class: 'hero-kicker' }, resuming ? 'Pick up where you left off' : 'Your next workout'),
+      el('span', { class: 'hero-label' }, resuming ? 'In progress' : next.day_count > 1 ? `Day ${next.day_index + 1} of ${next.day_count}` : 'Today')),
+    // Only when resuming: "Your next workout" read as not-today, and the line above says it's today's.
+    resuming ? el('div', { class: 'hero-kicker' }, 'Pick up where you left off') : null,
     el('h2', { class: 'hero-title' }, dayName(next.day)),
     el('div', { class: 'hero-meta' },
       el('span', {}, icon('clock', 16), `~${estimateMinutes(next.exercises)} min`),

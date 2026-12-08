@@ -284,8 +284,16 @@ button:disabled { opacity: .45; cursor: default; }
 .cold { background: var(--soft); border-radius: 18px; padding: .9rem; margin-top: .5rem; }
 .cold-q { margin: 0 0 .7rem; font-weight: 700; }
 .finish { padding: .6rem 0 1.5rem; }
-.wo-clock.rest { background: var(--brand); color: #fff; border-color: var(--brand); }
-.wo-clock.rest.ready { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+.rest-row { margin: .55rem 0 .2rem; padding: .55rem .75rem; border-radius: 14px; background: var(--brand); color: #fff; }
+.rest-line { display: flex; align-items: center; gap: .4rem; font-weight: 700; }
+.rest-time { font-weight: 850; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.rest-goal { margin-left: auto; color: rgba(255,255,255,.75); }
+.rest-bar { height: 4px; margin-top: .45rem; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; }
+.rest-bar i { display: block; height: 100%; width: 0; background: var(--lime); border-radius: inherit; transition: width .9s linear; }
+.rest-row.ready { background: var(--lime); color: var(--lime-ink); }
+.rest-row.ready .rest-goal { color: var(--lime-ink); opacity: .75; }
+.rest-row.ready .rest-bar { background: rgba(0,0,0,.12); }
+.rest-row.ready .rest-bar i { background: var(--lime-ink); }
 .set-rest { margin-left: .45rem; font-size: .75rem; font-weight: 600; color: var(--muted); }
 @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
 

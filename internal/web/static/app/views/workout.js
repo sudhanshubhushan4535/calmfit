@@ -64,26 +64,46 @@ function targetFor(ex, n) {
   return (n > logged && ex.remaining[n - 1 - logged]) || ex.plan.sets[n - 1];
 }
 
-// ---- Rest stopwatch (D64): counts up since the last logged set (shown in the header clock). The start is kept
+// ---- Rest stopwatch (D64): counts up since the last logged set (shown in the next set's card). The start is kept
 // in sessionStorage, so a reload keeps it. Logging the next set of the same exercise records the gap.
 const LAST_KEY = () => 'calmfit.lastlog.' + st.wo.id;
 function saveLast() {
   try { st.lastLog ? sessionStorage.setItem(LAST_KEY(), JSON.stringify(st.lastLog)) : sessionStorage.removeItem(LAST_KEY()); } catch {}
 }
 
-// paintClock fills the header clock (D65): "Rest 1:22" while resting (lime once the exercise's usual
-// rest has passed), otherwise the workout's elapsed time. In the sticky header, so it never covers a
-// button.
+// paintClock fills the header clock: the workout's elapsed time, always (it never resets).
 function paintClock() {
   const c = document.getElementById('wo-clock');
-  if (!c) return;
+  if (c) c.lastElementChild.textContent = timer.clock(Math.floor((Date.now() - Date.parse(st.wo.started_at)) / 1000));
+  paintRest();
+}
+
+// restRow is the rest before set n (D65), inside that set's card: counting up from the last logged set
+// of the same exercise, against the exercise's usual rest. It is the value logSet records, so what
+// you see is what's saved. Absent for set 1, after another exercise, or past MAX_REST_S.
+function restRow(ex, n) {
+  if (timer.restFor(st.lastLog, ex.id, n, Date.now()) === null) return null;
+  return el('div', { class: 'rest-row', id: 'rest-now', role: 'timer', 'aria-label': 'Rest since your last set' },
+    el('div', { class: 'rest-line' }, icon('timer', 16), el('span', { class: 'rest-word' }, 'Rest'),
+      el('span', { class: 'rest-time' }, '0:00'),
+      ex.rest_s > 0 ? el('span', { class: 'rest-goal muted small' }, 'usual ' + timer.clock(ex.rest_s)) : null),
+    ex.rest_s > 0 ? el('div', { class: 'rest-bar' }, el('i')) : null);
+}
+
+function paintRest() {
+  const r = document.getElementById('rest-now');
+  if (!r) return;
   const now = Date.now();
-  const resting = timer.running(st.lastLog, now);
-  const ex = resting && st.wo.exercises.find(e => e.id === st.lastLog.exerciseId);
-  const secs = resting ? timer.elapsed(st.lastLog.at, now) : Math.floor((now - Date.parse(st.wo.started_at)) / 1000);
-  c.className = 'wo-clock' + (resting ? ' rest' : '') + (ex && ex.rest_s > 0 && secs >= ex.rest_s ? ' ready' : '');
-  c.setAttribute('aria-label', resting ? 'Rest since your last set' : 'Workout time');
-  c.lastElementChild.textContent = (resting ? 'Rest ' : '') + timer.clock(secs);
+  if (!timer.running(st.lastLog, now)) { r.remove(); return; }
+  const secs = timer.elapsed(st.lastLog.at, now);
+  const ex = st.wo.exercises.find(e => e.id === st.lastLog.exerciseId);
+  const goal = ex && ex.rest_s > 0 ? ex.rest_s : 0;
+  const ready = goal > 0 && secs >= goal;
+  r.classList.toggle('ready', ready);
+  r.querySelector('.rest-word').textContent = ready ? 'Ready · rest' : 'Rest';
+  r.querySelector('.rest-time').textContent = timer.clock(secs);
+  const bar = r.querySelector('.rest-bar i');
+  if (bar) bar.style.width = Math.min(100, (secs / goal) * 100) + '%';
 }
 
 function startTick() {
@@ -158,6 +178,7 @@ function setRow(ex, n) {
       el('span', { class: 'set-title' }, `Set ${n} of ${setsOf(ex)}`),
       el('span', { class: 'muted small' }, 'Target ' + setLabel(t))),
     t.why && t.why !== ex.plan.summary ? el('div', { class: 'why small' }, t.why) : null,
+    restRow(ex, n),
     el('div', { class: 'set-controls' + (bodyweight ? ' one' : '') },
       bodyweight ? null : stepper('weight', kg(d.weight_g), s => { d.weight_g = nextWeight(ex, d.weight_g, s); render(); }, 'kg'),
       stepper('reps', String(d.reps), s => { d.reps = stepReps(d.reps, s); render(); }, 'reps')),
@@ -288,7 +309,7 @@ function render() {
         el('div', { class: 'wo-titles' },
           el('div', { class: 'muted tiny' }, st.wo.routine_name || ''),
           el('h1', {}, dayName(st.wo.day))),
-        el('div', { class: 'wo-clock', id: 'wo-clock', role: 'timer', 'aria-live': 'off' }, icon('timer', 16), el('span', {}, '0:00'))),
+        el('div', { class: 'wo-clock', id: 'wo-clock', role: 'timer', 'aria-label': 'Workout time', 'aria-live': 'off' }, icon('timer', 16), el('span', {}, '0:00'))),
       el('div', { class: 'progress-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(logged) },
         el('div', { class: 'progress-fill', style: `width:${pct}%` })),
       el('div', { class: 'wo-stats muted small' },

@@ -53,17 +53,21 @@ async function remindersSection() {
   return box;
 }
 
-function daysSection() {
+// daysSection is the weekly target (days_per_week, chosen at sign-up): it sets Home's "x of N", the
+// streak and the reminder spacing, never the routine order. The saved value shows selected (D65).
+function daysSection(current) {
   const status = el('p', { class: 'muted small' }, 'Changing this never resets your progress.');
   return el('section', { class: 'card' },
-    el('h2', {}, 'Gym days per week'),
-    el('div', { class: 'choices left' }, [2, 3, 4, 5, 6].map(d => el('button', { type: 'button', class: 'choice', onclick: ev => {
+    el('h2', {}, 'Weekly target'),
+    el('p', { class: 'muted small' }, 'Workouts per week. Sets your Home goal, streak and reminders. Your routine order doesn\'t change.'),
+    el('div', { class: 'choices left' }, [2, 3, 4, 5, 6].map(d => el('button', { type: 'button', class: 'choice' + (d === current ? ' on' : ''),
+      'aria-pressed': String(d === current), onclick: ev => {
       const btn = ev.currentTarget; // currentTarget is null once the handler has awaited
       return busy(btn, async () => {
       try {
         await api('POST', '/onboarding', { days_per_week: d });
-        for (const b of btn.parentNode.children) b.classList.toggle('on', b === btn);
-        status.textContent = `Saved: ${d} days a week.`;
+        for (const b of btn.parentNode.children) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); }
+        status.textContent = `Saved. Home now counts to ${d} each week.`;
       } catch (e) { showError(e); }
       });
     } }, String(d)))),
@@ -96,7 +100,7 @@ export default async function account(app) {
       el('div', { class: 'eyebrow' }, 'Signed in'),
       el('h1', {}, me.name || me.email),
       me.name ? el('p', { class: 'muted' }, me.email) : null),
-    daysSection(),
+    daysSection(await api('GET', '/week').then(w => w.target, () => null)),
     await remindersSection(),
     el('section', { class: 'card' },
       el('h2', {}, 'Your data'),
