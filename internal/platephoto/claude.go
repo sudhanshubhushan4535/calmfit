@@ -65,7 +65,9 @@ Identify each distinct food on the plate or in the bowls. For each, estimate the
 way people describe it (for example "2 roti", "1 katori dal", "1 cup rice", "100 g paneer"), its
 weight in grams, and its calories, protein, carbohydrates, fat and fiber for that portion. Assume
 typical home cooking (for example a teaspoon of oil or ghee per sabzi serving) unless the photo
-shows otherwise. Use realistic values from standard food composition data; do not round everything
+shows otherwise. Keep each name short (a dish name, at most 40 characters, for example "Whey
+protein in water") and each portion short (at most 25 characters). Drinks, shakes and supplements
+count as food. Use realistic values from standard food composition data; do not round everything
 to the same number.
 
 Set is_food to false if the photo does not show food or a meal (then items is [], totals are all

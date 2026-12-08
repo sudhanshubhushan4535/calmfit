@@ -67,6 +67,13 @@ func TestParseReply(t *testing.T) {
 		t.Fatalf("not food: %+v, %v", nf, err)
 	}
 
+	// Names from the model are tidied, never a reason to fail.
+	long := strings.Repeat("Whey protein powder scoop mixed ", 5)
+	tidy, err := ParseReply(strings.Replace(strings.Replace(goodReply, `"Roti"`, `"  "`, 1), `" Dal "`, `"`+long+`"`, 1))
+	if err != nil || tidy.Items[0].Name != "Food item" || len([]rune(tidy.Items[1].Name)) != maxNameLen || !strings.HasSuffix(tidy.Items[1].Name, "…") {
+		t.Fatalf("tidy names: %+v, %v", tidy.Items, err)
+	}
+
 	bad := map[string]string{
 		"not JSON":          `Here are the macros: lots of protein`,
 		"missing field":     `{"is_food": true, "items": [], "totals": {"calories": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "fiber_g": 0}, "confidence": "low"}`,
@@ -75,7 +82,6 @@ func TestParseReply(t *testing.T) {
 		"bad confidence":    strings.Replace(goodReply, `"medium"`, `"very"`, 1),
 		"negative number":   strings.Replace(goodReply, `"protein_g": 8,`, `"protein_g": -8,`, 1),
 		"absurd number":     strings.Replace(goodReply, `"grams": 80`, `"grams": 80000`, 1),
-		"empty name":        strings.Replace(goodReply, `"Roti"`, `"  "`, 1),
 		"food with no item": `{"is_food": true, "items": [], "totals": {"calories": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "fiber_g": 0}, "confidence": "low", "note": ""}`,
 		"number as string":  strings.Replace(goodReply, `"grams": 80`, `"grams": "80"`, 1),
 	}

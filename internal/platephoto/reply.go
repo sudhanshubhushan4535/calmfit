@@ -99,6 +99,16 @@ func ParseReply(text string) (Result, error) {
 	default:
 		return Result{}, fmt.Errorf("%w: confidence %q", ErrBadReply, *raw.Confidence)
 	}
+	// Text from the model is tidied, not rejected: an empty name becomes "Food item" and long
+	// names or portions are cut to fit. Numbers stay strict (CleanItems).
+	for i := range *raw.Items {
+		it := &(*raw.Items)[i]
+		it.Name = clip(strings.TrimSpace(it.Name), maxNameLen)
+		it.Portion = clip(strings.TrimSpace(it.Portion), maxPortionLen)
+		if it.Name == "" {
+			it.Name = "Food item"
+		}
+	}
 	items, err := CleanItems(*raw.Items)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %v", ErrBadReply, err)
@@ -156,3 +166,11 @@ func Finish(r Result) Result {
 func within(v, max float64) bool { return v >= 0 && v <= max } // false for NaN
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+// clip cuts s to at most n characters, ending with "…" when it was longer.
+func clip(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return strings.TrimSpace(string([]rune(s)[:n-1])) + "…"
+}
