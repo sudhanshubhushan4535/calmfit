@@ -5,13 +5,12 @@
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
 import { el, screen, stepper, toast, showError, busy } from '../ui.js';
-import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip } from '../format.js';
+import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { icon } from '../icons.js';
 import { voicePanel } from './voice.js';
 import { historySheet, loadHistory, lastTimeLine, forgetHistory, thumbLink } from './sheets.js';
-import { rxLabel } from './overview.js';
 import { openPicker } from './picker.js';
 
 let st = null; // {app, wo, queue, drafts, flushing, finishArmed, lastLog, last}
@@ -158,7 +157,8 @@ function setRow(ex, n) {
     return el('div', { class: 'set done' },
       el('span', { class: 'set-badge ok' }, icon('check', 16)),
       el('span', { class: 'set-val' }, setLabel(logged),
-        logged.rest_s != null ? el('span', { class: 'set-rest' }, 'rest ' + timer.clock(logged.rest_s)) : null),
+        // The rest taken before this set stays on it (D65): a small clock, so it reads as "rested 1:42".
+        logged.rest_s != null ? el('span', { class: 'set-rest', 'aria-label': 'Rested ' + timer.clock(logged.rest_s) }, icon('timer', 13), timer.clock(logged.rest_s)) : null),
       el('span', { class: 'set-tag' + (hit ? ' hit' : '') }, hit ? 'Target hit' : `Target ${setLabel(t)}`),
       el('button', { type: 'button', class: 'link small', onclick: () => {
         st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps };
@@ -177,8 +177,7 @@ function setRow(ex, n) {
     el('div', { class: 'set-head' },
       el('span', { class: 'set-title' }, `Set ${n} of ${setsOf(ex)}`),
       el('span', { class: 'muted small' }, 'Target ' + setLabel(t))),
-    t.why && t.why !== ex.plan.summary ? el('div', { class: 'why small' }, t.why) : null,
-    restRow(ex, n),
+    restRow(ex, n), // D65: no per-set reason here; the target already says what to lift
     el('div', { class: 'set-controls' + (bodyweight ? ' one' : '') },
       bodyweight ? null : stepper('weight', kg(d.weight_g), s => { d.weight_g = nextWeight(ex, d.weight_g, s); render(); }, 'kg'),
       stepper('reps', String(d.reps), s => { d.reps = stepReps(d.reps, s); render(); }, 'reps')),
@@ -224,7 +223,7 @@ function lastLine(ex) {
   const chip = trendChip(compareSets(st.lastSets.get(ex.id), ex.sets));
   return el('button', { type: 'button', class: 'last-time', 'aria-label': 'History of ' + ex.name,
     onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) },
-    el('span', { class: 'last-top' }, icon('history', 15), el('span', { class: 'muted' }, 'Last time'), span, icon('next', 15, 'last-go')),
+    el('span', { class: 'last-top' }, icon('history', 15), span, icon('next', 15, 'last-go')), // the clock says "last time"
     chip ? el('span', { class: 'last-vs' }, el('span', { class: 'trend-chip t-' + chip.trend }, chip.text), el('span', { class: 'muted tiny' }, 'today vs last time')) : null);
 }
 
@@ -236,7 +235,6 @@ function exerciseCard(ex, i) {
     el('div', { class: 'ex-head' },
       thumbLink(ex, 48),
       el('div', { class: 'ex-title' },
-        el('div', { class: 'ex-index' }, `Exercise ${i + 1} · ${rxLabel(ex)}`),
         el('h2', {}, ex.name),
         ex.swapped_from ? el('div', { class: 'muted tiny' }, 'Instead of ' + ex.swapped_from) : null,
         ex.mode === 'manual' ? el('span', { class: 'mode-chip m-manual' }, MODE.manual) : null),
@@ -252,7 +250,8 @@ function exerciseCard(ex, i) {
     card.append(coldStart(ex));
     return card;
   }
-  card.append(el('div', { class: 'why-box' }, icon('bolt', 16), el('span', {}, ex.plan.summary)));
+  const change = changeLine(ex.plan.summary);
+  if (change) card.append(el('div', { class: 'change-line' }, icon('bolt', 14), el('span', {}, change)));
   if (ex.plan.warmups && ex.plan.warmups.length) {
     card.append(el('div', { class: 'warmups muted small' }, 'Warm-up (not logged): ' +
       ex.plan.warmups.map(w => `${kg(w.weight_g)} kg × ${w.reps}`).join(' · ')));

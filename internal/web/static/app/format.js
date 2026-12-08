@@ -174,3 +174,11 @@ export function headline(exercises) {
   if (!down.length) return { title: 'Strength held', sub: 'Same as last time. Consistency builds the next step.' };
   return { title: 'A lighter day', sub: 'Off days happen. Next time adjusts.' };
 }
+
+// changeLine is the one line the workout card shows about the plan (D65): the engine summary's first
+// clause, only when the weight changed (or a stall / top-of-range note the numbers can't say). Hold,
+// "add a rep", first-time and own-exercise plans show nothing: the filled-in target already says it.
+export function changeLine(summary) {
+  const first = (summary || '').split(';')[0].trim();
+  return /^([+\-−]\d|Stalled|Top of the range)/.test(first) ? first : null;
+}

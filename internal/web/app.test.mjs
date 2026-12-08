@@ -204,3 +204,11 @@ test('completion headline: strength first, one line', () => {
   assert.equal(headline([ex('Incline', 'down', -3)]).title, 'A lighter day');
   assert.equal(headline([{ name: 'New' }]).title, 'Baseline set');
 });
+
+test('changeLine shows only weight changes from the engine summary', async () => {
+  const { changeLine } = await import('./static/app/format.js');
+  assert.equal(changeLine('+5 kg on sets 1 and 2: you hit the top of the range; same weight, one more rep on the rest'), '+5 kg on sets 1 and 2: you hit the top of the range');
+  assert.equal(changeLine('-2.5 kg: under 8 reps two sessions in a row'), '-2.5 kg: under 8 reps two sessions in a row');
+  assert.equal(changeLine('Stalled 3 sessions: -5 kg on every set, then build back up'), 'Stalled 3 sessions: -5 kg on every set, then build back up');
+  for (const s of ['Same weights: add a rep on each set', 'Hold: set 1 got 7, aim for 8', 'Start at 20 kg: the lightest option', 'First time: aim for 8–12 reps', '', undefined]) assert.equal(changeLine(s), null, s);
+});

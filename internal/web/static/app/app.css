@@ -261,8 +261,6 @@ button:disabled { opacity: .45; cursor: default; }
 .trend-chip.t-down { background: #fff7ed; color: #9a3412; }
 .nt-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .2rem; }
 .done-grid.three { grid-template-columns: repeat(3, 1fr); }
-.why-box { display: flex; gap: .5rem; align-items: flex-start; color: var(--soft-ink); background: var(--soft); padding: .6rem .7rem; border-radius: 12px; font-size: .88rem; font-weight: 600; margin-bottom: .3rem; }
-.why-box .ico { margin-top: 2px; }
 .warmups { margin: .4rem 0; }
 .set { display: flex; align-items: center; gap: .65rem; padding: .6rem .1rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .set-badge { width: 30px; height: 30px; border-radius: 10px; background: var(--card-2); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; flex: none; }
@@ -294,7 +292,7 @@ button:disabled { opacity: .45; cursor: default; }
 .rest-row.ready .rest-goal { color: var(--lime-ink); opacity: .75; }
 .rest-row.ready .rest-bar { background: rgba(0,0,0,.12); }
 .rest-row.ready .rest-bar i { background: var(--lime-ink); }
-.set-rest { margin-left: .45rem; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.set-rest { display: inline-flex; align-items: center; gap: .2rem; margin-left: .55rem; padding: .1rem .45rem; border-radius: 999px; background: var(--card-2); font-size: .76rem; font-weight: 700; color: var(--muted); vertical-align: middle; }
 @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
 
 /* Workout complete */
@@ -691,7 +689,7 @@ body.shot main { padding-top: calc(28px + env(safe-area-inset-top)); }
 body.shot .tabs { display: none; }
 button.last-time { width: 100%; border: 0; font: inherit; font-size: .88rem; color: inherit; text-align: left; flex-direction: column; align-items: stretch; gap: .4rem; }
 .last-top { display: flex; align-items: center; gap: .45rem; }
-.last-top .last-val { margin-left: auto; }
+.last-top .last-val { flex: 1; font-weight: 700; text-align: left; margin-left: .15rem; }
 .last-vs { display: flex; align-items: center; gap: .5rem; }
 .last-go { color: var(--muted); }
 .ex-acts:empty { display: none; }
@@ -707,3 +705,5 @@ button.last-time { width: 100%; border: 0; font: inherit; font-size: .88rem; col
 .wk-foot { display: flex; justify-content: space-between; align-items: center; padding: .3rem .2rem 0; }
 .wk-foot span:last-child { display: inline-flex; align-items: center; gap: .2rem; }
 .pr-new { display: inline-block; margin-right: .35rem; padding: .05rem .4rem; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-weight: 800; font-size: .68rem; letter-spacing: .04em; }
+.change-line { display: flex; align-items: flex-start; gap: .35rem; margin: .1rem .2rem .5rem; font-size: .84rem; font-weight: 700; color: var(--brand-2); }
+.change-line svg { flex: none; }

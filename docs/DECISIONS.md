@@ -1060,6 +1060,12 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   tile opens the history cards. The rest time shows inside the next set's card ("Rest 1:22 · usual
   1:30" with a bar, lime when ready) instead of a floating pill that could cover the log button; the
   header clock stays the workout's elapsed time.
+  Each logged set keeps its rest as a small clock chip ("⏱ 1:44"). The set card no longer repeats the
+  per-set reason (its target says what to lift), and the last-time row drops the "Last time" word:
+  the history icon says it.
+  The plan's green reason box became one short line, the engine summary's first clause, shown only
+  when the weight changes (or a stall / top-of-range note); hold and "add a rep" plans show nothing. The "Exercise 1 · 3 × 12/10/8" line above
+  the name is gone mid-workout (the n/3 badge and each set's target say it); Preview keeps it.
 - **Home wording:** the "Today's step: Pull" line stays; the hero no longer says "Your next workout"
   (it read as not-today), and a one-day routine's label says "Today" rather than "Next up".
 - **Why:** the pilot user asked for fewer repeats and for Progress to be the graph they share.
