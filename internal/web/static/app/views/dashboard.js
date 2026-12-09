@@ -1,18 +1,18 @@
-// Progress dashboard (D62; the Progress tab since D65): one screen to screenshot. Workouts in the chosen range, the Push / Pull /
-// Legs strength index (estimated 1RM, 100 = each exercise's first session; computed on the server
-// over all history, so the baseline never moves with the range) and where each line ends.
+// Progress dashboard (D62; the Progress tab since D65): one screen to screenshot. Workouts in the
+// chosen range, the strength index by body part (D71: estimated 1RM, 100 = each exercise's first
+// session; computed on the server over all history, so the baseline never moves with the range) and
+// where each line ends. At most 3 lines at once: the most-trained parts, or the ones the user taps.
 import { api } from '../api.js';
 import { el, screen, toast } from '../ui.js';
-import { shiftDate } from '../format.js';
+import { shiftDate, BODY_PARTS, topParts, togglePart } from '../format.js';
 import { strengthChart } from '../charts.js';
 import { icon } from '../icons.js';
 import { recordsSheet, workoutsSheet } from './logbook.js';
 
 const RANGES = [['30d', '30 Days', 30], ['3m', '3 Months', 91], ['6m', '6 Months', 182], ['1y', '1 Year', 365], ['custom', 'Custom']];
-const GROUPS = [['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs']];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-let st = null; // {data, range, from, to, today}
+let st = null; // {data, range, from, to, today, pick}; pick = parts the user chose, null = automatic
 
 function localToday() {
   const d = new Date();
@@ -47,9 +47,14 @@ function render() {
   const { data, from, to } = st;
   const inRange = d => d >= from && d <= to;
   const workouts = data.workouts.filter(inRange).length;
+  const auto = topParts(data.series, from, to);
+  const chosen = st.pick || auto;
+  const shown = BODY_PARTS.filter(([p]) => chosen.includes(p));
   const lines = {};
-  for (const [g] of GROUPS) lines[g] = (data.series[g] || []).filter(p => inRange(p.date));
+  for (const [g] of shown) lines[g] = (data.series[g] || []).filter(p => inRange(p.date));
   const anyPoints = Object.values(lines).some(p => p.length);
+  const anyData = BODY_PARTS.some(([p]) => (data.series[p] || []).length);
+  const pick = p => { st.pick = togglePart(chosen, p); render(); };
 
   const custom = st.range === 'custom' ? el('div', { class: 'dash-custom' },
     el('input', { type: 'date', value: from, max: to, 'aria-label': 'From', onchange: e => { if (e.target.value) { st.from = e.target.value; render(); } } }),
@@ -68,9 +73,13 @@ function render() {
     el('section', { class: 'card dash-chart' },
       el('div', { class: 'dash-count' }, el('span', { class: 'dash-num' }, String(workouts)), el('span', { class: 'muted' }, workouts === 1 ? 'workout' : 'workouts')),
       el('div', { class: 'label' }, 'Strength index'),
+      anyData ? el('div', { class: 'part-chips dash-ctl', role: 'group', 'aria-label': 'Body parts to show, up to 3' },
+        BODY_PARTS.map(([p, name]) => el('button', { type: 'button', class: 'part-chip' + (chosen.includes(p) ? ' on' : ''),
+          'aria-pressed': String(chosen.includes(p)), onclick: () => pick(p) }, el('i', { class: 'ppl-dot ' + p }), name))) : null,
       anyPoints ? strengthChart(lines, from, to, fmt)
-        : el('p', { class: 'muted small dash-empty' }, 'No Push, Pull or Legs sessions in this range yet.'),
-      el('div', { class: 'ppl' }, GROUPS.map(([g, name]) => tile(g, name, data.series[g] || [], lines[g])))),
+        : el('p', { class: 'muted small dash-empty' }, anyData ? 'No sessions for these body parts in this range.' : 'Log a workout with weights to start your strength lines.'),
+      shown.length ? el('div', { class: 'ppl', style: `grid-template-columns: repeat(${shown.length}, 1fr)` },
+        shown.map(([g, name]) => tile(g, name, data.series[g] || [], lines[g]))) : null),
     el('p', { class: 'muted tiny dash-note' }, '100 = each exercise’s first session. Estimated 1-rep max: strength, not muscle size.'),
     el('div', { class: 'dash-tiles dash-ctl' },
       el('button', { type: 'button', class: 'card dash-tile', onclick: () => recordsSheet() }, icon('trophy', 20), el('span', {}, 'Personal records'), icon('next', 16)),
@@ -104,7 +113,7 @@ async function reload() {
 export default async function dashboard(app) {
   const today = localToday();
   const data = await api('GET', '/progress/strength');
-  st = { data, today, range: st ? st.range : '30d', from: st ? st.from : shiftDate(today, -29), to: st ? st.to : today };
+  st = { data, today, range: st ? st.range : '30d', from: st ? st.from : shiftDate(today, -29), to: st ? st.to : today, pick: st ? st.pick : null };
   render();
   const focus = app && app.progressFocus;
   if (app) app.progressFocus = null;

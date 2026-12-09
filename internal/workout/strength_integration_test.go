@@ -12,7 +12,7 @@ func TestStrengthIndexEndpoint(t *testing.T) {
 	e := setup(t)
 	c := e.user(t, "strength")
 
-	// Push day 1: best set 20 kg × 10 (set 2 is lighter). Push day 2: 22 kg × 10, +10 %.
+	// Incline press (chest) day 1: best set 20 kg × 10 (set 2 is lighter). Day 2: 22 kg × 10, +10 %.
 	_, w1 := e.start(t, c)
 	e.mustColdStart(t, c, w1.ID, inclinePress, `{"usual_kg":20}`)
 	e.mustLogSet(t, c, w1.ID, inclinePress, 1, 20000, 10)
@@ -30,9 +30,14 @@ func TestStrengthIndexEndpoint(t *testing.T) {
 		t.Fatalf("strength: %d %s", status, b)
 	}
 	s := decode[workout.StrengthIndex](t, b)
-	push := s.Series["push"]
-	if len(push) != 2 || push[0].Date != "2026-03-02" || push[0].Index != 100 || push[1].Index != 110 || push[1].Exercises != 1 {
-		t.Fatalf("push = %+v", push)
+	chest := s.Series["chest"]
+	if len(chest) != 2 || chest[0].Date != "2026-03-02" || chest[0].Index != 100 || chest[1].Index != 110 || chest[1].Exercises != 1 {
+		t.Fatalf("chest = %+v", chest)
+	}
+	for _, p := range workout.BodyParts {
+		if _, ok := s.Series[p]; !ok {
+			t.Fatalf("series has no %q line: %v", p, s.Series)
+		}
 	}
 	if len(s.Workouts) != 4 || s.Workouts[0] != "2026-03-02" {
 		t.Fatalf("workouts = %v", s.Workouts)

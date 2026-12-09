@@ -10,31 +10,35 @@ import (
 	"github.com/sudhanshubhushan4535/calmfit/internal/httpx"
 )
 
-// Strength index (D62): one Push, Pull and Legs line, 100 = each exercise's first session.
+// Strength index (D62; by body part since D71): one line per body part, 100 = each exercise's first
+// session. It works for any routine, because it groups exercises by muscle, not by workout name.
 //
 //   - A set's estimated 1RM is Epley: weight × (1 + reps/30). Sets above maxIndexReps are skipped:
-//     the formula is unreliable there.
+//     the formula is unreliable there, and so are bodyweight (0 kg) sets.
 //   - Per workout, each exercise counts once: its best e1RM that day.
-//   - An exercise's baseline is its first valid session ever (all time, never the chosen date
-//     range), kept per group: the same lift on a Push and a Legs day is two series.
-//   - A workout's group index is 100 + the mean % change of the exercises in it that already have
-//     a baseline from an earlier session. A first session only sets a baseline; it never counts as
-//     0 %. So a new exercise cannot drag the line down or spike it up.
-//   - The group's first workout is the 100 point. A later workout with no comparable exercise gets
-//     no point: nothing is drawn for days with no data.
+//   - An exercise's baseline is its first valid session ever (all time, never the chosen date range).
+//   - A workout's point on a body part's line is 100 + the mean % change of that part's exercises in
+//     it that already have a baseline from an earlier session. A first session only sets a baseline;
+//     it never counts as 0 %. So a new exercise cannot drag the line down or spike it up.
+//   - The part's first workout is the 100 point. A later workout with no comparable exercise for that
+//     part gets no point: nothing is drawn for days with no data.
+//   - Core, full-body and uncategorised exercises have no line.
 const maxIndexReps = 20
+
+// BodyParts are the lines of the index, in display order.
+var BodyParts = []string{"chest", "back", "shoulders", "arms", "legs"}
 
 // StrengthSet is one logged set with what the index needs.
 type StrengthSet struct {
 	WorkoutID  string
 	Date       string // local completion date, YYYY-MM-DD
-	Day        string // the workout's day name ("push", "Push A", "Legs", ...)
+	Muscle     string // the exercise's muscle_group ("quads", "biceps", ...)
 	ExerciseID string
 	WeightG    int
 	Reps       int
 }
 
-// IndexPoint is one workout on a group's line.
+// IndexPoint is one workout on a body part's line.
 type IndexPoint struct {
 	Date      string  `json:"date"`
 	Index     float64 `json:"index"`
@@ -45,18 +49,21 @@ type IndexPoint struct {
 // date (oldest first) so the client can count any date range without asking again.
 type StrengthIndex struct {
 	Workouts []string                `json:"workouts"`
-	Series   map[string][]IndexPoint `json:"series"` // push, pull, legs
+	Series   map[string][]IndexPoint `json:"series"` // one key per BodyParts entry
 }
 
-// groupOf maps a workout day name to push, pull or legs; "" for anything else (e.g. "Upper").
-func groupOf(day string) string {
-	d := strings.ToLower(day)
-	switch {
-	case strings.Contains(d, "push"):
-		return "push"
-	case strings.Contains(d, "pull"):
-		return "pull"
-	case strings.Contains(d, "leg"):
+// partOf maps an exercise's muscle group to its body part; "" for core, full body and unknown.
+func partOf(muscle string) string {
+	switch strings.ToLower(muscle) {
+	case "chest":
+		return "chest"
+	case "back":
+		return "back"
+	case "shoulders":
+		return "shoulders"
+	case "biceps", "triceps", "forearms":
+		return "arms"
+	case "quads", "hamstrings", "glutes", "calves":
 		return "legs"
 	}
 	return ""
@@ -64,7 +71,7 @@ func groupOf(day string) string {
 
 func e1rm(weightG, reps int) float64 { return float64(weightG) * (1 + float64(reps)/30) }
 
-// BuildStrengthIndex turns sets (ordered by workout completion, oldest first) into the three lines.
+// BuildStrengthIndex turns sets (ordered by workout completion, oldest first) into one line per body part.
 func BuildStrengthIndex(sets []StrengthSet) map[string][]IndexPoint {
 	type session struct {
 		date, group string
@@ -74,14 +81,15 @@ func BuildStrengthIndex(sets []StrengthSet) map[string][]IndexPoint {
 	var sessions []*session
 	byID := map[string]*session{}
 	for _, s := range sets {
-		g := groupOf(s.Day)
+		g := partOf(s.Muscle)
 		if g == "" || s.WeightG <= 0 || s.Reps < 1 || s.Reps > maxIndexReps {
 			continue
 		}
-		ss := byID[s.WorkoutID]
+		key := s.WorkoutID + "\x00" + g // one session per workout and body part
+		ss := byID[key]
 		if ss == nil {
 			ss = &session{date: s.Date, group: g, best: map[string]float64{}}
-			byID[s.WorkoutID] = ss
+			byID[key] = ss
 			sessions = append(sessions, ss)
 		}
 		v := e1rm(s.WeightG, s.Reps)
@@ -93,17 +101,19 @@ func BuildStrengthIndex(sets []StrengthSet) map[string][]IndexPoint {
 		}
 	}
 
-	out := map[string][]IndexPoint{"push": {}, "pull": {}, "legs": {}}
-	baseline := map[string]float64{} // group + "\x00" + exercise → first e1RM
+	out := map[string][]IndexPoint{}
+	for _, p := range BodyParts {
+		out[p] = []IndexPoint{}
+	}
+	baseline := map[string]float64{} // exercise → first e1RM
 	for _, ss := range sessions {
 		first := len(out[ss.group]) == 0
 		var sum float64
 		n := 0
 		for _, ex := range ss.order {
-			key := ss.group + "\x00" + ex
-			b, ok := baseline[key]
+			b, ok := baseline[ex]
 			if !ok {
-				baseline[key] = ss.best[ex]
+				baseline[ex] = ss.best[ex]
 				continue
 			}
 			sum += (ss.best[ex] - b) / b * 100
@@ -116,7 +126,7 @@ func BuildStrengthIndex(sets []StrengthSet) map[string][]IndexPoint {
 			out[ss.group] = append(out[ss.group], IndexPoint{Date: ss.date, Index: 100})
 		}
 	}
-	// Two workouts of a group on one date: keep the later one, so a date has one point per line.
+	// Two workouts with the same body part on one date: keep the later one, so a date has one point per line.
 	for g, pts := range out {
 		dedup := pts[:0]
 		for _, p := range pts {
@@ -142,9 +152,10 @@ func (h *Handler) strengthIndex(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
 	ctx := r.Context()
 	rows, err := h.DB.Query(ctx, `
-		SELECT w.id::text, w.completed_at, w.day, s.exercise_id, s.weight_g, s.reps
+		SELECT w.id::text, w.completed_at, coalesce(e.muscle_group, ''), s.exercise_id, s.weight_g, s.reps
 		FROM workouts w
 		JOIN workout_sets s ON s.workout_id = w.id
+		JOIN exercises e ON e.id = s.exercise_id
 		WHERE w.user_id = $1::uuid AND w.status = 'completed'
 		ORDER BY w.completed_at, w.started_at, s.exercise_id, s.set_number`, uid)
 	if err != nil {
@@ -156,7 +167,7 @@ func (h *Handler) strengthIndex(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var s StrengthSet
 		var at time.Time
-		if err := rows.Scan(&s.WorkoutID, &at, &s.Day, &s.ExerciseID, &s.WeightG, &s.Reps); err != nil {
+		if err := rows.Scan(&s.WorkoutID, &at, &s.Muscle, &s.ExerciseID, &s.WeightG, &s.Reps); err != nil {
 			httpx.InternalError(w, "strength: scan", err)
 			return
 		}

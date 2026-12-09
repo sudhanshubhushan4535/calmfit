@@ -257,3 +257,21 @@ test('photos are resized to 1024 px on the long edge, never up', () => {
   assert.deepEqual(fitSize(3024, 4032), { w: 768, h: 1024 });
   assert.deepEqual(fitSize(800, 600), { w: 800, h: 600 });
 });
+
+import { topParts, togglePart } from './static/app/format.js';
+
+test('strength lines: the 3 most-trained body parts in range, then all time', () => {
+  const pts = (...ds) => ds.map(date => ({ date, index: 100 }));
+  const series = { chest: pts('2026-11-01', '2026-11-05'), back: pts('2026-11-02'), shoulders: [],
+    arms: pts('2026-11-03', '2026-11-04', '2026-11-06'), legs: pts('2026-10-01', '2026-11-07') };
+  assert.deepEqual(topParts(series, '2026-11-01', '2026-11-30'), ['arms', 'chest', 'back']); // tie broken by display order
+  assert.deepEqual(topParts(series, '2026-12-01', '2026-12-31'), ['arms', 'chest', 'legs']); // nothing in range: all time
+  assert.deepEqual(topParts({}, '2026-11-01', '2026-11-30'), []);
+});
+
+test('strength lines: toggling keeps 1 to 3, dropping the earliest chosen', () => {
+  assert.deepEqual(togglePart(['chest', 'back'], 'legs'), ['chest', 'back', 'legs']);
+  assert.deepEqual(togglePart(['chest', 'back', 'legs'], 'arms'), ['back', 'legs', 'arms']);
+  assert.deepEqual(togglePart(['chest', 'back'], 'chest'), ['back']);
+  assert.deepEqual(togglePart(['back'], 'back'), ['back']); // the last line stays
+});

@@ -194,3 +194,22 @@ export function changeLine(summary) {
   const first = (summary || '').split(';')[0].trim();
   return /^([+\-−]\d|Stalled|Top of the range)/.test(first) ? first : null;
 }
+
+// Strength index by body part (D71). topParts picks the lines to draw when the user hasn't chosen:
+// the parts with the most sessions in [from, to] (ties in display order), at most max; if none has a
+// session in range, the most-trained parts overall, so the chips never start empty.
+export const BODY_PARTS = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs']];
+export function topParts(series, from, to, max = 3) {
+  const count = inRange => BODY_PARTS.map(([p], i) => ({ p, i, n: (series[p] || []).filter(inRange).length }))
+    .filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max).map(x => x.p);
+  const inRange = count(q => q.date >= from && q.date <= to);
+  return inRange.length ? inRange : count(() => true);
+}
+
+// togglePart turns one chip on or off: at least one line stays, at most max; adding past max drops
+// the earliest chosen. The list stays in the order chosen; draw in BODY_PARTS order.
+export function togglePart(chosen, part, max = 3) {
+  let next = chosen.includes(part) ? (chosen.length > 1 ? chosen.filter(p => p !== part) : chosen) : [...chosen, part];
+  if (next.length > max) next = next.slice(next.length - max);
+  return next;
+}

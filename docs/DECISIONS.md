@@ -1127,3 +1127,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   the day switcher already fix the rotation). Analytics counts stay as they were.
 - **Why:** the pilot logged a test workout they never did, and it inflated their charts and next
   weights.
+
+### D71. Strength index by body part, not by workout name
+- **Choice:** the Progress chart's lines are body parts from each exercise's `muscle_group`: Chest,
+  Back, Shoulders, Arms (biceps, triceps, forearms) and Legs (quads, hamstrings, glutes, calves).
+  Core, full-body and uncategorised exercises have no line. Everything else in D62 stays: Epley
+  e1RM, best set per exercise per workout, 100 = each exercise's first session, first sessions only
+  set a baseline. An exercise now has one baseline, whatever day it's trained on.
+- **Readable:** at most 3 lines at once. By default the parts with the most sessions in the chosen
+  range; chips let the user pick (adding a 4th drops the earliest chosen; one always stays). The
+  tiles below show the shown lines and double as the legend in the screenshot view.
+- **Why:** D62 grouped by day name ("push", "pull", "leg"), so a custom routine ("Upper", "Day A")
+  drew nothing. Per-exercise lines would clutter; one full-body line says too little. Per-exercise
+  detail stays in each exercise's own history.

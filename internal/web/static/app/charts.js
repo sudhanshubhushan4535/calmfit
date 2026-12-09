@@ -40,7 +40,7 @@ export function setOneChart(p) {
   return svg;
 }
 
-// ── Strength index (D62): Push, Pull and Legs lines on a real date axis, 100 = baseline ──────────
+// ── Strength index (D62, by body part since D71): up to 3 lines on a real date axis, 100 = baseline 
 const SW = 340, SH = 210, SP = { l: 30, r: 10, t: 14, b: 26 };
 const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
 
@@ -70,7 +70,7 @@ function smoothPath(p) {
 // strengthChart: lines = {push: [{date, index}], ...} already cut to [from, to].
 export function strengthChart(lines, from, to, fmt) {
   const svg = s('svg', { viewBox: `0 0 ${SW} ${SH}`, class: 'chart strength-chart', role: 'img',
-    'aria-label': 'Strength index for Push, Pull and Legs, 100 is your baseline' });
+    'aria-label': `Strength index for ${Object.keys(lines).join(', ')}, 100 is your baseline` });
   const all = Object.values(lines).flat().map(q => q.index);
   let lo = Math.min(100, ...all), hi = Math.max(100, ...all);
   const span = Math.max(10, hi - lo);
