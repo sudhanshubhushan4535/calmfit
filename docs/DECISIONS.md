@@ -1140,3 +1140,11 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** D62 grouped by day name ("push", "pull", "leg"), so a custom routine ("Upper", "Day A")
   drew nothing. Per-exercise lines would clutter; one full-body line says too little. Per-exercise
   detail stays in each exercise's own history.
+
+### D72. An Overall strength line
+- **Choice:** one more line, `overall`, built like a body part over every exercise that has one:
+  a workout's point is 100 + the mean % change of all its comparable exercises (each exercise once,
+  so a part with more exercises weighs more). It is drawn in ink, a little thicker, and is on by
+  default with the 2 most-trained body parts (still 3 lines at most). Chest moved to a lighter green
+  so the two don't look alike.
+- **Why:** the pilot wanted one "am I getting stronger overall?" line next to the body parts.

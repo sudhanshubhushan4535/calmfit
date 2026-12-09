@@ -1,7 +1,8 @@
 // Progress dashboard (D62; the Progress tab since D65): one screen to screenshot. Workouts in the
 // chosen range, the strength index by body part (D71: estimated 1RM, 100 = each exercise's first
 // session; computed on the server over all history, so the baseline never moves with the range) and
-// where each line ends. At most 3 lines at once: the most-trained parts, or the ones the user taps.
+// where each line ends. At most 3 lines at once: Overall (D72) and the most-trained parts, or the
+// ones the user taps.
 import { api } from '../api.js';
 import { el, screen, toast } from '../ui.js';
 import { shiftDate, BODY_PARTS, topParts, togglePart } from '../format.js';

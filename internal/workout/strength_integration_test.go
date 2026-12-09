@@ -34,6 +34,9 @@ func TestStrengthIndexEndpoint(t *testing.T) {
 	if len(chest) != 2 || chest[0].Date != "2026-03-02" || chest[0].Index != 100 || chest[1].Index != 110 || chest[1].Exercises != 1 {
 		t.Fatalf("chest = %+v", chest)
 	}
+	if o := s.Series[workout.Overall]; len(o) != 2 || o[1].Index != 110 {
+		t.Fatalf("overall = %+v", o)
+	}
 	for _, p := range workout.BodyParts {
 		if _, ok := s.Series[p]; !ok {
 			t.Fatalf("series has no %q line: %v", p, s.Series)

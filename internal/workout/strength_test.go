@@ -27,6 +27,9 @@ func TestBuildStrengthIndex(t *testing.T) {
 		"legs":      {{"2026-11-02", 100, 0}},
 		"back":      {},
 		"shoulders": {},
+		// w1 baseline; w3 bench +10, pushdown +10 → 110 (dips, curl new); w5 bench 0, dips +10 → 105.
+		// w2 (squat) and w6 (rdl) only set baselines: no point.
+		"overall": {{"2026-11-01", 100, 0}, {"2026-11-04", 110, 2}, {"2026-11-08", 105, 2}},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got lines %v, want %d", got, len(want))

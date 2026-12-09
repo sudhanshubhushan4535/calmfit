@@ -23,10 +23,15 @@ import (
 //   - The part's first workout is the 100 point. A later workout with no comparable exercise for that
 //     part gets no point: nothing is drawn for days with no data.
 //   - Core, full-body and uncategorised exercises have no line.
+//   - The overall line (D72) is the same over every exercise that has a body part: each workout's
+//     point is 100 + the mean % change of all its comparable exercises, each exercise counting once.
 const maxIndexReps = 20
 
-// BodyParts are the lines of the index, in display order.
+// BodyParts are the body-part lines of the index, in display order; Overall is one more line.
 var BodyParts = []string{"chest", "back", "shoulders", "arms", "legs"}
+
+// Overall is the series key of the whole-body line (D72).
+const Overall = "overall"
 
 // StrengthSet is one logged set with what the index needs.
 type StrengthSet struct {
@@ -49,7 +54,7 @@ type IndexPoint struct {
 // date (oldest first) so the client can count any date range without asking again.
 type StrengthIndex struct {
 	Workouts []string                `json:"workouts"`
-	Series   map[string][]IndexPoint `json:"series"` // one key per BodyParts entry
+	Series   map[string][]IndexPoint `json:"series"` // Overall plus one key per BodyParts entry
 }
 
 // partOf maps an exercise's muscle group to its body part; "" for core, full body and unknown.
@@ -85,35 +90,38 @@ func BuildStrengthIndex(sets []StrengthSet) map[string][]IndexPoint {
 		if g == "" || s.WeightG <= 0 || s.Reps < 1 || s.Reps > maxIndexReps {
 			continue
 		}
-		key := s.WorkoutID + "\x00" + g // one session per workout and body part
-		ss := byID[key]
-		if ss == nil {
-			ss = &session{date: s.Date, group: g, best: map[string]float64{}}
-			byID[key] = ss
-			sessions = append(sessions, ss)
-		}
 		v := e1rm(s.WeightG, s.Reps)
-		if old, ok := ss.best[s.ExerciseID]; !ok {
-			ss.best[s.ExerciseID] = v
-			ss.order = append(ss.order, s.ExerciseID)
-		} else if v > old {
-			ss.best[s.ExerciseID] = v
+		for _, line := range [2]string{Overall, g} { // one session per workout and line
+			key := s.WorkoutID + "\x00" + line
+			ss := byID[key]
+			if ss == nil {
+				ss = &session{date: s.Date, group: line, best: map[string]float64{}}
+				byID[key] = ss
+				sessions = append(sessions, ss)
+			}
+			if old, ok := ss.best[s.ExerciseID]; !ok {
+				ss.best[s.ExerciseID] = v
+				ss.order = append(ss.order, s.ExerciseID)
+			} else if v > old {
+				ss.best[s.ExerciseID] = v
+			}
 		}
 	}
 
-	out := map[string][]IndexPoint{}
+	out := map[string][]IndexPoint{Overall: {}}
 	for _, p := range BodyParts {
 		out[p] = []IndexPoint{}
 	}
-	baseline := map[string]float64{} // exercise → first e1RM
+	baseline := map[string]float64{} // line + "\x00" + exercise → first e1RM (each line keeps its own)
 	for _, ss := range sessions {
 		first := len(out[ss.group]) == 0
 		var sum float64
 		n := 0
 		for _, ex := range ss.order {
-			b, ok := baseline[ex]
+			key := ss.group + "\x00" + ex
+			b, ok := baseline[key]
 			if !ok {
-				baseline[ex] = ss.best[ex]
+				baseline[key] = ss.best[ex]
 				continue
 			}
 			sum += (ss.best[ex] - b) / b * 100

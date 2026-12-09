@@ -195,15 +195,19 @@ export function changeLine(summary) {
   return /^([+\-−]\d|Stalled|Top of the range)/.test(first) ? first : null;
 }
 
-// Strength index by body part (D71). topParts picks the lines to draw when the user hasn't chosen:
-// the parts with the most sessions in [from, to] (ties in display order), at most max; if none has a
-// session in range, the most-trained parts overall, so the chips never start empty.
-export const BODY_PARTS = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs']];
+// Strength index by body part (D71) plus an Overall line (D72). topParts picks the lines to draw when
+// the user hasn't chosen: Overall when there is any data, then the body parts with the most sessions
+// in [from, to] (ties in display order), max lines in all; if no part has a session in range, the
+// most-trained parts overall, so the chips never start empty.
+export const BODY_PARTS = [['overall', 'Overall'], ['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs']];
 export function topParts(series, from, to, max = 3) {
-  const count = inRange => BODY_PARTS.map(([p], i) => ({ p, i, n: (series[p] || []).filter(inRange).length }))
-    .filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max).map(x => x.p);
+  const overall = (series.overall || []).length > 0;
+  const room = max - (overall ? 1 : 0);
+  const count = inRange => BODY_PARTS.slice(1).map(([p], i) => ({ p, i, n: (series[p] || []).filter(inRange).length }))
+    .filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, room).map(x => x.p);
   const inRange = count(q => q.date >= from && q.date <= to);
-  return inRange.length ? inRange : count(() => true);
+  const parts = inRange.length ? inRange : count(() => true);
+  return overall ? ['overall', ...parts] : parts;
 }
 
 // togglePart turns one chip on or off: at least one line stays, at most max; adding past max drops
