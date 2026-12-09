@@ -1114,3 +1114,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   (user, IST day, food); − removes today's latest. No AI, no daily limit beyond 20 taps per food.
 - **Why:** a photo can't tell a protein shake from kheer (the pilot's first try); a tap is exact and
   free. More foods only when asked.
+
+### D70. Delete a workout from history
+- **Choice:** a trash button on each Workout history card; a confirm names the day, date and set
+  count. `DELETE /workouts/{id}` removes a completed workout (exercises and sets cascade) and
+  answers 204; an in-progress one is 409 `workout_in_progress`, someone else's 404.
+- **Follows at once:** records, the strength index, history and the engine's next weights are all
+  read from what's left. The Progress screen reloads when the sheet closes.
+- **Derived stats:** the same transaction writes a `workout.deleted` event with the sets at deletion;
+  the worker subtracts them from that week's `weekly_stats`, never below zero.
+- **Not changed:** the routine's next day isn't rewound (the user may have trained since; Skip and
+  the day switcher already fix the rotation). Analytics counts stay as they were.
+- **Why:** the pilot logged a test workout they never did, and it inflated their charts and next
+  weights.

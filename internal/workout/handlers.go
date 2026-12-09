@@ -65,6 +65,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	mux.Handle("POST /workouts/{id}/exercises/{exerciseID}/swap", requireUser(http.HandlerFunc(h.swap)))
 	mux.Handle("POST /workouts/{id}/sets", requireUser(http.HandlerFunc(h.logSet)))
 	mux.Handle("POST /workouts/{id}/complete", requireUser(http.HandlerFunc(h.complete)))
+	mux.Handle("DELETE /workouts/{id}", requireUser(http.HandlerFunc(h.deleteWorkout)))
 	mux.Handle("GET /review/weekly", requireUser(http.HandlerFunc(h.weeklyReview)))
 	mux.Handle("GET /progress/weekly", requireUser(http.HandlerFunc(h.weeklyProgress)))
 	mux.Handle("GET /progress/strength", requireUser(http.HandlerFunc(h.strengthIndex)))
@@ -737,6 +738,42 @@ func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, sum)
+}
+
+// deleteWorkout removes one completed workout from history (D70): its exercises and sets cascade.
+// Records, the strength index and the engine's next weights are read from what's left, so they
+// follow at once. The worker takes it out of weekly_stats through a workout.deleted event, written
+// in the same transaction. The routine's next day is not rewound. An in-progress workout answers
+// 409: it is ended from the workout screen, not deleted from history.
+func (h *Handler) deleteWorkout(w http.ResponseWriter, r *http.Request) {
+	uid, _ := auth.UserID(r.Context())
+	ctx := r.Context()
+	id := r.PathValue("id")
+	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
+		lw, err := lockWorkout(ctx, tx, uid, id)
+		if err != nil {
+			return err
+		}
+		if lw.Status != statusCompleted {
+			return apiError{http.StatusConflict, errWorkoutInProgress}
+		}
+		ev := events.WorkoutDeleted{WorkoutID: id}
+		if err := tx.QueryRow(ctx, `SELECT completed_at FROM workouts WHERE id = $1::uuid`, id).Scan(&ev.CompletedAt); err != nil {
+			return fmt.Errorf("read completed_at: %w", err)
+		}
+		if ev.Sets, err = loggedSets(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM workouts WHERE id = $1::uuid AND user_id = $2::uuid`, id, uid); err != nil {
+			return fmt.Errorf("delete workout: %w", err)
+		}
+		return outbox.Enqueue(ctx, tx, uid, events.TypeWorkoutDeleted, events.V1, ev)
+	})
+	if err != nil {
+		writeTxError(w, "workout: delete", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // summarize builds the "next time" screen: per exercise, this session vs the engine's next plan.

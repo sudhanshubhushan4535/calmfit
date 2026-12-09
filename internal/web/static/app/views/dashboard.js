@@ -74,7 +74,7 @@ function render() {
     el('p', { class: 'muted tiny dash-note' }, '100 = each exercise’s first session. Estimated 1-rep max: strength, not muscle size.'),
     el('div', { class: 'dash-tiles dash-ctl' },
       el('button', { type: 'button', class: 'card dash-tile', onclick: () => recordsSheet() }, icon('trophy', 20), el('span', {}, 'Personal records'), icon('next', 16)),
-      el('button', { type: 'button', class: 'card dash-tile', onclick: () => workoutsSheet() }, icon('history', 20), el('span', {}, 'Workout history'), icon('next', 16))));
+      el('button', { type: 'button', class: 'card dash-tile', onclick: () => workoutsSheet(reload) }, icon('history', 20), el('span', {}, 'Workout history'), icon('next', 16))));
 }
 
 // shotMode hides the controls for a clean screenshot; any tap brings them back.
@@ -93,6 +93,12 @@ function shotMode(ev) {
   }, 0);
 }
 
+// reload refetches after a workout was deleted from history (D70), keeping the chosen range.
+async function reload() {
+  try { st.data = await api('GET', '/progress/strength'); } catch { return; }
+  render();
+}
+
 // The Progress tab (#/progress) and the full-screen #/dashboard are the same view (D65). Home's
 // History and Records shortcuts land here and open their sheet.
 export default async function dashboard(app) {
@@ -103,5 +109,5 @@ export default async function dashboard(app) {
   const focus = app && app.progressFocus;
   if (app) app.progressFocus = null;
   if (focus === 'records') recordsSheet();
-  if (focus === 'history') workoutsSheet();
+  if (focus === 'history') workoutsSheet(reload);
 }

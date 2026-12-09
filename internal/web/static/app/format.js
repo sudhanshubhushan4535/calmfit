@@ -35,6 +35,7 @@ const MESSAGES = {
   network: "No connection. Your sets are kept on this phone and saved when you're back online.",
   onboarding_required: 'Pick your gym days first.',
   workout_completed: 'This workout is already finished.',
+  workout_in_progress: 'Finish or end this workout first.',
   no_sets_logged: 'Log at least one set before finishing.',
   unauthorized: 'Please sign in again.',
   photo_unavailable: "Plate photos aren't switched on yet.",

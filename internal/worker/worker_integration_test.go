@@ -247,6 +247,44 @@ func TestDuplicateDeliveryIsAppliedOnce(t *testing.T) {
 	}
 }
 
+// A workout.deleted event (D70) takes the workout back out of its week, never below zero, and is
+// applied once however often it is delivered.
+func TestWorkoutDeletedSubtractsFromItsWeek(t *testing.T) {
+	e := setup(t)
+	uid := e.user(t, "wdel")
+	at := time.Date(2026, 11, 11, 18, 0, 0, 0, e.cfg.Location) // a Wednesday
+	sets := func(n int) []events.LoggedSet {
+		var out []events.LoggedSet
+		for i := range n {
+			out = append(out, events.LoggedSet{ExerciseID: "Barbell_Squat", SetNumber: i%3 + 1, WeightG: 50000, Reps: 10})
+		}
+		return out
+	}
+	del := envelope(t, uid, events.TypeWorkoutDeleted, events.WorkoutDeleted{WorkoutID: uuid(), CompletedAt: at.Add(time.Hour), Sets: sets(2)})
+	// An extra delete in an empty week and one bigger than its week: no error, no negative counts.
+	empty := envelope(t, uid, events.TypeWorkoutDeleted, events.WorkoutDeleted{WorkoutID: uuid(), CompletedAt: at.AddDate(0, 0, -14), Sets: sets(1)})
+	e.produce(t, uid, workoutEvent(t, uid, at, 3), workoutEvent(t, uid, at.Add(time.Hour), 2), del, del, empty)
+	stop, _, _ := e.startWorker(t, nil)
+	e.waitCommitted(t)
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	if s, rows := e.stats(t, uid); s != (stats{1, 3, 3 * 500000}) || rows != 1 {
+		t.Fatalf("after delete: %+v in %d weeks, want 1 workout, 3 sets in 1 week", s, rows)
+	}
+
+	big := envelope(t, uid, events.TypeWorkoutDeleted, events.WorkoutDeleted{WorkoutID: uuid(), CompletedAt: at, Sets: sets(9)})
+	e.produce(t, uid, big)
+	stop, _, _ = e.startWorker(t, nil)
+	e.waitCommitted(t)
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := e.stats(t, uid); s != (stats{}) {
+		t.Fatalf("after an oversized delete: %+v, want zeros", s)
+	}
+}
+
 func eventID(value []byte) string {
 	var env events.Envelope
 	_ = json.Unmarshal(value, &env)

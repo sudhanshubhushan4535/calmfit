@@ -42,9 +42,10 @@ func IsPermanent(err error) bool {
 // DefaultHandlers are the production handlers for every event type this code writes.
 func DefaultHandlers(cfg config.Config) map[Key]HandlerFunc {
 	return map[Key]HandlerFunc{
-		{events.TypeWorkoutLogged, events.V1}: workoutLogged(cfg),
-		{events.TypePlateChecked, events.V1}:  plateChecked,
-		{events.TypeUserDeleted, events.V1}:   userDeleted,
+		{events.TypeWorkoutLogged, events.V1}:  workoutLogged(cfg),
+		{events.TypeWorkoutDeleted, events.V1}: workoutDeleted(cfg),
+		{events.TypePlateChecked, events.V1}:   plateChecked,
+		{events.TypeUserDeleted, events.V1}:    userDeleted,
 	}
 }
 
@@ -84,6 +85,40 @@ func workoutLogged(cfg config.Config) HandlerFunc {
 				updated_at = now()`,
 			e.UserID, week, len(ev.Sets), volume); err != nil {
 			return fmt.Errorf("weekly_stats upsert: %w", err)
+		}
+		return nil
+	}
+}
+
+// workoutDeleted takes a deleted workout back out of its week's stats (D70). Like workoutLogged it
+// relies on processed_events for exactly-once. It subtracts the sets the workout had when deleted;
+// counts never go below zero (an edit after completion can make the two differ slightly).
+func workoutDeleted(cfg config.Config) HandlerFunc {
+	return func(ctx context.Context, tx pgx.Tx, e events.Envelope) error {
+		ev, err := decodeData[events.WorkoutDeleted](e)
+		if err != nil {
+			return err
+		}
+		if ev.WorkoutID == "" || ev.CompletedAt.IsZero() {
+			return Permanent(fmt.Errorf("workout.deleted: missing workout_id or completed_at"))
+		}
+		var volume int64
+		for _, s := range ev.Sets {
+			if s.WeightG < 0 || s.Reps <= 0 {
+				return Permanent(fmt.Errorf("workout.deleted: invalid set %+v", s))
+			}
+			volume += int64(s.WeightG) * int64(s.Reps)
+		}
+		week := config.WeekStart(cfg.Today(ev.CompletedAt))
+		if _, err := tx.Exec(ctx, `
+			UPDATE weekly_stats SET
+				workouts = greatest(workouts - 1, 0),
+				sets = greatest(sets - $3, 0),
+				volume_g = greatest(volume_g - $4, 0),
+				updated_at = now()
+			WHERE user_id = $1::uuid AND week_start = $2`,
+			e.UserID, week, len(ev.Sets), volume); err != nil {
+			return fmt.Errorf("weekly_stats decrement: %w", err)
 		}
 		return nil
 	}

@@ -1,8 +1,9 @@
 // The logbook behind the Progress tab (D65): personal records and workout history, each opened from
 // a tile under the strength dashboard. History is one card per workout, newest first; swipe left for
-// older ones. Tapping an exercise opens its own history (chart and sessions).
+// older ones. Tapping an exercise opens its own history (chart and sessions). The trash button on a
+// card deletes that workout after a confirm (D70).
 import { api } from '../api.js';
-import { el, sheet, thumb, empty, skeleton } from '../ui.js';
+import { el, sheet, thumb, empty, skeleton, iconBtn, toast, showError } from '../ui.js';
 import { shortDate, shiftDate, volume, duration, dayName, setLabel, weekday } from '../format.js';
 import { icon } from '../icons.js';
 import { historySheet } from './sheets.js';
@@ -30,9 +31,11 @@ export function recordsSheet() {
   }, { tall: true });
 }
 
-function workoutCard(w) {
+function workoutCard(w, onDelete) {
   return el('article', { class: 'wk-card' },
-    el('div', { class: 'wk-date' }, `${weekday(w.date)} · ${shortDate(w.date)}, ${w.date.slice(0, 4)}`),
+    el('div', { class: 'wk-top' },
+      el('div', { class: 'wk-date' }, `${weekday(w.date)} · ${shortDate(w.date)}, ${w.date.slice(0, 4)}`),
+      iconBtn('trash', 'Delete workout', () => onDelete(w), 'wk-del')),
     el('h3', { class: 'wk-day' }, dayName(w.day)),
     el('div', { class: 'muted tiny' }, `${duration(w.duration_s)} · ${w.sets} sets · ${volume(w.volume_g)}`),
     el('ul', { class: 'wk-ex' }, w.exercises.map(x => el('li', {},
@@ -41,20 +44,39 @@ function workoutCard(w) {
         el('span', { class: 'wk-sets' }, x.sets.map(setLabel).join(' · ')))))));
 }
 
-// workoutsSheet shows the last 20 workouts as cards to swipe through.
-export function workoutsSheet() {
+// workoutsSheet shows the last 20 workouts as cards to swipe through. onChange runs when the sheet
+// closes after a workout was deleted, so the screen behind it can reload.
+export function workoutsSheet(onChange) {
+  let changed = false;
   return sheet('Workout history', async body => {
     body.append(skeleton(4));
     let ws = [];
     try { ws = (await api('GET', '/workouts/recent?limit=20')).workouts; } catch { /* empty state */ }
-    if (!ws.length) return body.replaceChildren(empty('calendar', 'No workouts yet', 'Your finished workouts show up here.'));
-    const pos = el('span', {}, `1 of ${ws.length}`);
-    const track = el('div', { class: 'wk-track' }, ws.map(workoutCard));
-    track.addEventListener('scroll', () => {
-      const i = Math.round(track.scrollLeft / (track.firstElementChild.offsetWidth + 12));
-      pos.textContent = `${Math.min(ws.length, i + 1)} of ${ws.length}`;
-    }, { passive: true });
-    body.replaceChildren(track,
-      el('div', { class: 'wk-foot muted small' }, pos, ws.length > 1 ? el('span', {}, 'Swipe for older', icon('next', 14)) : null));
-  }, { tall: true });
+    const pos = el('span', {});
+    const hint = el('span', {}, 'Swipe for older', icon('next', 14));
+    const track = el('div', { class: 'wk-track' });
+    const at = () => Math.min(ws.length, Math.round(track.scrollLeft / ((track.firstElementChild?.offsetWidth || 1) + 12)) + 1);
+    const paint = () => {
+      if (!ws.length) return body.replaceChildren(empty('calendar', 'No workouts yet', 'Your finished workouts show up here.'));
+      pos.textContent = `${at()} of ${ws.length}`;
+      hint.hidden = ws.length < 2;
+    };
+    const remove = async w => {
+      const n = w.sets;
+      if (!confirm(`Delete ${dayName(w.day)} · ${weekday(w.date)}, ${shortDate(w.date)}?\n\nIts ${n} set${n === 1 ? '' : 's'} are removed too. This can't be undone.`)) return;
+      try { await api('DELETE', `/workouts/${w.id}`); } catch (err) {
+        if (!(err && err.status === 404)) return showError(err); // 404: already gone, drop the card
+      }
+      changed = true;
+      const i = ws.indexOf(w);
+      ws.splice(i, 1);
+      track.children[i]?.remove();
+      toast('Workout deleted');
+      paint();
+    };
+    track.append(...ws.map(w => workoutCard(w, remove)));
+    track.addEventListener('scroll', () => { pos.textContent = `${at()} of ${ws.length}`; }, { passive: true });
+    if (ws.length) body.replaceChildren(track, el('div', { class: 'wk-foot muted small' }, pos, hint));
+    paint();
+  }, { tall: true, onClose: () => { if (changed && onChange) onChange(); } });
 }

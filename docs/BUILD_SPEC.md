@@ -199,7 +199,7 @@ The Postgres outbox makes publishing reliable; Kafka provides fan-out and replay
 
 - **Outbox:** the workout write and an `outbox` row commit in **one DB transaction**. A relay publishes outbox rows to Kafka (can start as a polling loop). The relay may publish twice, so consumers must be idempotent.
 - **Topics:** `workout-events` (3 partitions, key = `user_id` so each user's events stay ordered) and `workout-events-dlq`. Single broker, KRaft mode, heap capped at about 512 MB–1 GB.
-- **Events:** `workout.logged`, `plate.checked`, `user.deleted`. Each carries an `event_id`.
+- **Events:** `workout.logged`, `workout.deleted` (D70), `plate.checked`, `user.deleted`. Each carries an `event_id`.
 - **Consumers:** 2 worker instances in one consumer group (watch rebalancing). **Manual offset commit only after the DB write succeeds** (at-least-once).
 - **Idempotency:** a processed-events table / unique constraint on `event_id`; duplicates are skipped.
 - **DLQ:** an event that keeps failing goes to `workout-events-dlq` instead of blocking its partition.

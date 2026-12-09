@@ -18,9 +18,10 @@ const (
 
 // Event types and the payload version this code writes.
 const (
-	TypeWorkoutLogged = "workout.logged"
-	TypePlateChecked  = "plate.checked"
-	TypeUserDeleted   = "user.deleted"
+	TypeWorkoutLogged  = "workout.logged"
+	TypeWorkoutDeleted = "workout.deleted"
+	TypePlateChecked   = "plate.checked"
+	TypeUserDeleted    = "user.deleted"
 
 	V1 = 1
 )
@@ -39,6 +40,14 @@ type Envelope struct {
 type WorkoutLogged struct {
 	WorkoutID   string      `json:"workout_id"`
 	Day         string      `json:"day"`
+	CompletedAt time.Time   `json:"completed_at"`
+	Sets        []LoggedSet `json:"sets"`
+}
+
+// WorkoutDeleted (v1) is written when the user deletes a completed workout from history (D70). It
+// carries the sets the workout had at deletion, so the worker can take them back out of its week.
+type WorkoutDeleted struct {
+	WorkoutID   string      `json:"workout_id"`
 	CompletedAt time.Time   `json:"completed_at"`
 	Sets        []LoggedSet `json:"sets"`
 }
