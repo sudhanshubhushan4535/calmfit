@@ -220,6 +220,8 @@ button:disabled { opacity: .45; cursor: default; }
 .stat-num { font-size: 1.65rem; font-weight: 850; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: .15rem; }
 .stat-num small { font-size: .8rem; font-weight: 700; color: var(--muted); margin-left: .2rem; }
 .ov-list { list-style: none; margin: 0; padding: 0; }
+.ov-hint { display: flex; gap: .45rem; align-items: flex-start; margin: .9rem 0 .2rem; }
+.ov-hint .ico { flex: none; margin-top: .2rem; }
 .ov-row { display: flex; align-items: center; gap: .7rem; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: .65rem; margin-bottom: .55rem; }
 .ov-n { width: 22px; font-weight: 800; color: var(--muted); text-align: center; font-size: .85rem; }
 .ov-main { flex: 1; min-width: 0; }

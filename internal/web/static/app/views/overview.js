@@ -53,7 +53,14 @@ export default async function overview(app) {
     el('section', { class: 'section' }, el('div', { class: 'label section-label' }, "You'll need"),
       el('div', { class: 'chips' }, equipment.map(e => el('span', { class: 'chip static' }, EQUIP[e] || e)))),
     el('section', { class: 'section' }, el('div', { class: 'label section-label' }, 'Exercises'),
-      el('ol', { class: 'ov-list' }, exs.map(row))),
+      el('ol', { class: 'ov-list' }, exs.map(row)),
+      // Pilot feedback: people read the list as all-or-nothing and never found swap or their own
+      // routine. Say both before the workout starts; skips and swaps happen inside it (D64).
+      el('p', { class: 'muted small ov-hint' }, icon('swap', 14),
+        "Machine busy or not your thing? Swap or skip any exercise once you start. Skipped ones come back next time."),
+      next.routine_id
+        ? el('button', { type: 'button', class: 'link', onclick: () => app.go('routine', next.routine_id) }, icon('edit', 16), 'Edit this routine: exercises, sets and reps')
+        : el('button', { type: 'button', class: 'link', onclick: () => app.go('routine', 'new') }, icon('plus', 16), 'Build your own routine: your exercises, sets and reps')),
     el('p', { class: 'muted small center' }, 'Each set is saved the moment you log it.'),
     el('div', { class: 'sticky-cta' },
       el('button', { type: 'button', class: 'btn-primary wide', onclick: () => app.startWorkout() }, icon('play', 18), resuming ? 'Resume workout' : 'Start workout')));
