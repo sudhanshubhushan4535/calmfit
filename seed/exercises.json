@@ -43,7 +43,8 @@
     "id": "Butterfly",
     "name": "Machine Chest Fly (Pec Deck)",
     "aliases": [
-      "machine chest fly"
+      "machine chest fly",
+      "butterfly"
     ],
     "equipment": "machine",
     "primary_muscles": [
@@ -116,7 +117,8 @@
     "id": "Side_Lateral_Raise",
     "name": "Dumbbell Lateral Raise",
     "aliases": [
-      "dumbbell lateral raise"
+      "dumbbell lateral raise",
+      "side raise"
     ],
     "equipment": "dumbbell",
     "primary_muscles": [
@@ -478,7 +480,8 @@
     "id": "Seated_Leg_Curl",
     "name": "Seated Hamstring Curl",
     "aliases": [
-      "hamstring curls"
+      "hamstring curls",
+      "seated leg curl"
     ],
     "equipment": "machine",
     "primary_muscles": [
@@ -582,7 +585,9 @@
   {
     "id": "Barbell_Bench_Press",
     "name": "Barbell Bench Press",
-    "aliases": [],
+    "aliases": [
+      "flat bench press"
+    ],
     "equipment": "barbell",
     "primary_muscles": [
       "chest"
@@ -674,7 +679,9 @@
   {
     "id": "Dumbbell_Bench_Press",
     "name": "Dumbbell Bench Press",
-    "aliases": [],
+    "aliases": [
+      "flat dumbbell press"
+    ],
     "equipment": "dumbbell",
     "primary_muscles": [
       "chest"
@@ -765,7 +772,9 @@
   {
     "id": "Cable_Crossover",
     "name": "Cable Crossover",
-    "aliases": [],
+    "aliases": [
+      "cable fly"
+    ],
     "equipment": "cable",
     "primary_muscles": [
       "chest"
@@ -1371,7 +1380,10 @@
   {
     "id": "Back_Extension",
     "name": "Back Extension",
-    "aliases": [],
+    "aliases": [
+      "hyperextension",
+      "back hyper"
+    ],
     "equipment": null,
     "primary_muscles": [
       "back"
@@ -1464,7 +1476,10 @@
   {
     "id": "Barbell_Overhead_Press",
     "name": "Barbell Overhead Press",
-    "aliases": [],
+    "aliases": [
+      "ohp",
+      "military press"
+    ],
     "equipment": "barbell",
     "primary_muscles": [
       "shoulders"
@@ -2107,7 +2122,9 @@
   {
     "id": "EZ-Bar_Skullcrusher",
     "name": "EZ-Bar Skullcrusher",
-    "aliases": [],
+    "aliases": [
+      "lying triceps extension"
+    ],
     "equipment": "ez_bar",
     "primary_muscles": [
       "triceps"
@@ -2671,7 +2688,9 @@
   {
     "id": "Romanian_Deadlift",
     "name": "Romanian Deadlift",
-    "aliases": [],
+    "aliases": [
+      "rdl"
+    ],
     "equipment": "barbell",
     "primary_muscles": [
       "hamstrings"
@@ -2702,7 +2721,9 @@
   {
     "id": "Dumbbell_Romanian_Deadlift",
     "name": "Dumbbell Romanian Deadlift",
-    "aliases": [],
+    "aliases": [
+      "dumbbell rdl"
+    ],
     "equipment": "dumbbell",
     "primary_muscles": [
       "hamstrings"
@@ -2939,7 +2960,10 @@
   {
     "id": "Hip_Abduction_Machine",
     "name": "Hip Abduction Machine",
-    "aliases": [],
+    "aliases": [
+      "abductor",
+      "outer thigh"
+    ],
     "equipment": "machine",
     "primary_muscles": [
       "glutes"
@@ -2967,7 +2991,10 @@
   {
     "id": "Hip_Adduction_Machine",
     "name": "Hip Adduction Machine",
-    "aliases": [],
+    "aliases": [
+      "adductor",
+      "inner thigh"
+    ],
     "equipment": "machine",
     "primary_muscles": [
       "glutes"
@@ -3568,7 +3595,9 @@
   {
     "id": "Trap_Bar_Deadlift",
     "name": "Trap Bar Deadlift",
-    "aliases": [],
+    "aliases": [
+      "hex bar deadlift"
+    ],
     "equipment": "barbell",
     "primary_muscles": [
       "full body"

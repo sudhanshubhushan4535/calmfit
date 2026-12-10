@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -89,6 +90,34 @@ type Page struct {
 	NextOffset *int   `json:"next_offset"` // null when there are no more results
 }
 
+// searchWords splits a query into the words matched against the name: lower case, letters and
+// digits only, a trailing "s" dropped (the SQL side, normName, does the same). Words shorter than 3
+// after that are left out: "ab" or "up" would match inside unrelated names (cABle, pull-UP is
+// found by "pull"). Gym names vary in hyphens, spaces, plurals and word order, so "pull ups",
+// "skull crusher", "tricep pushdown" and "seated row" all find their exercise (pilot feedback, D73).
+func searchWords(q string) []string {
+	var out []string
+	for _, f := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return unicode.IsSpace(r) || r == '-' || r == '/' }) {
+		w := strings.Map(func(r rune) rune {
+			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+				return r
+			}
+			return -1
+		}, f)
+		w = strings.TrimSuffix(w, "s")
+		if len(w) >= 3 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// normName is searchWords' rule in SQL, for a name, alias or muscle group: lower case, each word's
+// trailing "s" dropped, then only letters and digits.
+func normName(col string) string {
+	return `regexp_replace(regexp_replace(lower(` + col + `), 's\y', '', 'g'), '[^a-z0-9]', '', 'g')`
+}
+
 // likePattern escapes LIKE wildcards so a search is a plain substring match.
 func likePattern(q string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -121,11 +150,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		       owner_id IS NOT NULL, image_paths[1]
 		FROM exercises
 		WHERE (owner_id IS NULL OR owner_id = $1::uuid)
-		  AND ($2 = '' OR name ILIKE $3 OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE a ILIKE $3))
+		  AND ($2 = '' OR name ILIKE $3 OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE a ILIKE $3)
+		       OR (cardinality($8::text[]) > 0 AND (
+		           NOT EXISTS (SELECT 1 FROM unnest($8::text[]) w
+		                       WHERE strpos(`+normName("name || ' ' || coalesce(muscle_group, '')")+`, w) = 0)
+		           OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE NOT EXISTS (
+		               SELECT 1 FROM unnest($8::text[]) w WHERE strpos(`+normName("a")+`, w) = 0)))))
 		  AND ($4 = '' OR muscle_group = $4)
 		  AND ($5 = '' OR ($5 = '-' AND equipment IS NULL) OR equipment = $5)
 		ORDER BY owner_id IS NULL, name, id
-		LIMIT $6 OFFSET $7`, uid, q, likePattern(q), group, equipment, PageSize+1, offset)
+		LIMIT $6 OFFSET $7`, uid, q, likePattern(q), group, equipment, PageSize+1, offset, searchWords(q))
 	if err != nil {
 		httpx.InternalError(w, "exercise: search", err)
 		return

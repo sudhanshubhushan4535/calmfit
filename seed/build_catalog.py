@@ -385,6 +385,25 @@ LIB = [
      ["Squeeze the shoulder blades", "Arms stay straight"]),
 ]
 
+# Gym names that word search can't reach from the catalog name (pilot feedback, D73). Search already
+# ignores hyphens, spaces, plurals and word order, so only different words belong here.
+ALIASES = {
+    "Back_Extension": ["hyperextension", "back hyper"],
+    "Romanian_Deadlift": ["rdl"],
+    "Dumbbell_Romanian_Deadlift": ["dumbbell rdl"],
+    "Barbell_Overhead_Press": ["ohp", "military press"],
+    "Side_Lateral_Raise": ["side raise"],
+    "Hip_Abduction_Machine": ["abductor", "outer thigh"],
+    "Hip_Adduction_Machine": ["adductor", "inner thigh"],
+    "Butterfly": ["butterfly"],
+    "Seated_Leg_Curl": ["seated leg curl"],
+    "Cable_Crossover": ["cable fly"],
+    "Trap_Bar_Deadlift": ["hex bar deadlift"],
+    "Barbell_Bench_Press": ["flat bench press"],
+    "Dumbbell_Bench_Press": ["flat dumbbell press"],
+    "EZ-Bar_Skullcrusher": ["lying triceps extension"],
+}
+
 
 def rest_for(group, movement):
     return DEFAULT_REST_S
@@ -422,6 +441,9 @@ def main():
         assert e["id"] not in seen, e["id"]
         seen.add(e["id"])
         out.append(e)
+    for e in out:
+        e["aliases"] += [a for a in ALIASES.get(e["id"], []) if a not in e["aliases"]]
+    assert {e["id"] for e in out} >= ALIASES.keys(), "an alias names a missing exercise"
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     print(f"{len(out)} exercises ({len(original)} original + {len(LIB)} new)")
 

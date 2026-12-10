@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	library "github.com/sudhanshubhushan4535/calmfit/internal/exercise"
@@ -260,6 +262,30 @@ func TestExerciseLibrarySearchAndPaging(t *testing.T) {
 	}
 	if p := page("?q=bench%20press"); len(p.Items) < 3 {
 		t.Fatalf("search bench press: %+v", p.Items)
+	}
+	// Gym names differ from catalog names in hyphens, spaces, plurals, word order and words (D73).
+	has := func(q, id string) {
+		t.Helper()
+		for _, it := range page("?q=" + url.QueryEscape(q)).Items {
+			if it.ID == id {
+				return
+			}
+		}
+		t.Errorf("search %q does not find %s", q, id)
+	}
+	has("pull ups", "Pull-Up")
+	has("skull crusher", "EZ-Bar_Skullcrusher")
+	has("tricep pushdown", "Triceps_Pushdown")
+	has("seated row", "Seated_Cable_Rows")
+	has("shrugs", "Barbell_Shrug")
+	has("hyperextension", "Back_Extension")
+	has("RDL", "Romanian_Deadlift")
+	has("military press", "Barbell_Overhead_Press")
+	has("chest", "Barbell_Bench_Press") // the muscle group counts as a word
+	for _, it := range page("?q=abs").Items { // short words don't match inside names (cABle)
+		if strings.Contains(strings.ToLower(it.Name), "cable") {
+			t.Fatalf("abs found %s", it.Name)
+		}
 	}
 	for _, it := range page("?group=calves").Items {
 		if it.MuscleGroup == nil || *it.MuscleGroup != "calves" {

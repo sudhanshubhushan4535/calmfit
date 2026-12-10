@@ -1148,3 +1148,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   default with the 2 most-trained body parts (still 3 lines at most). Chest moved to a lighter green
   so the two don't look alike.
 - **Why:** the pilot wanted one "am I getting stronger overall?" line next to the body parts.
+
+### D73. Search finds gym names; the overview says skip, swap and build your own
+- **Choice:** exercise search also matches word by word: each query word (lower case, letters and
+  digits, trailing "s" dropped, 3+ characters) must appear in the name plus muscle group, or in one
+  alias, normalized the same way. Plain substring matching still applies. Aliases are added only for
+  different words (hyperextension, RDL, OHP, military press, butterfly…), in `seed/build_catalog.py`.
+  The workout overview gets one line ("swap or skip any exercise once you start; skipped ones come
+  back next time") and a link to build your own routine (or edit it, if it's already yours).
+- **Why:** pilot feedback: people thought every listed exercise was mandatory, never saw swap or
+  custom routines (so "why 3 sets?"), and said many exercises were missing. Prod showed 8 of 11
+  users never finished a workout and the one self-made exercise was "hyperextension machine", which
+  the library has as Back Extension; "pull ups", "skull crusher" and "seated row" found nothing.
+  Time-based exercises (plank, carries) need a schema change and stay out of v1.
