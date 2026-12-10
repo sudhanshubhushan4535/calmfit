@@ -281,7 +281,38 @@ func TestExerciseLibrarySearchAndPaging(t *testing.T) {
 	has("hyperextension", "Back_Extension")
 	has("RDL", "Romanian_Deadlift")
 	has("military press", "Barbell_Overhead_Press")
-	has("chest", "Barbell_Bench_Press") // the muscle group counts as a word
+	// The pilot's list (D74): every common name reaches its exercise on the first page of results.
+	for q, id := range map[string]string{
+		"Bench Press": "Barbell_Bench_Press", "Incline Bench Press": "Incline_Barbell_Bench_Press",
+		"Dumbbell Bench Press": "Dumbbell_Bench_Press", "Incline Dumbbell Press": "Incline_Dumbbell_Press",
+		"Machine Chest Press": "Machine_Chest_Press", "Machine Chest Fly": "Butterfly", "Cable Fly": "Cable_Crossover",
+		"Dumbbell Flyes": "Dumbbell_Flyes", "Push-ups": "Push-Up", "Pull-ups": "Pull-Up", "Chin-ups": "Chin-Up",
+		"Lat Pulldown": "Close-Grip_Front_Lat_Pulldown", "Seated Cable Row": "Seated_Cable_Rows",
+		"Barbell Row": "Bent_Over_Barbell_Row", "Dumbbell Row": "One-Arm_Dumbbell_Row",
+		"Chest Supported Row": "Chest-Supported_Dumbbell_Row", "Romanian Deadlift": "Romanian_Deadlift",
+		"Overhead Press": "Barbell_Overhead_Press", "OHP": "Barbell_Overhead_Press",
+		"Dumbbell Shoulder Press": "Dumbbell_Shoulder_Press", "Arnold Press": "Arnold_Press",
+		"Dumbbell Lateral Raise": "Side_Lateral_Raise", "Front Raise": "Front_Dumbbell_Raise",
+		"Rear Delt Fly": "Cable_Rear_Delt_Fly", "Face Pulls": "Face_Pull", "Bicep Curl": "Dumbbell_Bicep_Curl",
+		"Hammer Curl": "Hammer_Curls", "Preacher Curl": "Two-Arm_Dumbbell_Preacher_Curl", "Cable Curl": "Cable_Curl",
+		"Tricep Pushdown": "Triceps_Pushdown", "Skull Crusher": "EZ-Bar_Skullcrusher", "skull": "EZ-Bar_Skullcrusher",
+		"Overhead Tricep Extension": "Dumbbell_Overhead_Triceps_Extension", "Dips": "Triceps_Dip",
+		"Squat": "Barbell_Squat", "Front Squat": "Front_Squat", "Leg Press": "Leg_Press",
+		"Leg Extension": "Leg_Extensions", "Leg Curl": "Seated_Leg_Curl", "Deadlift": "Barbell_Deadlift",
+		"Lunges": "Dumbbell_Walking_Lunge", "Calf Raises": "Standing_Calf_Raise", "Hip Thrust": "Barbell_Hip_Thrust",
+		"Plank": "Plank", "Side Plank": "Side_Plank", "Hanging Leg Raise": "Hanging_Leg_Raise", "Crunches": "Crunch",
+		"Farmer's Carry": "Farmers_Carry", "Dead Hang": "Dead_Hang", "Wall Sit": "Wall_Sit",
+		"pull": "Pull-Up", "rdl": "Romanian_Deadlift", "PLANK": "Plank",
+	} {
+		has(q, id)
+	}
+	// Best match first: an exact name or alias leads.
+	for q, id := range map[string]string{"OHP": "Barbell_Overhead_Press", "Plank": "Plank", "rdl": "Romanian_Deadlift", "Leg Press": "Leg_Press"} {
+		if items := page("?q=" + url.QueryEscape(q)).Items; len(items) == 0 || items[0].ID != id {
+			t.Errorf("search %q: first result is not %s", q, id)
+		}
+	}
+	has("chest", "Barbell_Bench_Press")       // the muscle group counts as a word
 	for _, it := range page("?q=abs").Items { // short words don't match inside names (cABle)
 		if strings.Contains(strings.ToLower(it.Name), "cable") {
 			t.Fatalf("abs found %s", it.Name)

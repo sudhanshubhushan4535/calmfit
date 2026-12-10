@@ -17,7 +17,7 @@ function slotFrom(it) {
   const auto = it.has_engine && it.sets == null;
   return {
     exercise_id: it.exercise_id || it.id, name: it.name, muscle_group: it.muscle_group, equipment: it.equipment,
-    image: it.image || '', has_engine: !!it.has_engine, own: !!it.own,
+    image: it.image || '', has_engine: !!it.has_engine, own: !!it.own, measure: it.measure || 'reps',
     sets: auto ? null : it.sets ?? 3, reps_low: auto ? null : it.reps_low ?? (it.equipment ? 8 : 10),
     reps_high: auto ? null : it.reps_high ?? (it.equipment ? 12 : 15), rest_s: it.rest_s ?? it.default_rest_s ?? 180,
   };
@@ -54,7 +54,13 @@ function rxEditor(slot) {
         onclick: () => { Object.assign(slot, { sets: null, reps_low: null, reps_high: null }); mark(); render(); } }, 'CalmFit auto'),
       el('button', { type: 'button', class: auto ? '' : 'on', 'aria-pressed': String(!auto),
         onclick: () => { Object.assign(slot, { sets: slot.sets ?? 3, reps_low: slot.reps_low ?? 8, reps_high: slot.reps_high ?? 12 }); mark(); render(); } }, 'My sets × reps')) : null,
-    auto ? el('p', { class: 'muted tiny' }, '3 sets, 12/10/8 (or 18/15/12), weights chosen by the progression engine.') : el('div', { class: 'rx-grid' },
+    auto ? el('p', { class: 'muted tiny' }, '3 sets, 12/10/8 (or 18/15/12), weights chosen by the progression engine.')
+      : slot.measure !== 'reps' ? el('div', { class: 'rx-grid' },
+        el('div', {}, el('div', { class: 'label' }, 'Sets'), stepper('sets', String(slot.sets), d => set('sets', Math.min(10, Math.max(1, slot.sets + d))))),
+        el('p', { class: 'muted tiny rx-note' }, slot.measure === 'time'
+          ? 'Each set is a hold: you log seconds in the workout, starting from last time.'
+          : 'Each set is a carry: you log metres (and weight) in the workout, starting from last time.'))
+      : el('div', { class: 'rx-grid' },
       el('div', {}, el('div', { class: 'label' }, 'Sets'), stepper('sets', String(slot.sets), d => set('sets', Math.min(10, Math.max(1, slot.sets + d))))),
       el('div', {}, el('div', { class: 'label' }, 'Reps from'), stepper('lowest reps', String(slot.reps_low), d => {
         const v = Math.min(50, Math.max(1, slot.reps_low + d)); slot.reps_high = Math.max(slot.reps_high, v); set('reps_low', v);
@@ -69,6 +75,8 @@ function rxEditor(slot) {
 function rxSummary(slot) {
   const rest = `${Math.floor(slot.rest_s / 60)}:${String(slot.rest_s % 60).padStart(2, '0')} rest`;
   if (slot.sets == null) return `Auto · 3 sets · ${rest}`;
+  if (slot.measure === 'time') return `${slot.sets} ${slot.sets === 1 ? 'hold' : 'holds'} · timed · ${rest}`;
+  if (slot.measure === 'distance') return `${slot.sets} ${slot.sets === 1 ? 'carry' : 'carries'} · metres · ${rest}`;
   return `${slot.sets} × ${slot.reps_low === slot.reps_high ? slot.reps_low : `${slot.reps_low}–${slot.reps_high}`} · ${rest}`;
 }
 
@@ -179,7 +187,9 @@ function render() {
 }
 
 export default async function routine(app) {
-  const id = app.params.id || 'new';
+  // 'copy' starts a new routine from the built-in Push Pull Legs with its sets in your hands.
+  const copy = app.params.id === 'copy';
+  const id = copy ? 'new' : app.params.id || 'new';
   const { routines } = await api('GET', '/routines');
   const builtin = routines.find(r => r.builtin);
   let draft;
@@ -190,5 +200,11 @@ export default async function routine(app) {
     draft = fromRoutine(r);
   }
   st = { app, id, draft, builtin, routines, dirty: false, open: null };
+  if (copy && builtin) {
+    st.draft = fromRoutine(builtin);
+    st.draft.name = 'My Push Pull Legs';
+    st.draft.days.forEach(d => { d.name = dayName(d.name); });
+    st.dirty = true;
+  }
   render();
 }

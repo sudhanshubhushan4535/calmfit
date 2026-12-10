@@ -178,3 +178,19 @@ Custom routines can leave a slot on **CalmFit auto** or give it their own prescr
   at 0 kg the first time. The summary says so.
 
 Example (4 × 8–12, dumbbell bench 20 kg): 20 × 12/12/12/12 → 22.5 × 8 ×4; 20 × 10/9/8/8 → 20 × 11/10/9/9.
+
+## R19. Timed and distance exercises (D74)
+An exercise measures **reps** (everything above), **time** (a hold: plank, side plank, dead hang,
+wall sit) or **distance** (a carry, in metres). Weight is separate: an exercise with a weight step
+also logs a weight, so a farmer's carry is weight + metres and a plank is seconds alone.
+
+- **No automatic progression** (`progression.TimedPlan`). Each set's target is what was done on that
+  set last time (from any routine); the last logged set repeats for extra sets. First time: 30 s or
+  20 m at 0 kg. The summary suggests going a little longer or further when it feels easy; nothing
+  is invented.
+- Timed and distance exercises never have an engine config, so a routine gives them sets (1–10). The
+  slot's rep range is stored but unused. In the workout, the next set starts from the set just done.
+- A set stores `reps = 0` plus `duration_s` (1–3600) or `distance_m` (1–10000), never both. A reps
+  exercise rejects a duration or a distance, and a timed one rejects reps.
+- **Never compared with weight × reps:** records, the strength index, the weekly review, "vs last
+  time" and volume read reps sets only. History, last time and the summary show the seconds or metres.

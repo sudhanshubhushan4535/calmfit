@@ -29,32 +29,41 @@ type exerciseInfo struct {
 	TargetMuscle string
 	MovementType string
 	MuscleGroup  string
-	RestS        int    // default rest between sets, seconds
-	Own          bool   // a user's own exercise: no progression metadata (R18)
-	Image        string // first photo path, "" for none (the app draws a muscle-group tile)
+	RestS        int                 // default rest between sets, seconds
+	Own          bool                // a user's own exercise: no progression metadata (R18)
+	Image        string              // first photo path, "" for none (the app draws a muscle-group tile)
+	Measure      progression.Measure // reps, time or distance (R19)
 	Cfg          progression.Config
 }
 
 // HasEngine reports whether the engine (R1–R17) has a config for this exercise.
 func (x exerciseInfo) HasEngine() bool { return x.Cfg.Scheme != "" }
 
+// Timed reports whether a set of this exercise is a duration or a distance, not reps (R19).
+func (x exerciseInfo) Timed() bool { return x.Measure != progression.MeasureReps }
+
+// repSetsOnly keeps weight × reps sets in a query over workout_sets s: strength, records, the weekly
+// review and volume never compare a plank's seconds with a bench press (R19).
+const repSetsOnly = `s.duration_s IS NULL AND s.distance_m IS NULL`
+
 // exerciseCols must be scanned with scanExercise; the table alias is e. Engine columns are NULL for
 // exercises without automatic progression (D55) and scan as zero values.
 const exerciseCols = `e.id, e.name, coalesce(e.target_muscle, ''), coalesce(e.movement_type, ''), coalesce(e.equipment, ''),
 	coalesce(e.muscle_size, ''), coalesce(e.rep_scheme, ''), coalesce(e.rep_step, 0), coalesce(e.weight_step_g, 0),
-	coalesce(e.muscle_group, ''), e.default_rest_s, e.owner_id IS NOT NULL, coalesce(e.image_paths[1], '')`
+	coalesce(e.muscle_group, ''), e.default_rest_s, e.owner_id IS NOT NULL, coalesce(e.image_paths[1], ''), e.measure`
 
 func scanExercise(row pgx.Row, extra ...any) (exerciseInfo, error) {
 	var x exerciseInfo
-	var size, scheme string
+	var size, scheme, measure string
 	dest := append([]any{&x.Cfg.ExerciseID, &x.Name, &x.TargetMuscle, &x.MovementType, &x.Cfg.Equipment,
-		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG, &x.MuscleGroup, &x.RestS, &x.Own, &x.Image}, extra...)
+		&size, &scheme, &x.Cfg.RepStep, &x.Cfg.WeightStepG, &x.MuscleGroup, &x.RestS, &x.Own, &x.Image, &measure}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return exerciseInfo{}, err
 	}
 	x.Cfg.Size = progression.MuscleSize(size)
 	x.Cfg.Movement = progression.Movement(x.MovementType)
 	x.Cfg.Scheme = progression.RepScheme(scheme)
+	x.Measure = progression.Measure(measure)
 	return x, nil
 }
 
@@ -139,10 +148,11 @@ func history(ctx context.Context, q querier, uid, exerciseID string, upTo *time.
 func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time) (*loggedSession, error) {
 	var ls loggedSession
 	var sets, low, high *int
-	var weights, reps []int
+	var weights, reps, secs, metres []int
 	err := q.QueryRow(ctx, `
 		SELECT we.sets, we.reps_low, we.reps_high,
-		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
+		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number),
+		       array_agg(coalesce(s.duration_s, 0) ORDER BY s.set_number), array_agg(coalesce(s.distance_m, 0) ORDER BY s.set_number)
 		FROM (
 			SELECT w.id, w.completed_at, w.started_at FROM workouts w
 			WHERE w.user_id = $1::uuid AND w.status = 'completed'
@@ -153,7 +163,7 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 		) w
 		JOIN workout_exercises we ON we.workout_id = w.id AND we.exercise_id = $2
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
-		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo).Scan(&sets, &low, &high, &weights, &reps)
+		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -162,7 +172,7 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 	}
 	ls.Rx = rxFrom(sets, low, high)
 	for i := range weights {
-		ls.Done = append(ls.Done, progression.Set{WeightG: weights[i], Reps: reps[i]})
+		ls.Done = append(ls.Done, progression.Set{WeightG: weights[i], Reps: reps[i], DurationS: secs[i], DistanceM: metres[i]})
 	}
 	return &ls, nil
 }
@@ -178,6 +188,21 @@ type loggedSession struct {
 // user's own exercise gets ManualPlan. upTo bounds history (nil = everything).
 func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Time) (*progression.Plan, error) {
 	cfg := sl.X.Cfg
+	if sl.X.Timed() { // R19: last time's durations or distances, never the engine
+		last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo)
+		if err != nil {
+			return nil, err
+		}
+		var prev []progression.Set
+		if last != nil {
+			prev = last.Done
+		}
+		p, err := progression.TimedPlan(plannedSets(sl.Rx), sl.X.Measure, prev)
+		if err != nil {
+			return nil, fmt.Errorf("progression.TimedPlan(%s): %w", cfg.ExerciseID, err)
+		}
+		return &p, nil
+	}
 	if sl.Rx == nil {
 		hist, err := history(ctx, q, uid, cfg.ExerciseID, upTo)
 		if err != nil {
@@ -304,7 +329,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	}
 
 	rows, err = q.Query(ctx, `
-		SELECT exercise_id, set_number, weight_g, reps, logged_at, rest_s
+		SELECT exercise_id, set_number, weight_g, reps, coalesce(duration_s, 0), coalesce(distance_m, 0), logged_at, rest_s
 		FROM workout_sets WHERE workout_id = $1::uuid
 		ORDER BY exercise_id, set_number`, id)
 	if err != nil {
@@ -313,7 +338,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	for rows.Next() {
 		var exID string
 		var s LoggedSet
-		if err := rows.Scan(&exID, &s.SetNumber, &s.WeightG, &s.Reps, &s.LoggedAt, &s.RestS); err != nil {
+		if err := rows.Scan(&exID, &s.SetNumber, &s.WeightG, &s.Reps, &s.DurationS, &s.DistanceM, &s.LoggedAt, &s.RestS); err != nil {
 			rows.Close()
 			return Workout{}, nil, fmt.Errorf("scan set: %w", err)
 		}
@@ -331,7 +356,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 		if ex.Plan == nil || w.Status != statusInProgress {
 			continue
 		}
-		if infos[ex.ID].Rx != nil { // custom prescriptions have no in-session rule (R18)
+		if infos[ex.ID].Rx != nil || infos[ex.ID].X.Timed() { // no in-session rule for custom (R18) or timed (R19)
 			if n := len(ex.Sets); n < len(ex.Plan.Sets) {
 				ex.Remaining = ex.Plan.Sets[n:]
 			}
@@ -348,7 +373,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 func done(sets []LoggedSet) []progression.Set {
 	out := make([]progression.Set, len(sets))
 	for i, s := range sets {
-		out[i] = progression.Set{WeightG: s.WeightG, Reps: s.Reps}
+		out[i] = progression.Set{WeightG: s.WeightG, Reps: s.Reps, DurationS: s.DurationS, DistanceM: s.DistanceM}
 	}
 	return out
 }

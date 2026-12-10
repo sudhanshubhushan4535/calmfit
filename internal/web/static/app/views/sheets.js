@@ -1,7 +1,7 @@
 // Shared bottom sheets: an exercise's history (shared across routines, D56) and its how-to.
 import { api } from '../api.js';
 import { el, sheet, thumb, empty, skeleton } from '../ui.js';
-import { kg, friendly, shortDate, setLabel, compareSets, trendOf } from '../format.js';
+import { kg, friendly, shortDate, setLabel, compareSets, trendOf, isTimed } from '../format.js';
 import { setOneChart } from '../charts.js';
 import { icon } from '../icons.js';
 
@@ -24,7 +24,7 @@ export function forgetHistory() { cache.clear(); }
 // lastTime is the previous session's sets as one compact line, or ''.
 export function lastTimeLine(h) {
   const s = h && h.sessions && h.sessions[0];
-  return s ? s.sets.map(x => x.weight_g ? `${kg(x.weight_g)}×${x.reps}` : `${x.reps}`).join(' · ') : '';
+  return s ? s.sets.map(x => isTimed(x) ? setLabel(x) : x.weight_g ? `${kg(x.weight_g)}×${x.reps}` : `${x.reps}`).join(' · ') : '';
 }
 
 function recordTile(label, best, extra) {
@@ -34,11 +34,22 @@ function recordTile(label, best, extra) {
     el('div', { class: 'muted tiny' }, best ? shortDate(best.date) : extra || 'No sets yet'));
 }
 
+// longestTile is a hold's or a carry's best: the longest time or distance in one set (R19).
+function longestTile(sessions) {
+  let best = null;
+  for (const s of sessions) for (const x of s.sets) {
+    const v = x.duration_s || x.distance_m || 0;
+    if (!best || v > (best.duration_s || best.distance_m || 0)) best = { ...x, date: s.date };
+  }
+  return recordTile(best && best.distance_m ? 'Furthest' : 'Longest', best);
+}
+
 // trendLine summarises strength over the last (up to) 4 sessions: oldest best set vs newest.
 function trendLine(sessions) {
   const recent = sessions.slice(0, 4);
   if (recent.length < 2) return null;
   const c = compareSets(recent.at(-1).sets, recent[0].sets);
+  if (!c) return null; // holds and carries have no strength trend
   const t = trendOf(c.strength_pct);
   const text = t === 'up' ? `↑ +${c.strength_pct}%` : t === 'same' ? '= Steady' : `↓ ${Math.abs(c.strength_pct)}%`;
   return el('div', { class: 'trend-row' }, el('span', { class: 'trend-chip t-' + t }, text), el('span', { class: 'muted tiny' }, `strength over your last ${recent.length} sessions`));
@@ -57,6 +68,7 @@ export function historySheet(ex, today) {
       return;
     }
     const r = h.records;
+    const timed = h.sessions[0].sets.some(isTimed);
     // The chart: the heaviest set of each session, oldest first.
     const points = h.sessions.slice().reverse().map(s => {
       const top = s.sets.reduce((a, b) => (b.weight_g > a.weight_g || (b.weight_g === a.weight_g && b.reps > a.reps) ? b : a));
@@ -68,20 +80,20 @@ export function historySheet(ex, today) {
         el('div', {}, el('div', { class: 'label' }, 'Last time · ' + shortDate(h.sessions[0].date)),
           el('div', { class: 'cmp-sets muted' }, h.sessions[0].sets.map(setLabel).join(' · ')))) : null,
       el('div', { class: 'rec-row' },
-        recordTile('Personal record', r.best),
-        recordTile('Most reps', r.most_reps),
+        timed ? longestTile(h.sessions) : recordTile('Personal record', r.best),
+        timed ? null : recordTile('Most reps', r.most_reps),
         el('div', { class: 'rec-tile' }, el('div', { class: 'label' }, 'Sessions'),
           el('div', { class: 'rec-val' }, String(h.sessions.length) + (h.sessions.length >= 30 ? '+' : '')),
           el('div', { class: 'muted tiny' }, 'since ' + shortDate(h.sessions.at(-1).date)))),
       trendLine(h.sessions),
-      points.length > 1 ? el('div', { class: 'chart-card' }, el('div', { class: 'label' }, 'Heaviest set per session'), setOneChart({ name: h.name, points })) : null,
+      points.length > 1 && !timed ? el('div', { class: 'chart-card' }, el('div', { class: 'label' }, 'Heaviest set per session'), setOneChart({ name: h.name, points })) : null,
       el('div', { class: 'label section-label' }, 'Every session'),
       el('ul', { class: 'sessions' }, h.sessions.map(s => el('li', { class: 'session' },
         el('div', { class: 'session-head' },
           el('strong', {}, shortDate(s.date)),
           el('span', { class: 'muted small' }, [s.routine_name, s.day && s.day[0].toUpperCase() + s.day.slice(1)].filter(Boolean).join(' · '))),
         el('div', { class: 'set-chips' }, s.sets.map((x, i) => el('span', { class: 'set-chip' },
-          el('span', { class: 'set-chip-n' }, String(i + 1)), x.weight_g ? `${kg(x.weight_g)} kg × ${x.reps}` : `${x.reps} reps`)))))));
+          el('span', { class: 'set-chip-n' }, String(i + 1)), setLabel(x))))))));
   }, { tall: true });
 }
 

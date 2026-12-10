@@ -24,9 +24,11 @@ const (
 
 // ProgressPoint is one completed session's set 1 for an exercise.
 type ProgressPoint struct {
-	Date    string `json:"date"` // local completion date, YYYY-MM-DD
-	WeightG int    `json:"weight_g"`
-	Reps    int    `json:"reps"`
+	Date      string `json:"date"` // local completion date, YYYY-MM-DD
+	WeightG   int    `json:"weight_g"`
+	Reps      int    `json:"reps"`
+	DurationS int    `json:"duration_s,omitempty"` // timed exercises (R19)
+	DistanceM int    `json:"distance_m,omitempty"` // distance exercises (R19)
 }
 
 // ExerciseProgress is the response of GET /progress/{exerciseID}.
@@ -67,8 +69,8 @@ func (h *Handler) exerciseProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(ctx, `
-		SELECT completed_at, weight_g, reps FROM (
-			SELECT w.completed_at, w.started_at, s.weight_g, s.reps
+		SELECT completed_at, weight_g, reps, duration_s, distance_m FROM (
+			SELECT w.completed_at, w.started_at, s.weight_g, s.reps, coalesce(s.duration_s, 0) AS duration_s, coalesce(s.distance_m, 0) AS distance_m
 			FROM workouts w
 			JOIN workout_sets s ON s.workout_id = w.id
 			WHERE w.user_id = $1::uuid AND w.status = 'completed' AND s.exercise_id = $2 AND s.set_number = 1
@@ -83,7 +85,7 @@ func (h *Handler) exerciseProgress(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var at time.Time
 		var pt ProgressPoint
-		if err := rows.Scan(&at, &pt.WeightG, &pt.Reps); err != nil {
+		if err := rows.Scan(&at, &pt.WeightG, &pt.Reps, &pt.DurationS, &pt.DistanceM); err != nil {
 			httpx.InternalError(w, "progress: scan", err)
 			return
 		}

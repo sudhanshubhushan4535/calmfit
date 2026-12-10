@@ -55,6 +55,15 @@ func ValidateExercise(e Exercise) error {
 	if !slices.Contains(MuscleGroups, e.MuscleGroup) {
 		errs = append(errs, fmt.Errorf("exercise %s: muscle_group %q must be one of %v", e.ID, e.MuscleGroup, MuscleGroups))
 	}
+	switch e.Measure {
+	case "", "reps":
+	case "time", "distance":
+		if e.HasEngine() {
+			errs = append(errs, fmt.Errorf("exercise %s: a %s exercise has no engine config (R19)", e.ID, e.Measure))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("exercise %s: measure %q must be reps, time or distance", e.ID, e.Measure))
+	}
 	if e.DefaultRestS < 0 || e.DefaultRestS > MaxRestS {
 		errs = append(errs, fmt.Errorf("exercise %s: default_rest_s must be 0–%d", e.ID, MaxRestS))
 	}

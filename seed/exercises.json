@@ -187,7 +187,8 @@
     "id": "Close-Grip_Front_Lat_Pulldown",
     "name": "Lat Pulldown (shoulder-width grip)",
     "aliases": [
-      "lat pulldown"
+      "lat pulldown",
+      "lat pull down"
     ],
     "equipment": "cable",
     "primary_muscles": [
@@ -895,7 +896,9 @@
   {
     "id": "Push-Up",
     "name": "Push-Up",
-    "aliases": [],
+    "aliases": [
+      "press up"
+    ],
     "equipment": null,
     "primary_muscles": [
       "chest"
@@ -2539,7 +2542,9 @@
   {
     "id": "Dumbbell_Walking_Lunge",
     "name": "Dumbbell Walking Lunge",
-    "aliases": [],
+    "aliases": [
+      "lunges"
+    ],
     "equipment": "dumbbell",
     "primary_muscles": [
       "quads"
@@ -3255,7 +3260,10 @@
   {
     "id": "Crunch",
     "name": "Crunch",
-    "aliases": [],
+    "aliases": [
+      "crunches",
+      "sit up"
+    ],
     "equipment": null,
     "primary_muscles": [
       "core"
@@ -3839,5 +3847,176 @@
       "mid_back"
     ],
     "default_rest_s": 180
+  },
+  {
+    "id": "Plank",
+    "name": "Plank",
+    "aliases": [
+      "front plank",
+      "forearm plank"
+    ],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "abs",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Rest on your forearms and toes, elbows under the shoulders.",
+      "Lift the hips so the body is one straight line from head to heels.",
+      "Hold, breathing steadily, then lower the knees."
+    ],
+    "cues": [
+      "Squeeze the glutes, ribs down",
+      "Stop when the hips start to sag"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [
+      "obliques",
+      "front_delt"
+    ],
+    "default_rest_s": 90,
+    "measure": "time"
+  },
+  {
+    "id": "Side_Plank",
+    "name": "Side Plank",
+    "aliases": [],
+    "equipment": null,
+    "primary_muscles": [
+      "core"
+    ],
+    "target_muscle": "obliques",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Lie on one side with the elbow under the shoulder and feet stacked.",
+      "Lift the hips until the body is in one straight line.",
+      "Hold, then switch sides; log one side's time."
+    ],
+    "cues": [
+      "Hips high and forward",
+      "Bend the bottom knee to make it easier"
+    ],
+    "muscle_group": "core",
+    "secondary_muscles": [
+      "abs",
+      "glutes"
+    ],
+    "default_rest_s": 90,
+    "measure": "time"
+  },
+  {
+    "id": "Dead_Hang",
+    "name": "Dead Hang",
+    "aliases": [
+      "bar hang"
+    ],
+    "equipment": null,
+    "primary_muscles": [
+      "forearms"
+    ],
+    "target_muscle": "forearms",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Grip a pull-up bar a little wider than the shoulders.",
+      "Lift the feet and hang with straight arms.",
+      "Hold, then step down under control."
+    ],
+    "cues": [
+      "Shoulders gently pulled down",
+      "Use a box to get up and down"
+    ],
+    "muscle_group": "forearms",
+    "secondary_muscles": [
+      "lats",
+      "upper_traps"
+    ],
+    "default_rest_s": 90,
+    "measure": "time"
+  },
+  {
+    "id": "Wall_Sit",
+    "name": "Wall Sit",
+    "aliases": [
+      "wall squat hold"
+    ],
+    "equipment": null,
+    "primary_muscles": [
+      "quads"
+    ],
+    "target_muscle": "quads",
+    "movement_type": "isolation",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": null,
+    "image_paths": [],
+    "instructions": [
+      "Stand with your back against a wall, feet a step in front of you.",
+      "Slide down until the knees are bent about 90 degrees.",
+      "Hold, then slide back up."
+    ],
+    "cues": [
+      "Knees over the ankles",
+      "Back flat against the wall"
+    ],
+    "muscle_group": "quads",
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "default_rest_s": 90,
+    "measure": "time"
+  },
+  {
+    "id": "Farmers_Carry",
+    "name": "Farmer's Carry",
+    "aliases": [
+      "farmer walk",
+      "farmers walk",
+      "loaded carry"
+    ],
+    "equipment": "dumbbell",
+    "primary_muscles": [
+      "full body"
+    ],
+    "target_muscle": "forearms",
+    "movement_type": "compound",
+    "muscle_size": null,
+    "rep_scheme": null,
+    "rep_step": null,
+    "weight_step_g": 2500,
+    "image_paths": [],
+    "instructions": [
+      "Pick up a heavy dumbbell in each hand with a flat back.",
+      "Stand tall and walk with short, steady steps.",
+      "Set the weights down under control at the end."
+    ],
+    "cues": [
+      "Shoulders back, chest up",
+      "Don't let the weights swing"
+    ],
+    "muscle_group": "full_body",
+    "secondary_muscles": [
+      "upper_traps",
+      "abs",
+      "glutes"
+    ],
+    "default_rest_s": 90,
+    "measure": "distance"
   }
 ]

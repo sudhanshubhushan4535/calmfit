@@ -383,7 +383,33 @@ LIB = [
     ("Resistance_Band_Pull-Apart", "Band Pull-Apart", "bands", "shoulders", "rear_delt", "isolation", ["mid_back"],
      ["Hold a band in front of you at shoulder height, arms straight.", "Pull it apart until it touches the chest.", "Return slowly."],
      ["Squeeze the shoulder blades", "Arms stay straight"]),
+    # Holds and carries (pilot feedback, D74): measured in seconds or metres, not reps (see MEASURE)
+    ("Plank", "Plank", "bodyweight", "core", "abs", "isolation", ["obliques", "front_delt"],
+     ["Rest on your forearms and toes, elbows under the shoulders.", "Lift the hips so the body is one straight line from head to heels.", "Hold, breathing steadily, then lower the knees."],
+     ["Squeeze the glutes, ribs down", "Stop when the hips start to sag"]),
+    ("Side_Plank", "Side Plank", "bodyweight", "core", "obliques", "isolation", ["abs", "glutes"],
+     ["Lie on one side with the elbow under the shoulder and feet stacked.", "Lift the hips until the body is in one straight line.", "Hold, then switch sides; log one side's time."],
+     ["Hips high and forward", "Bend the bottom knee to make it easier"]),
+    ("Dead_Hang", "Dead Hang", "bodyweight", "forearms", "forearms", "isolation", ["lats", "upper_traps"],
+     ["Grip a pull-up bar a little wider than the shoulders.", "Lift the feet and hang with straight arms.", "Hold, then step down under control."],
+     ["Shoulders gently pulled down", "Use a box to get up and down"]),
+    ("Wall_Sit", "Wall Sit", "bodyweight", "quads", "quads", "isolation", ["glutes"],
+     ["Stand with your back against a wall, feet a step in front of you.", "Slide down until the knees are bent about 90 degrees.", "Hold, then slide back up."],
+     ["Knees over the ankles", "Back flat against the wall"]),
+    ("Farmers_Carry", "Farmer's Carry", "dumbbell", "full_body", "forearms", "compound", ["upper_traps", "abs", "glutes"],
+     ["Pick up a heavy dumbbell in each hand with a flat back.", "Stand tall and walk with short, steady steps.", "Set the weights down under control at the end."],
+     ["Shoulders back, chest up", "Don't let the weights swing"]),
 ]
+
+# What a set records when it isn't reps (R19): these get no engine config, and the app logs seconds
+# or metres. A carry keeps its weight step, so it is weight + distance.
+MEASURE = {
+    "Plank": "time",
+    "Side_Plank": "time",
+    "Dead_Hang": "time",
+    "Wall_Sit": "time",
+    "Farmers_Carry": "distance",
+}
 
 # Gym names that word search can't reach from the catalog name (pilot feedback, D73). Search already
 # ignores hyphens, spaces, plurals and word order, so only different words belong here.
@@ -402,6 +428,14 @@ ALIASES = {
     "Barbell_Bench_Press": ["flat bench press"],
     "Dumbbell_Bench_Press": ["flat dumbbell press"],
     "EZ-Bar_Skullcrusher": ["lying triceps extension"],
+    "Crunch": ["crunches", "sit up"],
+    "Plank": ["front plank", "forearm plank"],
+    "Farmers_Carry": ["farmer walk", "farmers walk", "loaded carry"],
+    "Dead_Hang": ["bar hang"],
+    "Wall_Sit": ["wall squat hold"],
+    "Push-Up": ["press up"],
+    "Close-Grip_Front_Lat_Pulldown": ["lat pull down"],
+    "Dumbbell_Walking_Lunge": ["lunges"],
 }
 
 
@@ -443,6 +477,9 @@ def main():
         out.append(e)
     for e in out:
         e["aliases"] += [a for a in ALIASES.get(e["id"], []) if a not in e["aliases"]]
+        if e["id"] in MEASURE:
+            e.update(measure=MEASURE[e["id"]], muscle_size=None, rep_scheme=None, rep_step=None, default_rest_s=90)
+    assert {e["id"] for e in out} >= MEASURE.keys(), "a measure names a missing exercise"
     assert {e["id"] for e in out} >= ALIASES.keys(), "an alias names a missing exercise"
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     print(f"{len(out)} exercises ({len(original)} original + {len(LIB)} new)")

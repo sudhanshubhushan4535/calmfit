@@ -5,7 +5,7 @@
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
 import { el, screen, stepper, toast, showError, busy } from '../ui.js';
-import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine } from '../format.js';
+import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine, secs, metres, stepSecs, stepMetres } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { starterWeight } from '../starter.js';
@@ -76,7 +76,12 @@ function paintClock() {
   const c = document.getElementById('wo-clock');
   if (c) c.lastElementChild.textContent = timer.clock(Math.floor((Date.now() - Date.parse(st.wo.started_at)) / 1000));
   paintRest();
+  const h = document.getElementById('hold-now');
+  if (h && st.hold) h.textContent = secs(holdSecs());
 }
+
+// ---- Holds (R19, D74): a plank can be timed in the app. Start counts up; Stop puts the time in the set.
+const holdSecs = () => Math.max(1, Math.min(3600, Math.round((Date.now() - st.hold.at) / 1000)));
 
 // restRow is the rest before set n (D65), inside that set's card: counting up from the last logged set
 // of the same exercise, against the exercise's usual rest. It is the value logSet records, so what
@@ -124,6 +129,9 @@ function logSet(ex, n) {
   const d = st.drafts[key];
   const editing = ex.sets.some(s => s.set_number === n) || st.queue.has(ex.id, n);
   const set = { exercise_id: ex.id, set_number: n, weight_g: d.weight_g, reps: d.reps };
+  if (ex.measure === 'time') Object.assign(set, { reps: 0, duration_s: d.duration_s });
+  if (ex.measure === 'distance') Object.assign(set, { reps: 0, distance_m: d.distance_m });
+  if (st.hold && st.hold.key === key) st.hold = null;
   if (!editing) { // an edit keeps the rest measured the first time
     const now = Date.now();
     const rest = timer.restFor(st.lastLog, ex.id, n, now);
@@ -133,7 +141,7 @@ function logSet(ex, n) {
   st.queue.add(set); // on the phone first
   delete st.drafts[key];
   for (let m = n + 1; m <= setsOf(ex); m++) delete st.drafts[ex.id + ':' + m]; // re-prefill from new targets
-  const total = st.wo.exercises.reduce((a, e) => a + setsOf(e), 0);
+  const total = plannedTotal();
   if (loggedCount() >= total) st.lastLog = null; // the last set of the workout: nothing to rest for
   saveLast();
   sync();
@@ -163,14 +171,15 @@ function setRow(ex, n) {
         : el('button', { type: 'button', class: 'link set-note', onclick: () => sync() }, 'Not saved yet · Tap to retry'));
   }
   if (logged && !st.drafts[key]) {
-    const hit = logged.reps >= t.reps && logged.weight_g >= t.weight_g;
+    const hit = logged.weight_g >= t.weight_g && (ex.measure === 'time' ? logged.duration_s >= t.duration_s
+      : ex.measure === 'distance' ? logged.distance_m >= t.distance_m : logged.reps >= t.reps);
     return el('div', { class: 'set done' },
       el('span', { class: 'set-badge ok' }, icon('check', 16)),
       el('span', { class: 'set-val' }, setLabel(logged),
         null),
       el('span', { class: 'set-tag' + (hit ? ' hit' : '') }, hit ? 'Target hit' : `Target ${setLabel(t)}`),
       el('button', { type: 'button', class: 'link small', onclick: () => {
-        st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps };
+        st.drafts[key] = { weight_g: logged.weight_g, reps: logged.reps, duration_s: logged.duration_s, distance_m: logged.distance_m };
         render();
       } }, 'Edit'));
   }
@@ -180,18 +189,36 @@ function setRow(ex, n) {
   if (!st.drafts[key] && n !== firstOpen) {
     return el('div', { class: 'set later' }, el('span', { class: 'set-badge dim' }, String(n)), el('span', { class: 'set-val muted' }, setLabel(t)));
   }
-  const d = (st.drafts[key] ||= { weight_g: t.weight_g, reps: t.reps });
-  const changed = d.weight_g !== t.weight_g || d.reps !== t.reps;
+  const timed = ex.measure === 'time' || ex.measure === 'distance';
+  // A carry with no weight yet starts on a common weight, not 0 kg.
+  const startW = timed && !t.weight_g && weightStep(ex) > 0 ? starterWeight(ex) : t.weight_g;
+  // A hold or a carry starts the next set from the one just done today (there is no in-session rule).
+  const prev = timed && n > 1 && (st.queue.get(ex.id, n - 1) || ex.sets.find(s => s.set_number === n - 1));
+  const d = (st.drafts[key] ||= prev ? { weight_g: prev.weight_g, reps: 0, duration_s: prev.duration_s, distance_m: prev.distance_m }
+    : { weight_g: startW, reps: t.reps, duration_s: t.duration_s, distance_m: t.distance_m });
+  const changed = d.weight_g !== t.weight_g || d.reps !== t.reps || d.duration_s !== t.duration_s || d.distance_m !== t.distance_m;
   return el('div', { class: 'set current' },
     el('div', { class: 'set-head' },
       el('span', { class: 'set-title' }, `Set ${n} of ${setsOf(ex)}`),
       el('span', { class: 'muted small' }, 'Target ' + setLabel(t))),
     restRow(ex, n), // D65: no per-set reason here; the target already says what to lift
     el('div', { class: 'set-controls' + (bodyweight ? ' one' : '') },
-      bodyweight ? null : stepper('weight', kg(d.weight_g), s => { d.weight_g = nextWeight(ex, d.weight_g, s); render(); }, 'kg'),
-      stepper('reps', String(d.reps), s => { d.reps = stepReps(d.reps, s); render(); }, 'reps')),
+      bodyweight ? null : stepper('weight', kg(d.weight_g), s => { d.weight_g = nextWeight(ex, d.weight_g, s); render(); }, ex.equipment === 'dumbbell' && timed ? 'kg each' : 'kg'),
+      ex.measure === 'time' ? stepper('time', secs(d.duration_s), s => { d.duration_s = stepSecs(d.duration_s, s); render(); })
+        : ex.measure === 'distance' ? stepper('distance', metres(d.distance_m), s => { d.distance_m = stepMetres(d.distance_m, s); render(); })
+          : stepper('reps', String(d.reps), s => { d.reps = stepReps(d.reps, s); render(); }, 'reps')),
+    ex.measure === 'time' ? holdButton(key, d) : null,
     el('button', { type: 'button', class: 'btn-primary wide log', onclick: () => logSet(ex, n) },
       icon('check', 20), changed ? `Log ${setLabel(d)}` : 'Done as planned'));
+}
+
+// holdButton times a hold: Start, then Stop when you come down; the time goes into the set.
+function holdButton(key, d) {
+  const running = st.hold && st.hold.key === key;
+  return el('button', { type: 'button', class: 'btn-secondary wide hold-btn' + (running ? ' running' : ''), onclick: () => {
+    if (running) { d.duration_s = holdSecs(); st.hold = null; } else st.hold = { key, at: Date.now() };
+    render();
+  } }, icon('timer', 18), running ? el('span', {}, 'Stop · ', el('span', { id: 'hold-now' }, secs(holdSecs()))) : 'Time it with the stopwatch');
 }
 
 function coldStart(ex) {
@@ -218,6 +245,7 @@ function coldStart(ex) {
 
 // Only the unusual mode is labelled (D65): auto and custom say themselves in the header's sets × reps.
 const MODE = { manual: 'Your exercise · no auto-progression' };
+const MEASURE = { time: 'Timed · log seconds', distance: 'Distance · log metres' };
 
 function lastLine(ex) {
   const span = el('span', { class: 'last-val' }, st.last.has(ex.id) ? st.last.get(ex.id) || 'First time' : '…');
@@ -239,7 +267,28 @@ function lastLine(ex) {
     chip ? el('span', { class: 'last-vs' }, el('span', { class: 'trend-chip t-' + chip.trend }, chip.text), el('span', { class: 'muted tiny' }, 'today vs last time')) : null);
 }
 
+// ---- Skip today (pilot feedback, D74): an explicit "not today" for an exercise with no sets. Nothing is
+// sent: a skipped exercise is one with no logged sets, and the routine brings it back next time. The
+// mark is kept on the phone so a reload keeps the card folded.
+const SKIP_KEY = () => 'calmfit.skipped.' + st.wo.id;
+function saveSkipped() {
+  try { localStorage.setItem(SKIP_KEY(), JSON.stringify([...st.skipped])); } catch {}
+}
+// plannedTotal is the sets still meant for today: skipped exercises leave the progress bar.
+const plannedTotal = () => st.wo.exercises.reduce((a, ex) => a + (isSkipped(ex) ? 0 : setsOf(ex)), 0);
+const isSkipped = ex => st.skipped.has(ex.id) && ex.sets.length === 0 && !st.queue.list().some(q => q.exercise_id === ex.id);
+
+function skippedCard(ex) {
+  return el('section', { class: 'card exercise skipped' },
+    el('div', { class: 'ex-head' },
+      thumbLink(ex, 40),
+      el('div', { class: 'ex-title' }, el('h2', {}, ex.name),
+        el('div', { class: 'muted tiny' }, 'Skipped today. It comes back next time.')),
+      el('button', { type: 'button', class: 'act', onclick: () => { st.skipped.delete(ex.id); saveSkipped(); render(); } }, 'Undo')));
+}
+
 function exerciseCard(ex, i) {
+  if (isSkipped(ex)) return skippedCard(ex);
   const n = setsOf(ex);
   const doneSets = Array.from({ length: n }, (_, k) => k + 1).filter(m => ex.sets.some(s => s.set_number === m) || st.queue.has(ex.id, m)).length;
   const allDone = doneSets === n;
@@ -249,10 +298,14 @@ function exerciseCard(ex, i) {
       el('div', { class: 'ex-title' },
         el('h2', {}, ex.name),
         ex.swapped_from ? el('div', { class: 'muted tiny' }, 'Instead of ' + ex.swapped_from) : null,
-        ex.mode === 'manual' ? el('span', { class: 'mode-chip m-manual' }, MODE.manual) : null),
+        ex.mode === 'manual' ? el('span', { class: 'mode-chip m-manual' }, MODE.manual) : null,
+        MEASURE[ex.measure] ? el('span', { class: 'mode-chip m-custom' }, MEASURE[ex.measure]) : null),
       el('div', { class: 'ex-count' + (allDone ? ' done' : '') }, allDone ? icon('check', 18) : `${doneSets}/${n}`)),
     el('div', { class: 'ex-acts' },
       doneSets === 0 ? el('button', { type: 'button', class: 'act', onclick: () => swapSheet(ex) }, icon('swap', 16), 'Swap') : null,
+      doneSets === 0 ? el('button', { type: 'button', class: 'act', onclick: () => {
+        st.skipped.add(ex.id); saveSkipped(); render(); toast(`${ex.name} skipped today. Your routine keeps it for next time.`);
+      } }, icon('next', 16), 'Skip today') : null,
       allDone ? null : el('button', { type: 'button', class: 'act', onclick: ev => busy(ev.currentTarget, async () => {
         try { st.wo = await api('POST', `/workouts/${st.wo.id}/exercises/${ex.id}/later`); render(); toast(ex.name + ' moved to the end.'); }
         catch (e) { showError(e); }
@@ -290,27 +343,29 @@ function finishBar() {
   const logged = st.wo.exercises.reduce((a, ex) => a + ex.sets.length, 0);
   const waiting = st.queue.list().length;
   const skipped = st.wo.exercises.filter(ex => ex.sets.length === 0).length;
+  const unsure = st.wo.exercises.filter(ex => ex.sets.length === 0 && !isSkipped(ex)).length; // not chosen as skipped
   const label = st.finishArmed ? `Finish with ${skipped} skipped? Tap again` : 'Finish workout';
   const btn = el('button', { type: 'button', class: 'btn-dark wide' + (st.finishArmed ? ' armed' : ''), disabled: logged === 0 || waiting > 0 || st.flushing,
     onclick: ev => busy(ev.currentTarget, async () => {
-      if (skipped > 0 && !st.finishArmed) { st.finishArmed = true; return render(); }
+      if (unsure > 0 && !st.finishArmed) { st.finishArmed = true; return render(); }
       try {
         st.app.summary = await api('POST', `/workouts/${st.wo.id}/complete`);
         st.lastLog = null; saveLast();
+        try { localStorage.removeItem(SKIP_KEY()); } catch {}
         forgetHistory();
         st.app.go('next');
       } catch (e) { st.finishArmed = false; showError(e); render(); }
     }) }, icon('check', 20), label);
   const note = waiting > 0 ? `${waiting} set${waiting > 1 ? 's' : ''} not saved yet. They'll save when you're online.`
-    : logged === 0 ? 'Log at least one set to finish.' : skipped > 0 && !st.finishArmed ? 'You can finish early: skipped exercises come back next time.' : null;
+    : logged === 0 ? 'Log at least one set to finish.' : skipped > 0 && !st.finishArmed ? 'You can finish now: skipped exercises come back next time.' : null;
   return el('section', { class: 'finish' }, btn, note ? el('p', { class: 'muted small center' }, note) : null);
 }
 
 function render() {
   if (!st || document.body.dataset.route !== 'workout') return;
-  const total = st.wo.exercises.reduce((a, ex) => a + setsOf(ex), 0);
+  const total = plannedTotal();
   const logged = Math.min(total, loggedCount());
-  const exDone = st.wo.exercises.filter(ex => ex.sets.length >= setsOf(ex)).length;
+  const exDone = st.wo.exercises.filter(ex => ex.sets.length >= setsOf(ex) || isSkipped(ex)).length;
   const pct = total ? Math.round(logged * 100 / total) : 0;
   const y = window.scrollY;
   screen(
@@ -334,7 +389,8 @@ function render() {
 
 export default async function workout(app) {
   const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
-  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, lastLog: null, last: new Map(), lastSets: new Map() };
+  st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, lastLog: null, last: new Map(), lastSets: new Map(), hold: null, skipped: new Set() };
+  try { st.skipped = new Set(JSON.parse(localStorage.getItem(SKIP_KEY()) || '[]')); } catch {}
   try { st.lastLog = JSON.parse(sessionStorage.getItem(LAST_KEY()) || 'null'); } catch {}
   startTick();
   await sync(); // sets left unsaved before a refresh or crash go first

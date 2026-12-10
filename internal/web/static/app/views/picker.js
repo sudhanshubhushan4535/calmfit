@@ -17,7 +17,7 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
   const list = el('ul', { class: 'pick-list' });
   const sentinel = el('div', { class: 'pick-more' });
   const status = el('div', { class: 'pick-status' });
-  const input = el('input', { type: 'search', class: 'search', placeholder: 'Search 125+ exercises', 'aria-label': 'Search exercises', autocomplete: 'off', enterkeyhint: 'search' });
+  const input = el('input', { type: 'search', class: 'search', placeholder: 'Search 130 exercises', 'aria-label': 'Search exercises', autocomplete: 'off', enterkeyhint: 'search' });
   const chips = el('div', { class: 'chips' });
   const eqChips = el('div', { class: 'chips' });
 
@@ -35,7 +35,7 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
       thumbLink(it, 46),
       el('button', { type: 'button', class: 'pick-main', onclick: () => choose(it, li) },
         el('div', { class: 'pick-name' }, it.name, it.own ? el('span', { class: 'own-tag' }, 'Yours') : null),
-        el('div', { class: 'muted tiny' }, meta + (it.has_engine ? ' · auto progression' : ''))),
+        el('div', { class: 'muted tiny' }, meta + (it.has_engine ? ' · auto progression' : it.measure === 'time' ? ' · timed' : it.measure === 'distance' ? ' · distance' : ''))),
       onPick ? el('button', { type: 'button', class: 'icon-btn' + (added ? ' on' : ''), 'aria-label': (added ? 'Added: ' : 'Add ') + it.name, onclick: () => choose(it, li) },
         icon(added ? 'check' : 'plus', 20))
         : el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'History of ' + it.name, onclick: () => historySheet(it) }, icon('history', 20)));
@@ -70,7 +70,8 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
       if (!st.items.length) {
         status.append(empty('search', 'No match', st.q ? `Nothing in the library called "${st.q}".` : 'Nothing in this group yet.'));
       }
-      if (st.q && st.next === null) status.append(createRow()); // after the last page, once
+      const exact = st.items.some(it => it.name.toLowerCase() === st.q.toLowerCase());
+      if (st.q && st.next === null && !exact) status.append(createRow()); // after the last page, once; not when the name exists
     } catch (e) {
       if (seq === st.seq) status.replaceChildren(el('p', { class: 'err' }, 'Could not load exercises. ' + (e.message || '')));
     } finally {
@@ -78,13 +79,20 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
     }
   }
 
+  // createRow offers the search text as the user's own exercise, counted in reps, time or distance (R19).
   function createRow() {
     const name = st.q.trim();
     if (!name) return null;
-    return el('button', { type: 'button', class: 'create-own', onclick: async ev => {
+    let measure = 'reps';
+    const kinds = [['reps', 'Reps'], ['time', 'Time'], ['distance', 'Distance']];
+    const seg = el('div', { class: 'seg create-seg', role: 'group', 'aria-label': 'Counted in' });
+    const drawSeg = () => seg.replaceChildren(...kinds.map(([v, t]) => el('button', { type: 'button', class: measure === v ? 'on' : '',
+      'aria-pressed': String(measure === v), onclick: () => { measure = v; drawSeg(); } }, t)));
+    drawSeg();
+    const btn = el('button', { type: 'button', class: 'create-own', onclick: async ev => {
       ev.currentTarget.disabled = true;
       try {
-        const it = await api('POST', '/exercises', { name, muscle_group: st.group || null });
+        const it = await api('POST', '/exercises', { name, muscle_group: st.group || null, measure });
         toast(it.existing ? `"${it.name}" ${it.own ? 'is already one of your exercises' : 'is in the library'}: using that one`
           : `Created "${it.name}" as your own exercise`);
         if (once) { s.close(); return onPick(it); }
@@ -93,6 +101,7 @@ export function openPicker({ title = 'Exercise library', onPick, isAdded = () =>
       } catch (e) { showError(e); ev.currentTarget.disabled = false; }
     } }, icon('plus', 18), el('span', {}, `Can't find it? Create "${name}"`),
       el('span', { class: 'muted tiny block' }, 'Saved as your own exercise, with history but no auto-progression.'));
+    return el('div', { class: 'create-wrap' }, el('div', { class: 'muted tiny' }, 'Counted in'), seg, btn);
   }
 
   function reload() {

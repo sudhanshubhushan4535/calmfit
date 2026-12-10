@@ -164,7 +164,7 @@ func (h *Handler) strengthIndex(w http.ResponseWriter, r *http.Request) {
 		FROM workouts w
 		JOIN workout_sets s ON s.workout_id = w.id
 		JOIN exercises e ON e.id = s.exercise_id
-		WHERE w.user_id = $1::uuid AND w.status = 'completed'
+		WHERE w.user_id = $1::uuid AND w.status = 'completed' AND `+repSetsOnly+`
 		ORDER BY w.completed_at, w.started_at, s.exercise_id, s.set_number`, uid)
 	if err != nil {
 		httpx.InternalError(w, "strength: query", err)

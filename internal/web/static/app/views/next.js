@@ -3,7 +3,7 @@
 // then the reminder offer (spec step 5). Nothing else: the screen stays quiet.
 import { track } from '../api.js';
 import { el, screen, ring } from '../ui.js';
-import { dayName, volume, duration, recordLine, weekLine, streakLine, setLabel, headline, trendChip } from '../format.js';
+import { dayName, volume, duration, recordLine, weekLine, streakLine, setLabel, headline, trendChip, isTimed } from '../format.js';
 import { icon } from '../icons.js';
 import { offerCard } from '../reminders.js';
 
@@ -17,9 +17,13 @@ function row(ex, day) {
       el('p', { class: 'muted small' }, `Skipped today. It's back on your next ${day} day.`));
   }
   const chip = trendChip(ex.vs_last);
+  const done = ex.this_session && ex.this_session.done;
+  const timed = done && done.some(isTimed); // holds and carries: what you did, not a strength trend (R19)
   return el('li', { class: 'nt-row' },
     el('div', { class: 'nt-head' }, el('span', { class: 'nt-name' }, ex.name),
-      chip ? el('span', { class: 'trend-chip t-' + chip.trend }, chip.text) : el('span', { class: 'trend-chip t-same' }, 'Baseline')),
+      timed ? el('span', { class: 'trend-chip t-same' }, 'Done')
+        : chip ? el('span', { class: 'trend-chip t-' + chip.trend }, chip.text) : el('span', { class: 'trend-chip t-same' }, 'Baseline')),
+    timed ? el('div', { class: 'next-sets muted' }, 'Today: ' + done.map(setLabel).join(' · ')) : null,
     ex.next ? el('div', { class: 'next-sets' }, 'Next: ' + ex.next.sets.map(setLabel).join(' · ')) : null,
     ex.next ? el('p', { class: 'why small' }, ex.next.summary) : null);
 }

@@ -12,6 +12,10 @@ import (
 type Set struct {
 	WeightG int `json:"weight_g"`
 	Reps    int `json:"reps"`
+	// A timed or distance set (R19): reps 0 and one of these. Records skip it (Reps <= 0), so a hold is
+	// never scored as a lift; it is carried only so history can show it.
+	DurationS int `json:"duration_s,omitempty"`
+	DistanceM int `json:"distance_m,omitempty"`
 }
 
 // Session is one completed session of an exercise.

@@ -20,6 +20,7 @@ import (
 
 	"github.com/sudhanshubhushan4535/calmfit/internal/auth"
 	"github.com/sudhanshubhushan4535/calmfit/internal/httpx"
+	"github.com/sudhanshubhushan4535/calmfit/internal/progression"
 	"github.com/sudhanshubhushan4535/calmfit/internal/seed"
 )
 
@@ -62,6 +63,7 @@ type HowTo struct {
 	DefaultRestS     int      `json:"default_rest_s"`
 	HasEngine        bool     `json:"has_engine"`
 	Own              bool     `json:"own"`
+	Measure          string   `json:"measure"` // reps, time or distance (R19)
 	Instructions     []string `json:"instructions"`
 	Cues             []string `json:"cues"`
 	CuesStatus       string   `json:"cues_status"`
@@ -78,7 +80,8 @@ type Item struct {
 	DefaultRestS int     `json:"default_rest_s"`
 	HasEngine    bool    `json:"has_engine"`
 	Own          bool    `json:"own"`
-	Image        *string `json:"image"` // first image, or null: the app draws a fallback
+	Measure      string  `json:"measure"` // reps, time or distance (R19)
+	Image        *string `json:"image"`   // first image, or null: the app draws a fallback
 	// Existing is set by POST /exercises when the name matched an exercise the user can already
 	// see (a library name or alias, or one of their own), which is returned instead of a new one.
 	Existing bool `json:"existing,omitempty"`
@@ -147,7 +150,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	// The user's own exercises come first, then the library by name.
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT id, name, muscle_group, equipment, movement_type, default_rest_s, rep_scheme IS NOT NULL,
-		       owner_id IS NOT NULL, image_paths[1]
+		       owner_id IS NOT NULL, measure, image_paths[1]
 		FROM exercises
 		WHERE (owner_id IS NULL OR owner_id = $1::uuid)
 		  AND ($2 = '' OR name ILIKE $3 OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE a ILIKE $3)
@@ -158,8 +161,14 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		               SELECT 1 FROM unnest($8::text[]) w WHERE strpos(`+normName("a")+`, w) = 0)))))
 		  AND ($4 = '' OR muscle_group = $4)
 		  AND ($5 = '' OR ($5 = '-' AND equipment IS NULL) OR equipment = $5)
-		ORDER BY owner_id IS NULL, name, id
-		LIMIT $6 OFFSET $7`, uid, q, likePattern(q), group, equipment, PageSize+1, offset, searchWords(q))
+		ORDER BY owner_id IS NULL,
+		         -- best match first: the exact name or alias ("ohp"), then names that start with the query
+		         CASE WHEN $2 = '' THEN 2
+		              WHEN lower(name) = lower($2) OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE lower(a) = lower($2)) THEN 0
+		              WHEN name ILIKE $9 OR EXISTS (SELECT 1 FROM unnest(aliases) a WHERE a ILIKE $9) THEN 1
+		              ELSE 2 END,
+		         name, id
+		LIMIT $6 OFFSET $7`, uid, q, likePattern(q), group, equipment, PageSize+1, offset, searchWords(q), strings.TrimPrefix(likePattern(q), "%"))
 	if err != nil {
 		httpx.InternalError(w, "exercise: search", err)
 		return
@@ -167,7 +176,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Item, error) {
 		var it Item
 		err := row.Scan(&it.ID, &it.Name, &it.MuscleGroup, &it.Equipment, &it.MovementType, &it.DefaultRestS,
-			&it.HasEngine, &it.Own, &it.Image)
+			&it.HasEngine, &it.Own, &it.Measure, &it.Image)
 		return it, err
 	})
 	if err != nil {
@@ -195,6 +204,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		Name        string  `json:"name"`
 		MuscleGroup *string `json:"muscle_group"`
 		Equipment   *string `json:"equipment"`
+		Measure     string  `json:"measure"` // "" = reps; time or distance for a hold or a carry (R19)
 	}
 	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
@@ -214,6 +224,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if body.Equipment != nil && (*body.Equipment == "" || *body.Equipment == "bodyweight") {
 		body.Equipment = nil
 	}
+	if body.Measure == "" {
+		body.Measure = string(progression.MeasureReps)
+	}
+	if !progression.Measure(body.Measure).Valid() {
+		httpx.WriteError(w, http.StatusBadRequest, "measure must be reps, time or distance")
+		return
+	}
 	if body.Equipment != nil && utf8.RuneCountInString(*body.Equipment) > 30 {
 		httpx.WriteError(w, http.StatusBadRequest, "equipment must be at most 30 characters")
 		return
@@ -223,13 +240,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var ex Item
 	err := h.DB.QueryRow(r.Context(), `
 		SELECT id, name, muscle_group, equipment, movement_type, default_rest_s, rep_scheme IS NOT NULL,
-		       owner_id IS NOT NULL, image_paths[1]
+		       owner_id IS NOT NULL, measure, image_paths[1]
 		FROM exercises
 		WHERE (owner_id IS NULL OR owner_id = $1::uuid)
 		  AND (lower(name) = lower($2) OR (owner_id IS NULL AND EXISTS (SELECT 1 FROM unnest(aliases) a WHERE lower(a) = lower($2))))
 		ORDER BY owner_id IS NOT NULL, id
 		LIMIT 1`, uid, body.Name).Scan(&ex.ID, &ex.Name, &ex.MuscleGroup, &ex.Equipment, &ex.MovementType,
-		&ex.DefaultRestS, &ex.HasEngine, &ex.Own, &ex.Image)
+		&ex.DefaultRestS, &ex.HasEngine, &ex.Own, &ex.Measure, &ex.Image)
 	switch {
 	case err == nil:
 		ex.Existing = true
@@ -245,10 +262,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	it := Item{ID: CustomPrefix + hex.EncodeToString(b), Name: body.Name, MuscleGroup: body.MuscleGroup,
-		Equipment: body.Equipment, DefaultRestS: DefaultRestS, Own: true}
+		Equipment: body.Equipment, DefaultRestS: DefaultRestS, Own: true, Measure: body.Measure}
 	if _, err := h.DB.Exec(r.Context(), `
-		INSERT INTO exercises (id, name, owner_id, muscle_group, equipment, default_rest_s)
-		VALUES ($1, $2, $3::uuid, $4, $5, $6)`, it.ID, it.Name, uid, it.MuscleGroup, it.Equipment, it.DefaultRestS); err != nil {
+		INSERT INTO exercises (id, name, owner_id, muscle_group, equipment, default_rest_s, measure)
+		VALUES ($1, $2, $3::uuid, $4, $5, $6, $7)`, it.ID, it.Name, uid, it.MuscleGroup, it.Equipment, it.DefaultRestS, it.Measure); err != nil {
 		httpx.InternalError(w, "exercise: create", err)
 		return
 	}
@@ -260,10 +277,10 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	var x HowTo
 	err := h.DB.QueryRow(r.Context(), `
 		SELECT id, name, equipment, muscle_group, target_muscle, secondary_muscles, movement_type, default_rest_s,
-		       rep_scheme IS NOT NULL, owner_id IS NOT NULL, instructions, cues, image_paths
+		       rep_scheme IS NOT NULL, owner_id IS NOT NULL, measure, instructions, cues, image_paths
 		FROM exercises WHERE id = $1 AND (owner_id IS NULL OR owner_id = $2::uuid)`,
 		r.PathValue("id"), uid).Scan(&x.ID, &x.Name, &x.Equipment, &x.MuscleGroup, &x.TargetMuscle, &x.SecondaryMuscles,
-		&x.MovementType, &x.DefaultRestS, &x.HasEngine, &x.Own, &x.Instructions, &x.Cues, &x.Images)
+		&x.MovementType, &x.DefaultRestS, &x.HasEngine, &x.Own, &x.Measure, &x.Instructions, &x.Cues, &x.Images)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, http.StatusNotFound, "exercise_not_found")
 		return

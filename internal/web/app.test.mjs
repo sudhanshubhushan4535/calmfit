@@ -277,3 +277,30 @@ test('strength lines: toggling keeps 1 to 3, dropping the earliest chosen', () =
   assert.deepEqual(togglePart(['chest', 'back'], 'chest'), ['back']);
   assert.deepEqual(togglePart(['back'], 'back'), ['back']); // the last line stays
 });
+
+// Holds and carries (R19, D74)
+test('the pending queue keeps a hold\'s seconds and a carry\'s metres', async () => {
+  const { Queue, memoryStorage } = await import('./static/app/pending.js');
+  const q = new Queue(memoryStorage(), 'w2');
+  q.add({ exercise_id: 'Plank', set_number: 1, weight_g: 0, reps: 0, duration_s: 45 });
+  q.add({ exercise_id: 'Farmers_Carry', set_number: 1, weight_g: 24000, reps: 0, distance_m: 30 });
+  assert.equal(q.get('Plank', 1).duration_s, 45);
+  assert.equal(q.get('Farmers_Carry', 1).distance_m, 30);
+  assert.equal('distance_m' in q.get('Plank', 1), false);
+});
+
+test('holds and carries read as time and distance, never as reps or strength', async () => {
+  const f = await import('./static/app/format.js');
+  assert.equal(f.setLabel({ weight_g: 0, reps: 0, duration_s: 45 }), '45 s');
+  assert.equal(f.setLabel({ weight_g: 0, reps: 0, duration_s: 90 }), '1:30 min');
+  assert.equal(f.setLabel({ weight_g: 24000, reps: 0, distance_m: 30 }), '24 kg · 30 m');
+  assert.equal(f.setLabel({ weight_g: 0, reps: 0, distance_m: 1500 }), '1.5 km');
+  assert.equal(f.setLabel({ weight_g: 20000, reps: 10 }), '20 kg × 10');
+  assert.equal(f.compareSets([{ weight_g: 0, reps: 0, duration_s: 30 }], [{ weight_g: 0, reps: 0, duration_s: 60 }]), null);
+  assert.equal(f.stepSecs(55, 1), 60);
+  assert.equal(f.stepSecs(60, 1), 75);
+  assert.equal(f.stepSecs(60, -1), 55);
+  assert.equal(f.stepSecs(5, -1), 5);
+  assert.equal(f.stepMetres(45, 1), 50);
+  assert.equal(f.stepMetres(50, 1), 60);
+});

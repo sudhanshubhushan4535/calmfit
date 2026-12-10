@@ -89,6 +89,7 @@ func (h *Handler) weekLifts(ctx context.Context, uid string, mon time.Time) ([]r
 		JOIN workout_sets s ON s.workout_id = w.id AND s.set_number = 1
 		JOIN exercises e ON e.id = s.exercise_id
 		WHERE w.user_id = $1::uuid AND w.status = 'completed' AND w.completed_at >= $2 AND w.completed_at < $3
+		  AND `+repSetsOnly+`
 		ORDER BY w.completed_at, e.id`, uid, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("query week sets: %w", err)
@@ -126,6 +127,7 @@ func (h *Handler) weekLifts(ctx context.Context, uid string, mon time.Time) ([]r
 			SELECT s.weight_g, s.reps FROM workouts w
 			JOIN workout_sets s ON s.workout_id = w.id AND s.set_number = 1
 			WHERE w.user_id = $1::uuid AND w.status = 'completed' AND w.completed_at < $2 AND s.exercise_id = $3
+			  AND `+repSetsOnly+`
 			ORDER BY w.completed_at DESC, w.started_at DESC LIMIT 1`, uid, from, l.ExerciseID).Scan(&before.WeightG, &before.Reps)
 		switch {
 		case err == nil:

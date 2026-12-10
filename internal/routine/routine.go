@@ -61,6 +61,7 @@ type Slot struct {
 	HasEngine   bool   `json:"has_engine"`
 	Own         bool   `json:"own"`
 	Image       string `json:"image"`
+	Measure     string `json:"measure,omitempty"` // reps, time or distance (R19); output only
 	Sets        *int   `json:"sets"`
 	RepsLow     *int   `json:"reps_low"`
 	RepsHigh    *int   `json:"reps_high"`
@@ -420,7 +421,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 	}
 	rows, err := db.Query(ctx, `
 		SELECT te.day, e.id, e.name, coalesce(e.muscle_group, ''), coalesce(e.equipment, ''), e.default_rest_s,
-		       coalesce(e.image_paths[1], '')
+		       coalesce(e.image_paths[1], ''), e.measure
 		FROM template_exercises te JOIN exercises e ON e.id = te.exercise_id
 		WHERE te.template_id = $1 ORDER BY te.position`, tmpl)
 	if err != nil {
@@ -430,7 +431,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 		var day string
 		var s Slot
 		var rest int
-		if err := rows.Scan(&day, &s.ExerciseID, &s.Name, &s.MuscleGroup, &s.Equipment, &rest, &s.Image); err != nil {
+		if err := rows.Scan(&day, &s.ExerciseID, &s.Name, &s.MuscleGroup, &s.Equipment, &rest, &s.Image, &s.Measure); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -450,7 +451,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 	rows, err = db.Query(ctx, `
 		SELECT r.id::text, r.name, r.last_completed_index, r.updated_at, d.position, d.name,
 		       e.id, e.name, coalesce(e.muscle_group, ''), coalesce(e.equipment, ''), e.rep_scheme IS NOT NULL,
-		       e.owner_id IS NOT NULL, re.sets, re.reps_low, re.reps_high, re.rest_s, coalesce(e.image_paths[1], '')
+		       e.owner_id IS NOT NULL, re.sets, re.reps_low, re.reps_high, re.rest_s, coalesce(e.image_paths[1], ''), e.measure
 		FROM routines r
 		JOIN routine_days d ON d.routine_id = r.id
 		JOIN routine_exercises re ON re.routine_id = d.routine_id AND re.day_position = d.position
@@ -468,7 +469,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 		var updated time.Time
 		var s Slot
 		if err := rows.Scan(&id, &name, &lastIdx, &updated, &dayPos, &dayName, &s.ExerciseID, &s.Name, &s.MuscleGroup,
-			&s.Equipment, &s.HasEngine, &s.Own, &s.Sets, &s.RepsLow, &s.RepsHigh, &s.RestS, &s.Image); err != nil {
+			&s.Equipment, &s.HasEngine, &s.Own, &s.Sets, &s.RepsLow, &s.RepsHigh, &s.RestS, &s.Image, &s.Measure); err != nil {
 			return nil, err
 		}
 		if out[len(out)-1].ID != id {

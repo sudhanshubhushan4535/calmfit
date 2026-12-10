@@ -40,6 +40,8 @@ export class Queue {
     const list = this.list().filter(s => !same(s, set));
     const keep = { exercise_id: set.exercise_id, set_number: set.set_number, weight_g: set.weight_g, reps: set.reps };
     if (set.rest_s != null) keep.rest_s = set.rest_s; // the measured rest travels with the set (D64)
+    if (set.duration_s != null) keep.duration_s = set.duration_s; // a hold (R19)
+    if (set.distance_m != null) keep.distance_m = set.distance_m; // a carry (R19)
     list.push(keep);
     this.save(list);
   }

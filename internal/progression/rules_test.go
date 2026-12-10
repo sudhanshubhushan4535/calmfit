@@ -192,7 +192,7 @@ func TestR9_Shape(t *testing.T) {
 // R10: in-session: a missed set never leads to a heavier next set; never more than one step above
 // what was lifted on the set before. All exercises.
 func TestR10_InSession(t *testing.T) {
-	plan := Plan{Phase: PhaseNormal, Sets: []Target{{g(27.5), 12, "a"}, {g(30), 10, "b"}, {g(32.5), 8, "c"}}}
+	plan := Plan{Phase: PhaseNormal, Sets: []Target{{WeightG: g(27.5), Reps: 12, Why: "a"}, {WeightG: g(30), Reps: 10, Why: "b"}, {WeightG: g(32.5), Reps: 8, Why: "c"}}}
 	tests := []struct {
 		name string
 		cfg  Config

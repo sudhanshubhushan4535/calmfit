@@ -38,6 +38,8 @@ const KG = {
   Leg_Extensions: 25, Reverse_Machine_Flyes: 20, Machine_Lateral_Raise: 10, Machine_Triceps_Extension: 20,
   // Kettlebell
   Kettlebell_Swing: 12, Kettlebell_Deadlift: 16, Kettlebell_Goblet_Squat: 12,
+  // Carries (D74), per hand
+  Farmers_Carry: 20,
 };
 
 // FALLBACK covers an exercise added later without an entry: by equipment, compound or isolation.

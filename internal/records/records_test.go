@@ -70,12 +70,12 @@ func TestNewIn(t *testing.T) {
 		want    *New
 	}{
 		{"first session is not a record", nil, []Set{s(60000, 12)}, nil},
-		{"heavier and better", earlier, []Set{s(60000, 12), s(65000, 9)}, &New{KindBest, 65000, 9, &Set{60000, 12}}},
-		{"more reps at the same weight", earlier, []Set{s(62500, 11)}, &New{KindBest, 62500, 11, &Set{60000, 12}}},
-		{"lighter with more reps can win", earlier, []Set{s(55000, 18)}, &New{KindBest, 55000, 18, &Set{60000, 12}}}, // 88.0
-		{"heavier but worse is not a record", earlier, []Set{s(65000, 6)}, nil},                                      // 78.0
+		{"heavier and better", earlier, []Set{s(60000, 12), s(65000, 9)}, &New{KindBest, 65000, 9, &Set{WeightG: 60000, Reps: 12}}},
+		{"more reps at the same weight", earlier, []Set{s(62500, 11)}, &New{KindBest, 62500, 11, &Set{WeightG: 60000, Reps: 12}}},
+		{"lighter with more reps can win", earlier, []Set{s(55000, 18)}, &New{KindBest, 55000, 18, &Set{WeightG: 60000, Reps: 12}}}, // 88.0
+		{"heavier but worse is not a record", earlier, []Set{s(65000, 6)}, nil},                                                     // 78.0
 		{"equal is not a record", earlier, []Set{s(60000, 12), s(62500, 10)}, nil},
-		{"bodyweight reps", []Session{{Sets: []Set{s(0, 15)}}}, []Set{s(0, 18)}, &New{KindBest, 0, 18, &Set{0, 15}}},
+		{"bodyweight reps", []Session{{Sets: []Set{s(0, 15)}}}, []Set{s(0, 18)}, &New{KindBest, 0, 18, &Set{WeightG: 0, Reps: 15}}},
 	}
 	for _, c := range cases {
 		got := NewIn(c.earlier, c.cur)

@@ -83,7 +83,9 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 type LoggedSet struct {
 	SetNumber int       `json:"set_number"`
 	WeightG   int       `json:"weight_g"`
-	Reps      int       `json:"reps"`
+	Reps      int       `json:"reps"` // 0 for a timed or distance set (R19)
+	DurationS int       `json:"duration_s,omitempty"`
+	DistanceM int       `json:"distance_m,omitempty"`
 	LoggedAt  time.Time `json:"logged_at"`
 	RestS     *int      `json:"rest_s"` // rest before this set, seconds; nil = not measured (D64)
 }
@@ -99,6 +101,7 @@ type Exercise struct {
 	WeightStepG  int    `json:"weight_step_g"`
 	RepTargets   []int  `json:"rep_targets"`
 	MuscleGroup  string `json:"muscle_group"`
+	Measure      string `json:"measure"` // reps, time or distance (R19)
 	// Mode is "auto" (the engine, R1–R17), "custom" (a routine's sets × rep range, R18) or "manual"
 	// (a user's own exercise: no progression, last numbers only).
 	Mode         string                    `json:"mode"`
@@ -179,10 +182,12 @@ func newExercise(sl slot, plan *progression.Plan) (Exercise, error) {
 	ex := Exercise{
 		ID: x.Cfg.ExerciseID, Name: x.Name, TargetMuscle: x.TargetMuscle, MovementType: x.MovementType,
 		Equipment: x.Cfg.Equipment, RepScheme: string(x.Cfg.Scheme), WeightStepG: x.Cfg.WeightStepG,
-		MuscleGroup: x.MuscleGroup, Image: x.Image, Prescription: sl.Rx, PlannedSets: plannedSets(sl.Rx), RestS: sl.RestS, Own: x.Own,
+		MuscleGroup: x.MuscleGroup, Measure: string(x.Measure), Image: x.Image, Prescription: sl.Rx, PlannedSets: plannedSets(sl.Rx), RestS: sl.RestS, Own: x.Own,
 		NeedsUsualWeight: plan == nil, Plan: plan, Sets: []LoggedSet{}, Remaining: []progression.Target{},
 	}
 	switch {
+	case x.Timed(): // R19: the plan's durations or distances are the targets
+		ex.Mode, ex.RepTargets = "timed", []int{}
 	case sl.Rx == nil:
 		targets, err := progression.Targets(x.Cfg.Scheme, x.Cfg.RepStep, false)
 		if err != nil {
@@ -595,7 +600,9 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		SetNumber  int    `json:"set_number"`
 		WeightG    int    `json:"weight_g"`
 		Reps       int    `json:"reps"`
-		RestS      *int   `json:"rest_s"` // rest since the previous set of this exercise, measured by the app
+		DurationS  *int   `json:"duration_s"` // a timed exercise's set (R19), seconds; reps 0 or omitted
+		DistanceM  *int   `json:"distance_m"` // a distance exercise's set (R19), metres; reps 0 or omitted
+		RestS      *int   `json:"rest_s"`     // rest since the previous set of this exercise, measured by the app
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -610,8 +617,14 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 	case body.WeightG < 0 || body.WeightG > maxWeightG:
 		httpx.WriteError(w, http.StatusBadRequest, "weight_g must be ≥ 0 and at most 1000 kg")
 		return
-	case body.Reps < progression.MinReps || body.Reps > progression.MaxReps:
+	case body.Reps < 0 || body.Reps > progression.MaxReps:
 		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("reps must be %d–%d", progression.MinReps, progression.MaxReps))
+		return
+	case body.DurationS != nil && (*body.DurationS < 1 || *body.DurationS > progression.MaxDurationS):
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("duration_s must be 1–%d", progression.MaxDurationS))
+		return
+	case body.DistanceM != nil && (*body.DistanceM < 1 || *body.DistanceM > progression.MaxDistanceM):
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("distance_m must be 1–%d", progression.MaxDistanceM))
 		return
 	case body.RestS != nil && (*body.RestS < 0 || *body.RestS > maxRestS):
 		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("rest_s must be 0–%d", maxRestS))
@@ -629,10 +642,17 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		if plan == nil {
 			return apiError{http.StatusConflict, errNeedsUsualWeight}
 		}
+		var measure progression.Measure
+		if err := tx.QueryRow(ctx, `SELECT measure FROM exercises WHERE id = $1`, body.ExerciseID).Scan(&measure); err != nil {
+			return fmt.Errorf("exercise measure: %w", err)
+		}
+		if msg := measureError(measure, body.Reps, body.DurationS, body.DistanceM); msg != "" {
+			return apiError{http.StatusBadRequest, msg}
+		}
 		if n := plannedSets(rx); body.SetNumber > n {
 			return apiError{http.StatusBadRequest, fmt.Sprintf("set_number must be 1–%d", n)}
 		}
-		if rx == nil && body.WeightG == 0 { // the engine needs a real weight (R15); 0 kg is bodyweight
+		if rx == nil && measure == progression.MeasureReps && body.WeightG == 0 { // the engine needs a real weight (R15); 0 kg is bodyweight
 			return apiError{http.StatusBadRequest, "weight_g must be > 0 and at most 1000 kg"}
 		}
 		// Sets are contiguous from 1, so the done list handed to AdjustInSession is always a prefix.
@@ -650,11 +670,13 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		// Upsert: a retry or an edit of the same set never creates a second row. An edit sends no
 		// rest, so the measured one is kept.
 		_, err = tx.Exec(ctx, `
-			INSERT INTO workout_sets (workout_id, exercise_id, set_number, weight_g, reps, rest_s) VALUES ($1::uuid, $2, $3, $4, $5, $6)
+			INSERT INTO workout_sets (workout_id, exercise_id, set_number, weight_g, reps, duration_s, distance_m, rest_s)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)
 			ON CONFLICT (workout_id, exercise_id, set_number)
-			DO UPDATE SET weight_g = EXCLUDED.weight_g, reps = EXCLUDED.reps, logged_at = now(),
+			DO UPDATE SET weight_g = EXCLUDED.weight_g, reps = EXCLUDED.reps, duration_s = EXCLUDED.duration_s,
+			              distance_m = EXCLUDED.distance_m, logged_at = now(),
 			              rest_s = coalesce(EXCLUDED.rest_s, workout_sets.rest_s)`,
-			id, body.ExerciseID, body.SetNumber, body.WeightG, body.Reps, body.RestS)
+			id, body.ExerciseID, body.SetNumber, body.WeightG, body.Reps, body.DurationS, body.DistanceM, body.RestS)
 		return err
 	})
 	if err != nil {
@@ -662,6 +684,26 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeExercise(w, ctx, uid, id, body.ExerciseID, "workout: log set view")
+}
+
+// measureError checks that a set records exactly what its exercise measures (R19): reps 1–50 for a
+// reps exercise, a duration for a timed one, a distance for a distance one. "" when it does.
+func measureError(m progression.Measure, reps int, durationS, distanceM *int) string {
+	switch m {
+	case progression.MeasureTime:
+		if durationS == nil || reps != 0 || distanceM != nil {
+			return "this exercise is timed: send duration_s (seconds), not reps or distance"
+		}
+	case progression.MeasureDistance:
+		if distanceM == nil || reps != 0 || durationS != nil {
+			return "this exercise is measured by distance: send distance_m (metres), not reps or time"
+		}
+	default:
+		if reps < progression.MinReps || durationS != nil || distanceM != nil {
+			return fmt.Sprintf("reps must be %d–%d", progression.MinReps, progression.MaxReps)
+		}
+	}
+	return ""
 }
 
 func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {

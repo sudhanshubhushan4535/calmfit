@@ -45,7 +45,9 @@ function routineCard(app, r, reload) {
         try { await api('POST', `/routines/${r.id}/activate`); toast(`${r.name} is active. It picks up where you left it.`); reload(); }
         catch (e) { showError(e); }
       }) }, 'Use this routine'),
-      r.builtin ? null : el('button', { type: 'button', class: 'btn-ghost', onclick: () => app.go('routine', r.id) }, icon('edit', 16), 'Edit')));
+      // The built-in routine stays as it is; "Customise" starts a copy you own (sets, reps, exercises).
+      r.builtin ? el('button', { type: 'button', class: 'btn-ghost', onclick: () => app.go('routine', 'copy') }, icon('edit', 16), 'Customise a copy')
+        : el('button', { type: 'button', class: 'btn-ghost', onclick: () => app.go('routine', r.id) }, icon('edit', 16), 'Edit')));
 }
 
 export default async function routines(app) {
@@ -55,15 +57,16 @@ export default async function routines(app) {
     screen(
       el('header', { class: 'page-head' }, el('h1', {}, 'Workout'), el('p', { class: 'muted' }, 'Your routines rotate in order. No calendar, no guilt.')),
       activeCard(app, active),
+      // Pilot feedback (D74): people never found this below the list, so it sits right under the active routine.
+      el('button', { type: 'button', class: 'create-card', onclick: () => app.go('routine', 'new') },
+        el('span', { class: 'quick-ico' }, icon('plus', 22)),
+        el('div', {}, el('strong', {}, 'Build your own routine'), el('div', { class: 'muted small' }, 'Name your days (Push A, Pull A, Legs…), pick exercises, and choose 1–10 sets for each.'))),
       el('div', { class: 'section-row' }, el('div', { class: 'label' }, 'Your routines'),
         el('button', { type: 'button', class: 'link', onclick: () => app.go('routine', 'new') }, icon('plus', 16), 'New routine')),
       all.map(r => routineCard(app, r, () => render().catch(showError))),
-      all.length === 1 ? el('button', { type: 'button', class: 'create-card', onclick: () => app.go('routine', 'new') },
-        el('span', { class: 'quick-ico' }, icon('plus', 22)),
-        el('div', {}, el('strong', {}, 'Build your own routine'), el('div', { class: 'muted small' }, 'Any number of days, any exercises, your sets and reps. Push A / Pull A / Legs A… works great.'))) : null,
       el('button', { type: 'button', class: 'card lib-card', onclick: () => openPicker() },
         el('span', { class: 'quick-ico' }, icon('search', 20)),
-        el('div', {}, el('strong', {}, 'Exercise library'), el('div', { class: 'muted small' }, '125 exercises with how-to and your history')),
+        el('div', {}, el('strong', {}, 'Exercise library'), el('div', { class: 'muted small' }, '130 exercises, including planks and carries, with how-to and your history')),
         icon('next', 20)));
   };
   await render();

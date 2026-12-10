@@ -23,6 +23,8 @@ type Exercise struct {
 	MuscleGroup      string   `json:"muscle_group"`
 	SecondaryMuscles []string `json:"secondary_muscles"`
 	DefaultRestS     int      `json:"default_rest_s"`
+	// Measure is what a set records (R19): "reps" (the default when omitted), "time" or "distance".
+	Measure string `json:"measure,omitempty"`
 }
 
 // HasEngine reports whether the engine (R1–R17) can run on this exercise.

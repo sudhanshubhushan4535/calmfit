@@ -57,7 +57,8 @@ func sessionsOf(ctx context.Context, q querier, cfg config.Config, uid, exercise
 	}
 	rows, err := q.Query(ctx, `
 		SELECT w.id::text, w.completed_at, coalesce(w.routine_name, pt.name, ''), w.day,
-		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
+		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number),
+		       array_agg(coalesce(s.duration_s, 0) ORDER BY s.set_number), array_agg(coalesce(s.distance_m, 0) ORDER BY s.set_number)
 		FROM workouts w
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
 		LEFT JOIN program_templates pt ON pt.id = w.template_id
@@ -75,13 +76,13 @@ func sessionsOf(ctx context.Context, q querier, cfg config.Config, uid, exercise
 	for rows.Next() {
 		var hs HistorySession
 		var at time.Time
-		var ws, rs []int
-		if err := rows.Scan(&hs.WorkoutID, &at, &hs.RoutineName, &hs.Day, &ws, &rs); err != nil {
+		var ws, rs, ds, ms []int
+		if err := rows.Scan(&hs.WorkoutID, &at, &hs.RoutineName, &hs.Day, &ws, &rs, &ds, &ms); err != nil {
 			return nil, fmt.Errorf("scan session: %w", err)
 		}
 		hs.Date = at.In(cfg.Location).Format(time.DateOnly)
 		for i := range ws {
-			hs.Sets = append(hs.Sets, records.Set{WeightG: ws[i], Reps: rs[i]})
+			hs.Sets = append(hs.Sets, records.Set{WeightG: ws[i], Reps: rs[i], DurationS: ds[i], DistanceM: ms[i]})
 			hs.VolumeG += int64(ws[i]) * int64(rs[i])
 		}
 		out = append(out, hs)
@@ -206,8 +207,8 @@ func exerciseInsights(ctx context.Context, q querier, cfg config.Config, uid str
 	recs := []NewRecord{}
 	vs := map[string]*VsLast{}
 	for _, ex := range wo.Exercises {
-		if len(ex.Sets) == 0 {
-			continue
+		if len(ex.Sets) == 0 || ex.Measure != "reps" {
+			continue // timed and distance sets have no strength score (R19)
 		}
 		earlier, err := sessionsOf(ctx, q, cfg, uid, ex.ID, wo.ID, wo.CompletedAt, 0)
 		if err != nil {
@@ -252,7 +253,7 @@ func dayChange(ctx context.Context, q querier, cfg config.Config, uid string, wo
 			done = append(done, ex.ID)
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT weight_g, reps FROM workout_sets WHERE workout_id = $1::uuid AND exercise_id = ANY($2)`, prevID, done)
+	rows, err := q.Query(ctx, `SELECT weight_g, reps FROM workout_sets s WHERE workout_id = $1::uuid AND exercise_id = ANY($2) AND `+repSetsOnly, prevID, done)
 	if err != nil {
 		return nil, fmt.Errorf("previous day sets: %w", err)
 	}
@@ -322,7 +323,8 @@ func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := h.DB.Query(ctx, `
 		SELECT w.id::text, w.completed_at, w.started_at, coalesce(w.routine_name, pt.name, ''), w.day,
-		       e.id, e.name, array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number)
+		       e.id, e.name, array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number),
+		       array_agg(coalesce(s.duration_s, 0) ORDER BY s.set_number), array_agg(coalesce(s.distance_m, 0) ORDER BY s.set_number)
 		FROM (SELECT * FROM workouts WHERE user_id = $1::uuid AND status = 'completed'
 		      ORDER BY completed_at DESC, started_at DESC LIMIT $2) w
 		LEFT JOIN program_templates pt ON pt.id = w.template_id
@@ -341,8 +343,8 @@ func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
 		var rw RecentWorkout
 		var done, started time.Time
 		var ex RecentExercise
-		var ws, rs []int
-		if err := rows.Scan(&rw.ID, &done, &started, &rw.RoutineName, &rw.Day, &ex.ID, &ex.Name, &ws, &rs); err != nil {
+		var ws, rs, ds, ms []int
+		if err := rows.Scan(&rw.ID, &done, &started, &rw.RoutineName, &rw.Day, &ex.ID, &ex.Name, &ws, &rs, &ds, &ms); err != nil {
 			httpx.InternalError(w, "recent: scan", err)
 			return
 		}
@@ -354,7 +356,7 @@ func (h *Handler) recentWorkouts(w http.ResponseWriter, r *http.Request) {
 		}
 		cur := &out[len(out)-1]
 		for i := range ws {
-			ex.Sets = append(ex.Sets, records.Set{WeightG: ws[i], Reps: rs[i]})
+			ex.Sets = append(ex.Sets, records.Set{WeightG: ws[i], Reps: rs[i], DurationS: ds[i], DistanceM: ms[i]})
 			cur.Sets++
 			cur.VolumeG += int64(ws[i]) * int64(rs[i])
 		}
@@ -384,7 +386,7 @@ func (h *Handler) allRecords(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT s.exercise_id, e.name, coalesce(e.muscle_group, ''), s.weight_g, s.reps, w.completed_at, w.id::text
 		FROM workouts w JOIN workout_sets s ON s.workout_id = w.id JOIN exercises e ON e.id = s.exercise_id
-		WHERE w.user_id = $1::uuid AND w.status = 'completed'
+		WHERE w.user_id = $1::uuid AND w.status = 'completed' AND `+repSetsOnly+`
 		ORDER BY w.completed_at`, uid)
 	if err != nil {
 		httpx.InternalError(w, "records: query", err)

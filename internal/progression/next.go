@@ -33,13 +33,18 @@ func (p Phase) valid() bool {
 type Set struct {
 	WeightG int `json:"weight_g"`
 	Reps    int `json:"reps"`
+	// A timed or distance set (R19) has reps 0 and one of these; a rep set has neither.
+	DurationS int `json:"duration_s,omitempty"`
+	DistanceM int `json:"distance_m,omitempty"`
 }
 
 // Target is one prescribed set with its one-line reason (R16).
 type Target struct {
-	WeightG int    `json:"weight_g"`
-	Reps    int    `json:"reps"`
-	Why     string `json:"why"`
+	WeightG   int    `json:"weight_g"`
+	Reps      int    `json:"reps"`
+	DurationS int    `json:"duration_s,omitempty"` // timed exercises (R19)
+	DistanceM int    `json:"distance_m,omitempty"` // distance exercises (R19)
+	Why       string `json:"why"`
 }
 
 // Plan is the engine's output for one session. It is also stored with the logged session as the

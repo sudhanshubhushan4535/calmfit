@@ -1161,3 +1161,24 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   users never finished a workout and the one self-made exercise was "hyperextension machine", which
   the library has as Back Extension; "pull ups", "skull crusher" and "seated row" found nothing.
   Time-based exercises (plank, carries) need a schema change and stay out of v1.
+
+### D74. Holds and carries, explicit skip, and routines people can find
+- **Choice:** `exercises.measure` (reps | time | distance) and `workout_sets.duration_s` /
+  `distance_m` (migration 00022, additive). A timed or distance set keeps `reps` NOT NULL at 0, with a
+  CHECK that a set has exactly one measure. The previous image still reads every row, so a rollback
+  needs only the image. R19 gives them last time's numbers, with no progression. Strength, records,
+  the review and volume filter to reps sets. The library adds Plank, Side Plank, Dead Hang, Wall Sit
+  and Farmer's Carry (weight + metres), plus aliases (crunches, farmer walk, lunges, press up).
+  Search ranks an exact name or alias first, then prefix matches. A user's own exercise can be
+  counted in reps, time or distance.
+  UI changes:
+  - Holds get a seconds stepper and an optional stopwatch; carries get kg + metres steppers.
+  - Every exercise card has "Skip today" with Undo. It is client-side only: a skipped exercise has
+    no sets and the routine brings it back.
+  - The overview says "not every exercise is compulsory" above the list.
+  - The Workout tab shows "Build your own routine" right under the active routine.
+  - The built-in routine gets "Customise a copy"; the built-in routine itself stays read-only.
+- **Why:** the same pilot feedback as D73. "Not everyone does strength training." Skipping was
+  implicit (finish without logging), and the create card was below the routine list. Keeping `reps`
+  NOT NULL with 0 avoids touching every reader and keeps rollback by image. Comparing a 60 s plank
+  with a 60 kg bench makes no sense, so these never enter strength numbers.

@@ -57,7 +57,7 @@ func TestR18CustomPrescription(t *testing.T) {
 			[]int{60000, 60000, 60000, 60000}, []int{8, 8, 8, 8}, ""},
 		{"bodyweight progresses reps only", done(0, 12, 12, 12, 12), ColdStart{}, 0, "",
 			[]int{0, 0, 0, 0}, []int{12, 12, 12, 12}, ""},
-		{"another prescription only supplies the start weight", &LastSession{Done: []Set{{50000, 13}, {52500, 11}, {55000, 8}}},
+		{"another prescription only supplies the start weight", &LastSession{Done: []Set{{WeightG: 50000, Reps: 13}, {WeightG: 52500, Reps: 11}, {WeightG: 55000, Reps: 8}}},
 			ColdStart{}, 2500, "barbell", []int{50000, 50000, 50000, 50000}, []int{8, 8, 8, 8}, ""},
 	}
 	for _, c := range cases {
@@ -95,7 +95,7 @@ func TestR18ManualPlanNeverInvents(t *testing.T) {
 	if w, r := weightsReps(p); !eqInts(w, []int{0, 0, 0}) || !eqInts(r, []int{10, 10, 10}) || p.Phase != PhaseManual {
 		t.Fatalf("no history: %v %v %s", w, r, p.Phase)
 	}
-	p = ManualPlan(rx, []Set{{20000, 12}, {22000, 10}})
+	p = ManualPlan(rx, []Set{{WeightG: 20000, Reps: 12}, {WeightG: 22000, Reps: 10}})
 	if w, r := weightsReps(p); !eqInts(w, []int{20000, 22000, 22000}) || !eqInts(r, []int{12, 10, 10}) {
 		t.Fatalf("with history: %v %v", w, r)
 	}

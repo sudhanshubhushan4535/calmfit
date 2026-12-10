@@ -139,8 +139,36 @@ export function shortDate(date) {
   return `${MONTHS[m - 1]} ${d}`;
 }
 
-// setLabel formats one logged or target set; 0 kg reads as bodyweight.
+// ---- Holds and carries (R19, D74): a set is a duration or a distance instead of reps. ----
+// secs formats a hold: "45 s", "1:30 min".
+export function secs(n) {
+  return n < 60 ? `${n} s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')} min`;
+}
+// metres formats a distance: "30 m", "1.2 km".
+export function metres(n) {
+  return n < 1000 ? `${n} m` : `${Math.round(n / 100) / 10} km`;
+}
+// isTimed reports whether a set (or target) is a duration or a distance, not reps.
+export function isTimed(s) {
+  return !!(s && (s.duration_s > 0 || s.distance_m > 0));
+}
+// stepSecs moves a hold by 5 s under a minute and 15 s above it; stepMetres by 5 m, then 10 m from 50 m.
+export function stepSecs(n, d) {
+  const step = (d > 0 ? n : n - 1) >= 60 ? 15 : 5;
+  return Math.min(3600, Math.max(5, n + d * step));
+}
+export function stepMetres(n, d) {
+  const step = (d > 0 ? n : n - 1) >= 50 ? 10 : 5;
+  return Math.min(10000, Math.max(5, n + d * step));
+}
+
+// setLabel formats one logged or target set; 0 kg reads as bodyweight. Holds and carries read as
+// "45 s" or "24 kg · 30 m".
 export function setLabel(s) {
+  if (isTimed(s)) {
+    const v = s.duration_s > 0 ? secs(s.duration_s) : metres(s.distance_m);
+    return s.weight_g ? `${kg(s.weight_g)} kg · ${v}` : v;
+  }
   return s.weight_g ? `${kg(s.weight_g)} kg × ${s.reps}` : `${s.reps} reps`;
 }
 
@@ -159,6 +187,7 @@ export function trendOf(pct) {
 // compareSets returns {prev_best, cur_best, strength_pct, trend} or null.
 export function compareSets(prev, cur) {
   if (!prev || !prev.length || !cur || !cur.length) return null;
+  if (prev.some(isTimed) || cur.some(isTimed)) return null; // a hold has no strength score (R19)
   const pb = bestSet(prev), cb = bestSet(cur);
   const pct = Math.round((score(cb) - score(pb)) / score(pb) * 1000) / 10;
   return { prev_best: pb, cur_best: cb, strength_pct: pct, trend: trendOf(pct) };
