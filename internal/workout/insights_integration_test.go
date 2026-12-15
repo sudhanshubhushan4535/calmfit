@@ -49,9 +49,10 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	if r := sum.Records[0]; r.Kind != records.KindBest || r.WeightG != 27500 || r.Reps != 6 || r.PrevBest.WeightG != 25000 || r.ExerciseID != inclinePress {
 		t.Fatalf("record: %+v", r)
 	}
-	// vs last time (D58), set by set over the 2 sets done in both: 20×12 → 20×13 and 22.5×10 → 27.5×6
-	// are both better; summed scores 58.0 → 61.7 is +6.3%, stronger. Set 3 not done today isn't a drop.
-	if v := sum.Exercises[0].VsLast; v == nil || v.Trend != records.TrendUp || v.StrengthPct != 6.3 || v.CurBest.WeightG != 27500 {
+	// vs last time (D58, D75): 20×12 → 20×13 is better; 27.5×6 pairs with the closest weight, 25×8,
+	// and is better (≈31.7 → 33.0); 22.5×10 is "not done", not a drop. Up; the pairs sum +3.4%.
+	if v := sum.Exercises[0].VsLast; v == nil || v.Trend != records.TrendUp || v.StrengthPct != 3.4 || v.CurBest.WeightG != 27500 ||
+		len(v.Sets) != 3 || v.Sets[1].Change != records.SetNotDone {
 		t.Fatalf("vs last: %+v", sum.Exercises[0].VsLast)
 	}
 	if sum.VsLastDay != nil {

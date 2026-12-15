@@ -1,6 +1,12 @@
 package records
 
-import "testing"
+import (
+	"encoding/json"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"testing"
+)
 
 func s(w, r int) Set { return Set{WeightG: w, Reps: r} }
 
@@ -108,73 +114,165 @@ func TestStreakIsForgiving(t *testing.T) {
 	}
 }
 
-func TestStrengthComparison(t *testing.T) {
-	// The real incline sessions: best set 27.5×10 both times, but set by set it is mixed (set 1
-	// lower, set 2 higher, set 3 down from 10 to 5 reps) and −3.0% summed: a lighter day, not "same".
-	prev := []Set{s(27500, 10), s(27500, 7), s(25000, 10)}
-	cur := []Set{s(25000, 12), s(27500, 10), s(25000, 5)}
-	c := Compare(prev, cur)
-	if c.Trend != TrendDown || c.StrengthPct != -3 || c.CurBest != s(27500, 10) || c.VolumePct != -2.4 {
-		t.Fatalf("incline: %+v", c)
+// compareCase is one entry of testdata/compare_cases.json, shared with the JS tests.
+type compareCase struct {
+	Name      string   `json:"name"`
+	Prev      [][2]int `json:"prev"`
+	Cur       [][2]int `json:"cur"`
+	Changes   []string `json:"changes"`
+	Trend     string   `json:"trend"`
+	Overall   string   `json:"overall"`
+	Numbers   []int    `json:"numbers"`
+	VolumePct *float64 `json:"volume_pct"`
+}
+
+func sets(raw [][2]int) []Set {
+	out := make([]Set, len(raw))
+	for i, r := range raw {
+		out[i] = s(r[0], r[1])
 	}
-	// 25×12 scores 35.0, 27.5×10 scores 36.7: the heavier set is better even with fewer reps.
-	if c := Compare([]Set{s(25000, 12)}, []Set{s(27500, 10)}); c.Trend != TrendUp || c.StrengthPct != 4.8 {
-		t.Fatalf("heavier: %+v", c)
+	return out
+}
+
+// The same cases run in internal/web/app.test.mjs, so the server and the live chip agree.
+func TestCompareSharedCases(t *testing.T) {
+	b, err := os.ReadFile("testdata/compare_cases.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if c := Compare([]Set{s(60000, 10)}, []Set{s(57500, 8)}); c.Trend != TrendDown {
-		t.Fatalf("lighter: %+v", c)
+	var f struct{ Cases []compareCase }
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
 	}
-	if c := Compare([]Set{s(60000, 10)}, []Set{s(60000, 11)}); c.Trend != TrendUp {
-		t.Fatalf("one more rep at 60: %+v", c) // +3.0%
+	if len(f.Cases) < 30 {
+		t.Fatalf("only %d cases loaded", len(f.Cases))
 	}
-	if c := Compare([]Set{s(0, 15)}, []Set{s(0, 15), s(0, 12)}); c.Trend != TrendSame || c.VolumePct != 80 {
-		t.Fatalf("bodyweight: %+v", c)
+	for _, tc := range f.Cases {
+		c := Compare(sets(tc.Prev), sets(tc.Cur))
+		if c == nil {
+			t.Errorf("%s: nil", tc.Name)
+			continue
+		}
+		var got []string
+		var nums []int
+		for _, sc := range c.Sets {
+			got = append(got, sc.Change)
+			nums = append(nums, sc.Number)
+		}
+		if !slices.Equal(got, tc.Changes) || c.Trend != tc.Trend || c.Overall != tc.Overall {
+			t.Errorf("%s: changes %v trend %s overall %q, want %v %s %q", tc.Name, got, c.Trend, c.Overall, tc.Changes, tc.Trend, tc.Overall)
+		}
+		if tc.Numbers != nil && !slices.Equal(nums, tc.Numbers) {
+			t.Errorf("%s: set numbers %v, want %v", tc.Name, nums, tc.Numbers)
+		}
+		if tc.VolumePct != nil && c.VolumePct != *tc.VolumePct {
+			t.Errorf("%s: volume %v, want %v", tc.Name, c.VolumePct, *tc.VolumePct)
+		}
+		for _, sc := range c.Sets { // a pair carries both sets; extra and not-done carry one
+			if (sc.Prev == nil) != (sc.Change == SetExtra) || (sc.Cur == nil) != (sc.Change == SetNotDone) || (sc.Cur == nil) != (sc.Number == 0) {
+				t.Errorf("%s: malformed set change %+v", tc.Name, sc)
+			}
+		}
 	}
-	if Compare(nil, cur) != nil || Compare(prev, nil) != nil {
-		t.Fatal("no comparison without both sessions")
+	if Compare(nil, sets([][2]int{{10000, 6}})) != nil || Compare(sets([][2]int{{10000, 6}}), nil) != nil {
+		t.Fatal("first session (or nothing logged yet) has no comparison")
 	}
 }
 
-// Compare matches sets by set number (sets are logged contiguously from 1), so a gain on any set
-// counts even when the best set didn't move. The Hammer Curl report: +1 rep on sets 1 and 2 at the
-// same weights, set 3 the same, was shown as "Same as last time".
-func TestCompareSetBySet(t *testing.T) {
-	hammerPrev := []Set{s(17500, 10), s(20000, 8), s(22500, 6)}
-	cases := []struct {
-		name      string
-		prev, cur []Set
-		trend     string
-	}{
-		{"hammer curl: +1 rep on sets 1–2", hammerPrev, []Set{s(17500, 11), s(20000, 9), s(22500, 6)}, TrendUp},
-		{"more reps, same weight, one set of three", hammerPrev, []Set{s(17500, 11), s(20000, 8), s(22500, 6)}, TrendUp},
-		{"more weight, same reps", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(25000, 6)}, TrendUp},
-		{"fewer reps, same weight", hammerPrev, []Set{s(17500, 10), s(20000, 7), s(22500, 6)}, TrendDown},
-		{"identical", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(22500, 6)}, TrendSame},
-		{"mixed, net about even", hammerPrev, []Set{s(17500, 11), s(20000, 7), s(22500, 6)}, TrendSame},
-		{"mixed, net clearly lower", hammerPrev, []Set{s(17500, 11), s(20000, 5), s(22500, 4)}, TrendDown},
-		{"mixed, net clearly higher", hammerPrev, []Set{s(17500, 9), s(20000, 10), s(22500, 8)}, TrendUp},
-		{"decimal weights: 22.5 → 23.75", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(23750, 6)}, TrendUp},
-		{"extra set today, first three equal", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(22500, 6), s(15000, 12)}, TrendSame},
-		{"only set 1 logged so far, +1 rep", hammerPrev, []Set{s(17500, 11)}, TrendUp},
-		{"only set 1 logged so far, equal", hammerPrev, []Set{s(17500, 10)}, TrendSame},
-		{"bodyweight: +2 reps on set 2", []Set{s(0, 12), s(0, 10)}, []Set{s(0, 12), s(0, 12)}, TrendUp},
-	}
-	for _, c := range cases {
-		got := Compare(c.prev, c.cur)
-		if got == nil || got.Trend != c.trend {
-			t.Errorf("%s: %+v, want %s", c.name, got, c.trend)
-			continue
-		}
-		if c.trend == TrendUp && got.StrengthPct <= 0 || c.trend == TrendDown && got.StrengthPct >= 0 {
-			t.Errorf("%s: percent %v disagrees with trend %s", c.name, got.StrengthPct, c.trend)
-		}
-	}
-	// The best sets are still reported as they are (the history sheet and PRs use them).
-	if c := Compare(hammerPrev, []Set{s(17500, 11), s(20000, 9), s(22500, 6)}); c.PrevBest != s(22500, 6) || c.CurBest != s(22500, 6) || c.StrengthPct != 1.7 {
+// The best sets are reported as logged (PRs and the history sheet use them); the percent is the
+// pairs' summed change, used only to rank lifts.
+func TestCompareDetail(t *testing.T) {
+	c := Compare([]Set{s(17500, 10), s(20000, 8), s(22500, 6)}, []Set{s(17500, 11), s(20000, 9), s(22500, 6)})
+	if c.PrevBest != s(22500, 6) || c.CurBest != s(22500, 6) || c.StrengthPct != 1.7 || c.VolumePct != 8 {
 		t.Fatalf("hammer curl detail: %+v", c)
 	}
-	// No previous session (first time) → nothing to compare.
-	if Compare(nil, hammerPrev) != nil {
-		t.Fatal("first session has no comparison")
+	if *c.Sets[0].Prev != s(17500, 10) || *c.Sets[0].Cur != s(17500, 11) || c.Sets[0].Number != 1 {
+		t.Fatalf("pair detail: %+v", c.Sets[0])
+	}
+}
+
+// randSession is 1–6 sets of 0–60 kg (2.5 kg steps; 0 is bodyweight) × 1–20 reps.
+func randSession(r *rand.Rand) []Set {
+	out := make([]Set, 1+r.IntN(6))
+	for i := range out {
+		out[i] = s(2500*r.IntN(25), 1+r.IntN(20))
+	}
+	return out
+}
+
+var flipped = map[string]string{SetBetter: SetWorse, SetWorse: SetBetter, SetEven: SetEven, SetExtra: SetNotDone, SetNotDone: SetExtra,
+	TrendUp: TrendDown, TrendDown: TrendUp, TrendSame: TrendSame, TrendMixed: TrendMixed, OverallHigher: OverallLower, OverallLower: OverallHigher, "": ""}
+
+func TestCompareProperties(t *testing.T) {
+	r := rand.New(rand.NewPCG(58, 75))
+	improved := 0
+	defer func() {
+		if improved < 4000 {
+			t.Errorf("only %d of 5000 improvements kept their rank: the property barely ran", improved)
+		}
+	}()
+	for range 5000 {
+		a, b := randSession(r), randSession(r)
+		// Same session: same, every set even.
+		if c := Compare(a, a); c.Trend != TrendSame || slices.ContainsFunc(c.Sets, func(sc SetChange) bool { return sc.Change != SetEven }) {
+			t.Fatalf("self %v: %+v", a, c)
+		}
+		// Swapping which session is "previous" swaps better and worse, up and down, extra and not done.
+		ab, ba := Compare(a, b), Compare(b, a)
+		if ba.Trend != flipped[ab.Trend] || ba.Overall != flipped[ab.Overall] {
+			t.Fatalf("antisymmetry %v vs %v: %s/%s, reversed %s/%s", a, b, ab.Trend, ab.Overall, ba.Trend, ba.Overall)
+		}
+		// The verdict follows the classes.
+		up := slices.ContainsFunc(ab.Sets, func(sc SetChange) bool { return sc.Change == SetBetter })
+		down := slices.ContainsFunc(ab.Sets, func(sc SetChange) bool { return sc.Change == SetWorse })
+		want := map[[2]bool]string{{false, false}: TrendSame, {true, false}: TrendUp, {false, true}: TrendDown, {true, true}: TrendMixed}[[2]bool{up, down}]
+		if ab.Trend != want || (ab.Trend != TrendMixed && ab.Overall != "") {
+			t.Fatalf("verdict %v vs %v: %+v", a, b, ab)
+		}
+		// One clear-cut improvement on one set (a rep, or 2.5 kg) is always "up", never same or down,
+		// as long as the set keeps its rank in the session. (Known limit of rank matching: 45×2 · 45×10
+		// → 47.5×2 · 45×10 moves the first set past the second, the pairs shift, and it can read mixed.)
+		cur := slices.Clone(a)
+		k := r.IntN(len(cur))
+		if r.IntN(2) == 0 {
+			cur[k].Reps++
+		} else {
+			cur[k].WeightG += 2500
+		}
+		if slices.Index(lightestFirst(a), k) == slices.Index(lightestFirst(cur), k) {
+			improved++
+			if c := Compare(a, cur); c.Trend != TrendUp {
+				t.Fatalf("one set improved %v -> %v: %+v", a, cur, c)
+			}
+		}
+		// Every set is accounted for exactly once.
+		np, nc := 0, 0
+		for _, sc := range ab.Sets {
+			if sc.Prev != nil {
+				np++
+			}
+			if sc.Cur != nil {
+				nc++
+			}
+		}
+		if np != len(a) || nc != len(b) || len(ab.Sets) != max(len(a), len(b)) {
+			t.Fatalf("sets lost or doubled %v vs %v: %+v", a, b, ab.Sets)
+		}
+	}
+}
+
+func TestClassifySetBodyweightCrossing(t *testing.T) {
+	for _, c := range []struct {
+		prev, cur Set
+		want      string
+	}{
+		{s(0, 12), s(5000, 8), SetBetter}, // weight added: better, though fewer reps
+		{s(5000, 8), s(0, 15), SetWorse},  // weight dropped: lower, though more reps
+		{s(0, 12), s(5000, 12), SetBetter},
+		{s(0, 12), s(0, 10), SetWorse},
+	} {
+		if got := ClassifySet(c.prev, c.cur); got != c.want {
+			t.Errorf("%v -> %v: %s, want %s", c.prev, c.cur, got, c.want)
+		}
 	}
 }

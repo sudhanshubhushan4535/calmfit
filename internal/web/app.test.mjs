@@ -178,32 +178,85 @@ test('completion copy, records and dates', () => {
   assert.equal(setLabel({ weight_g: 0, reps: 15 }), '15 reps');
 });
 
-import { score, compareSets, trendChip, headline, trendOf } from './static/app/format.js';
-test('strength vs last time: fair across weights and reps, short and kind', () => {
-  // The real incline sessions: best set 27.5×10 both times, but set by set a mix that sums to −3%.
-  const prev = [{ weight_g: 27500, reps: 10 }, { weight_g: 27500, reps: 7 }, { weight_g: 25000, reps: 10 }];
-  const cur = [{ weight_g: 25000, reps: 12 }, { weight_g: 27500, reps: 10 }, { weight_g: 25000, reps: 5 }];
-  const c = compareSets(prev, cur);
-  assert.equal(c.trend, 'down');
-  assert.equal(c.strength_pct, -3);
-  assert.deepEqual(trendChip(compareSets(prev, prev)), { trend: 'same', text: '= Same as last time' });
-  assert.ok(score({ weight_g: 27500, reps: 10 }) > score({ weight_g: 25000, reps: 12 }));
-  const up = compareSets([{ weight_g: 25000, reps: 12 }], [{ weight_g: 27500, reps: 10 }]);
-  assert.equal(up.strength_pct, 4.8);
-  assert.equal(trendChip(up).text, '↑ +4.8%');
-  const down = compareSets([{ weight_g: 60000, reps: 10 }], [{ weight_g: 57500, reps: 8 }]);
-  assert.match(trendChip(down).text, /^↓ \d/);
-  assert.doesNotMatch(trendChip(down).text, /fail|bad|weak/i);
-  assert.equal(compareSets([], cur), null);
-  assert.equal(trendOf(1.4), 'same');
+import { readFileSync } from 'node:fs';
+import { score, compareSets, classifySet, trendChip, factLine, headline } from './static/app/format.js';
+const sw = (w, r) => ({ weight_g: w, reps: r });
+const asSets = raw => raw.map(([w, r]) => sw(w, r));
+
+// The same cases run in internal/records (Go): the server's vs_last and the live chip must agree.
+test('vs last time: the shared Go/JS cases', () => {
+  const { cases } = JSON.parse(readFileSync(new URL('../records/testdata/compare_cases.json', import.meta.url)));
+  assert.ok(cases.length >= 30, `only ${cases.length} cases`);
+  for (const k of cases) {
+    const c = compareSets(asSets(k.prev), asSets(k.cur));
+    assert.deepEqual(c.sets.map(x => x.change), k.changes, k.name);
+    assert.equal(c.trend, k.trend, k.name);
+    assert.equal(c.overall, k.overall || '', k.name);
+    if (k.numbers) assert.deepEqual(c.sets.map(x => x.number), k.numbers, k.name);
+  }
+  assert.equal(compareSets(null, [sw(10000, 6)]), null); // first time: no chip
+  assert.equal(compareSets([sw(10000, 6)], []), null);
 });
 
-test('completion headline: strength first, one line', () => {
-  const ex = (name, trend, strength_pct) => ({ name, vs_last: { trend, strength_pct } });
-  assert.deepEqual(headline([ex('Incline', 'up', 3.6), ex('Fly', 'up', 1.9), ex('Press', 'same', 0)]), { title: '2 lifts stronger', sub: 'Incline +3.6%' });
-  assert.equal(headline([ex('Incline', 'up', 3.6), ex('Fly', 'down', -4)]).title, '1 stronger · 1 lower');
-  assert.equal(headline([ex('Incline', 'same', 0)]).title, 'Strength held');
-  assert.equal(headline([ex('Incline', 'down', -3)]).title, 'A lighter day');
+test('vs last time reads as facts and a plain verdict, never a percentage', () => {
+  const fact = (prev, cur) => factLine(compareSets(asSets(prev), asSets(cur)));
+  const chip = (prev, cur) => trendChip(compareSets(asSets(prev), asSets(cur))).text;
+  const hammer = [[17500, 10], [20000, 8], [22500, 6]];
+  assert.equal(fact(hammer, [[17500, 11], [20000, 9], [22500, 6]]), '+1 rep on sets 1 and 2');
+  assert.equal(chip(hammer, [[17500, 11], [20000, 9], [22500, 6]]), '↑ Better');
+  assert.equal(fact([[10000, 6]], [[7500, 8]]), 'Set 1: 7.5 kg × 8 (was 10 kg × 6)');
+  assert.equal(chip([[10000, 6]], [[7500, 8]]), '↓ Lighter');
+  assert.equal(fact([[10000, 6]], [[12500, 6]]), '+2.5 kg on set 1');
+  assert.equal(fact([[10000, 6]], [[12500, 7]]), '+2.5 kg and +1 rep on set 1');
+  assert.equal(fact([[10000, 6]], [[10000, 4]]), '2 fewer reps on set 1');
+  assert.equal(fact([[60000, 10]], [[62500, 8]]), 'Set 1: 62.5 kg × 8 (was 60 kg × 10), about even');
+  assert.equal(chip([[60000, 10]], [[62500, 8]]), '= Same as last time');
+  assert.equal(fact([[20000, 10], [20000, 10], [20000, 10]], [[22500, 8], [22500, 8], [22500, 8]]), '22.5 kg × 8 (was 20 kg × 10) on every set');
+  assert.equal(fact(hammer, [[17500, 11], [20000, 11], [22500, 7]]), '+1 rep on sets 1 and 3 · +3 reps on set 2');
+  assert.equal(fact(hammer, [[17500, 10], [20000, 8], [22500, 6], [15000, 12]]), '+1 extra set');
+  assert.equal(fact(hammer, [[17500, 11]]), '+1 rep on set 1 · 2 sets not done');
+  assert.equal(fact(hammer, hammer), 'Same weights and reps as last time');
+  assert.equal(fact([[0, 12]], [[5000, 8]]), 'Set 1: 5 kg × 8 (was 12 reps)');
+  assert.equal(chip([[0, 12]], [[5000, 8]]), '↑ Better'); // was "↓ 47%": bodyweight scored as reps
+  const mixed = compareSets(asSets([[10000, 6], [10000, 6], [10000, 5]]), asSets([[7500, 8], [10000, 6], [10000, 7]]));
+  assert.equal(trendChip(mixed).text, '↕ Mixed · lower overall');
+  assert.equal(factLine(mixed), 'Set 1: 7.5 kg × 8 (was 10 kg × 5) · +1 rep on set 3');
+  for (const t of ['up', 'same', 'down', 'mixed']) assert.doesNotMatch(trendChip({ trend: t, overall: 'lower' }).text, /%|fail|bad|weak|off day/i);
+  assert.ok(score(sw(27500, 10)) > score(sw(25000, 12)));
+});
+
+// The same properties as TestCompareProperties in Go, over a seeded generator.
+test('vs last time: properties hold over random sessions', () => {
+  let x = 5875;
+  const rnd = n => { x = (x * 1103515245 + 12345) % 2147483648; return x % n; };
+  const session = () => Array.from({ length: 1 + rnd(6) }, () => sw(2500 * rnd(25), 1 + rnd(20)));
+  const flip = { better: 'worse', worse: 'better', even: 'even', extra: 'not_done', not_done: 'extra', up: 'down', down: 'up', same: 'same', mixed: 'mixed', higher: 'lower', lower: 'higher', '': '' };
+  const rank = (sets, k) => sets.map((s, i) => [s, i]).sort((a, b) => a[0].weight_g - b[0].weight_g || a[0].reps - b[0].reps || a[1] - b[1]).findIndex(([, i]) => i === k);
+  for (let n = 0; n < 3000; n++) {
+    const a = session(), b = session();
+    const self = compareSets(a, a);
+    assert.ok(self.trend === 'same' && self.sets.every(s => s.change === 'even'));
+    const ab = compareSets(a, b), ba = compareSets(b, a);
+    assert.equal(ba.trend, flip[ab.trend]);
+    assert.equal(ba.overall, flip[ab.overall]);
+    assert.equal(ab.sets.filter(s => s.prev).length, a.length);
+    assert.equal(ab.sets.filter(s => s.cur).length, b.length);
+    const cur = a.map(s => ({ ...s })), k = rnd(cur.length);
+    if (rnd(2)) cur[k].reps++; else cur[k].weight_g += 2500;
+    if (rank(a, k) === rank(cur, k)) assert.equal(compareSets(a, cur).trend, 'up', JSON.stringify([a, cur]));
+  }
+  assert.equal(classifySet(sw(5000, 8), sw(0, 15)), 'worse');
+});
+
+test('completion headline: strength first, one line, facts not percentages', () => {
+  const vs = (trend, strength_pct, sets) => ({ trend, strength_pct, sets: sets || [] });
+  const ex = (name, v) => ({ name, vs_last: v });
+  const plusRep = vs('up', 1.7, compareSets(asSets([[17500, 10]]), asSets([[17500, 11]])).sets);
+  assert.deepEqual(headline([ex('Hammer Curl', plusRep), ex('Fly', vs('up', 0.9)), ex('Press', vs('same', 0))]), { title: '2 lifts stronger', sub: 'Hammer Curl: +1 rep on set 1' });
+  assert.equal(headline([ex('Incline', plusRep), ex('Fly', vs('down', -4))]).title, '1 stronger · 1 lower');
+  assert.equal(headline([ex('Incline', vs('same', 0))]).sub, 'Same as last time. Consistency builds the next step.');
+  assert.deepEqual(headline([ex('Incline', vs('mixed', -0.1))]), { title: 'Strength held', sub: 'Some sets up, some down. Next time adjusts.' });
+  assert.equal(headline([ex('Incline', vs('down', -3))]).title, 'A lighter day');
   assert.equal(headline([{ name: 'New' }]).title, 'Baseline set');
 });
 
@@ -304,25 +357,4 @@ test('holds and carries read as time and distance, never as reps or strength', a
   assert.equal(f.stepSecs(5, -1), 5);
   assert.equal(f.stepMetres(45, 1), 50);
   assert.equal(f.stepMetres(50, 1), 60);
-});
-
-test('vs last time is set by set: the Hammer Curl report and the live chip mid-workout', () => {
-  const s = (w, r) => ({ weight_g: w, reps: r });
-  const prev = [s(17500, 10), s(20000, 8), s(22500, 6)];
-  const trend = cur => compareSets(prev, cur).trend;
-  // The report: +1 rep on sets 1 and 2 at the same weights was "= Same as last time".
-  const hc = compareSets(prev, [s(17500, 11), s(20000, 9), s(22500, 6)]);
-  assert.equal(hc.trend, 'up');
-  assert.equal(trendChip(hc).text, '↑ +1.7%');
-  assert.equal(trend([s(17500, 10), s(20000, 8), s(25000, 6)]), 'up');     // more weight, same reps
-  assert.equal(trend([s(17500, 10), s(20000, 7), s(22500, 6)]), 'down');   // one rep fewer
-  assert.equal(trend([s(17500, 10), s(20000, 8), s(22500, 6)]), 'same');   // identical
-  assert.equal(trend([s(17500, 11), s(20000, 7), s(22500, 6)]), 'same');   // mixed, about even
-  assert.equal(trend([s(17500, 11), s(20000, 5), s(22500, 4)]), 'down');   // mixed, clearly lower
-  assert.equal(trend([s(17500, 10), s(20000, 8), s(23750, 6)]), 'up');     // decimal weight
-  assert.equal(trend([s(17500, 10), s(20000, 8), s(22500, 6), s(15000, 12)]), 'same'); // extra set
-  // Mid-workout: only set 1 logged. It compares with set 1 last time, not last time's best set.
-  assert.equal(trend([s(17500, 11)]), 'up');
-  assert.equal(trend([s(17500, 10)]), 'same');
-  assert.equal(compareSets(null, [s(17500, 10)]), null); // first time: no chip
 });

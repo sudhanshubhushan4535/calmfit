@@ -89,3 +89,57 @@ func TestCompareSwapAndCompletedIsFinal(t *testing.T) {
 		t.Fatalf("re-complete: %+v", vsLast(t, again, bench))
 	}
 }
+
+// D75 end to end, actual logged sets against actual logged sets (the plan never enters it):
+// a lighter weight for more reps, the engine's weight bump, and a mixed session with an extra set.
+func TestCompareActualVsActual(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "cmp-actual")
+	own := decode[library.Item](t, e.must(t, c, "POST", "/exercises", `{"name":"Audit Curl Variant"}`, http.StatusCreated))
+	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines",
+		fmt.Sprintf(`{"name":"Arms","days":[{"name":"Arms","exercises":[{"exercise_id":%q,"sets":4,"reps_low":6,"reps_high":12}]}]}`, own.ID), http.StatusCreated))
+	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
+	session := func(sets ...[2]int) workout.Summary {
+		t.Helper()
+		_, w := e.start(t, c)
+		if w.Exercises[0].NeedsUsualWeight {
+			e.mustColdStart(t, c, w.ID, own.ID, `{"usual_kg":10}`)
+		}
+		for i, s := range sets {
+			e.mustLogSet(t, c, w.ID, own.ID, i+1, s[0], s[1])
+		}
+		return e.mustComplete(t, c, w.ID)
+	}
+	changes := func(v *workout.VsLast) []string {
+		var out []string
+		for _, sc := range v.Sets {
+			out = append(out, sc.Change)
+		}
+		return out
+	}
+
+	session([2]int{10000, 6})
+	// 10 kg × 6 → 7.5 kg × 8: two more reps don't make up for 25% less weight. Lower, honestly.
+	v := vsLast(t, session([2]int{7500, 8}), own.ID)
+	if v == nil || v.Trend != records.TrendDown || len(v.Sets) != 1 || v.Sets[0].Change != records.SetWorse ||
+		*v.Sets[0].Prev != (records.Set{WeightG: 10000, Reps: 6}) || *v.Sets[0].Cur != (records.Set{WeightG: 7500, Reps: 8}) || v.Sets[0].Number != 1 {
+		t.Fatalf("10×6 → 7.5×8: %+v", v)
+	}
+
+	// The engine's weight bump: 20×10 ×3 → 22.5×8 ×3. Volume is down 10%, every set is better.
+	session([2]int{20000, 10}, [2]int{20000, 10}, [2]int{20000, 10})
+	v = vsLast(t, session([2]int{22500, 8}, [2]int{22500, 8}, [2]int{22500, 8}), own.ID)
+	if v == nil || v.Trend != records.TrendUp || v.VolumePct != -10 || fmt.Sprint(changes(v)) != "[better better better]" {
+		t.Fatalf("weight bump: %+v", v)
+	}
+
+	// Mixed, with an extra lighter set: 22.5×8 ×3 → 22.5×9 · 22.5×6 · 22.5×8 · 15×12.
+	sum := session([2]int{22500, 9}, [2]int{22500, 6}, [2]int{22500, 8}, [2]int{15000, 12})
+	v = vsLast(t, sum, own.ID)
+	if v == nil || v.Trend != records.TrendMixed || v.Overall != "" || fmt.Sprint(changes(v)) != "[extra worse even better]" || v.Sets[0].Number != 4 {
+		t.Fatalf("mixed with an extra set: %+v", v)
+	}
+	if d := sum.VsLastDay; d == nil || d.Mixed != 1 || d.Up != 0 || d.Down != 0 || d.Same != 0 {
+		t.Fatalf("day roll-up counts mixed: %+v", sum.VsLastDay)
+	}
+}

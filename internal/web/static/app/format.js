@@ -172,46 +172,135 @@ export function setLabel(s) {
   return s.weight_g ? `${kg(s.weight_g)} kg × ${s.reps}` : `${s.reps} reps`;
 }
 
-// ---- Strength vs last time (D58). Mirrors internal/records: a set's score is its estimated
-// one-rep max (Epley, weight × (1 + reps/30)); bodyweight sets score by reps. Sessions compare set
-// by set (records.Compare): all compared sets ≥ and one > is up, the reverse down, a mix goes by
-// the summed change with ±1.5% as "same". ----
+// ---- Strength vs last time (D58, D75). Mirrors records.Compare in Go; both run the shared cases in
+// internal/records/testdata/compare_cases.json. Today's logged sets against last time's logged sets,
+// never against the plan. Both are ranked lightest first (fewest reps first within a weight), as
+// the engine reads them, and matched pair by pair; leftover sets are "extra" or "not done" and
+// count neither way. A pair where neither weight nor reps fell and one rose is better (the reverse
+// worse); a trade-off (weight up, reps down or the reverse) goes by the estimated one-rep max
+// (Epley, weight × (1 + reps/30)) within ±2.5% even; across bodyweight and added weight, the
+// weight decides. Verdict: up, down, same or mixed (with "higher/lower overall" beyond ±1.5%). ----
 export const SAME_BAND = 1.5;
+export const TRADE_OFF_BAND = 2.5;
 export function score(s) {
   return s.weight_g > 0 ? s.weight_g / 1000 * (1 + s.reps / 30) : s.reps;
 }
 export function bestSet(sets) {
   return sets.reduce((a, b) => (!a || score(b) > score(a) ? b : a), null);
 }
-export function trendOf(pct) {
-  return pct > SAME_BAND ? 'up' : pct < -SAME_BAND ? 'down' : 'same';
+// beyond: 1 if b is more than band% above a, -1 if more than band% below, else 0 (symmetric).
+function beyond(a, b, band) {
+  const r = 1 + band / 100;
+  return b > a * r ? 1 : b * r < a ? -1 : 0;
 }
-// compareSets returns {prev_best, cur_best, strength_pct, trend} or null. Set i is matched with
-// set i over the sets done in both, so a set not logged yet today is not a drop.
+const sgn = n => (n > 0 ? 1 : n < 0 ? -1 : 0);
+export function classifySet(p, c) {
+  const dw = sgn(c.weight_g - p.weight_g), dr = sgn(c.reps - p.reps);
+  if (!dw && !dr) return 'even';
+  if (dw >= 0 && dr >= 0) return 'better';
+  if (dw <= 0 && dr <= 0) return 'worse';
+  if (!p.weight_g || !c.weight_g) return dw > 0 ? 'better' : 'worse'; // no body weight on record
+  const b = beyond(score(p), score(c), TRADE_OFF_BAND);
+  return b > 0 ? 'better' : b < 0 ? 'worse' : 'even';
+}
+function lightestFirst(sets) {
+  return sets.map((_, i) => i).sort((a, b) => sets[a].weight_g - sets[b].weight_g || sets[a].reps - sets[b].reps || a - b);
+}
+// matchCost: any weight difference outweighs every rep difference (integers, so ties are exact).
+const matchCost = (a, b) => Math.abs(a.weight_g - b.weight_g) * 1024 + Math.abs(a.reps - b.reps);
+// align pairs two lightest-first lists in order; with unequal counts the leftovers are the sets
+// that fit worst (least total cost; ties go to matching the lighter sets). [{p, c}], -1 for none.
+function align(prev, cur) {
+  const flip = cur.length > prev.length;
+  const long = flip ? cur : prev, short = flip ? prev : cur, nL = long.length, nS = short.length;
+  const f = Array.from({ length: nL + 1 }, () => Array.from({ length: nS + 1 }, (_, j) => (j === nS ? 0 : Infinity)));
+  for (let i = nL - 1; i >= 0; i--) for (let j = nS - 1; j >= 0; j--) {
+    let best = f[i + 1][j];
+    const m = f[i + 1][j + 1] + matchCost(long[i], short[j]);
+    if (m <= best) best = m;
+    f[i][j] = best;
+  }
+  const out = [];
+  for (let i = 0, j = 0; i < nL; i++) {
+    let c = -1;
+    if (j < nS && f[i + 1][j + 1] + matchCost(long[i], short[j]) === f[i][j]) c = j++;
+    out.push(flip ? { p: c, c: i } : { p: i, c });
+  }
+  return out;
+}
+// compareSets returns {prev_best, cur_best, strength_pct, trend, overall, sets} or null (the same
+// shape as the server's vs_last). sets: [{number, prev, cur, change}], number = today's set number.
 export function compareSets(prev, cur) {
   if (!prev || !prev.length || !cur || !cur.length) return null;
   if (prev.some(isTimed) || cur.some(isTimed)) return null; // a hold has no strength score (R19)
-  let ps = 0, cs = 0, better = 0, worse = 0;
-  for (let i = 0; i < Math.min(prev.length, cur.length); i++) {
-    const a = score(prev[i]), b = score(cur[i]);
-    ps += a; cs += b;
-    if (b > a + 1e-9) better++; else if (b < a - 1e-9) worse++;
-  }
-  const pct = ps > 0 ? Math.round((cs - ps) / ps * 1000) / 10 : 0;
-  const trend = better && !worse ? 'up' : worse && !better ? 'down' : trendOf(pct);
-  return { prev_best: bestSet(prev), cur_best: bestSet(cur), strength_pct: pct, trend };
+  const pi = lightestFirst(prev), ci = lightestFirst(cur);
+  const ps = pi.map(i => prev[i]), cs = ci.map(i => cur[i]);
+  let sp = 0, sc = 0, better = 0, worse = 0;
+  const sets = align(ps, cs).map(({ p, c }) => {
+    if (c < 0) return { number: 0, prev: ps[p], change: 'not_done' };
+    if (p < 0) return { number: ci[c] + 1, cur: cs[c], change: 'extra' };
+    const change = classifySet(ps[p], cs[c]);
+    if ((ps[p].weight_g > 0) === (cs[c].weight_g > 0)) { sp += score(ps[p]); sc += score(cs[c]); }
+    if (change === 'better') better++;
+    if (change === 'worse') worse++;
+    return { number: ci[c] + 1, prev: ps[p], cur: cs[c], change };
+  });
+  const pct = sp > 0 ? Math.round((sc - sp) / sp * 1000) / 10 : 0;
+  let trend = 'same', overall = '';
+  if (better && worse) {
+    trend = 'mixed';
+    const b = beyond(sp, sc, SAME_BAND);
+    overall = b > 0 ? 'higher' : b < 0 ? 'lower' : '';
+  } else if (better) trend = 'up';
+  else if (worse) trend = 'down';
+  return { prev_best: bestSet(prev), cur_best: bestSet(cur), strength_pct: pct, trend, overall, sets };
 }
 
-// trendChip is the short vs-last-time label: "↑ +3.6%", "= Same as last time", "↓ 3% · off day".
+// trendChip is the short vs-last-time label: facts carry the detail, so no percentages.
 export function trendChip(c) {
   if (!c) return null;
-  if (c.trend === 'up') return { trend: 'up', text: `↑ +${c.strength_pct}%` };
-  if (c.trend === 'same') return { trend: 'same', text: '= Same as last time' };
-  return { trend: 'down', text: `↓ ${Math.abs(c.strength_pct)}% · off day` };
+  if (c.trend === 'up') return { trend: 'up', text: '↑ Better' };
+  if (c.trend === 'down') return { trend: 'down', text: '↓ Lighter' };
+  if (c.trend === 'mixed') return { trend: 'mixed', text: '↕ Mixed' + (c.overall ? ` · ${c.overall} overall` : '') };
+  return { trend: 'same', text: '= Same as last time' };
+}
+
+// factLine says what changed, in weights and reps: "+1 rep on sets 1 and 2",
+// "Set 1: 7.5 kg × 8 (was 10 kg × 6)", "+2.5 kg on every set · 1 set not done".
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function pairText(p, c) {
+  const dw = c.weight_g - p.weight_g, dr = c.reps - p.reps;
+  if (!dw && !dr) return null;
+  if (!dw) return dr > 0 ? `+${plural(dr, 'rep')}` : `${-dr} fewer rep${dr === -1 ? '' : 's'}`;
+  if (p.weight_g && c.weight_g && !dr) return dw > 0 ? `+${kg(dw)} kg` : `−${kg(-dw)} kg`;
+  if (p.weight_g && dw > 0 && dr > 0) return `+${kg(dw)} kg and +${plural(dr, 'rep')}`;
+  return `${setLabel(c)} (was ${setLabel(p)})`;
+}
+function setsWord(nums) {
+  if (nums.length === 1) return `set ${nums[0]}`;
+  return `sets ${nums.slice(0, -1).join(', ')} and ${nums.at(-1)}`;
+}
+export function factLine(c) {
+  if (!c || !c.sets) return null;
+  const pairs = c.sets.filter(x => x.prev && x.cur).sort((a, b) => a.number - b.number);
+  const groups = new Map(); // text -> set numbers, in set order
+  for (const x of pairs) {
+    let t = pairText(x.prev, x.cur);
+    if (!t) continue;
+    if (x.change === 'even') t += ', about even';
+    if (!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(x.number);
+  }
+  const parts = [...groups].map(([t, nums]) => nums.length === pairs.length && nums.length > 1 ? `${t} on every set`
+    : t.includes('(was') && nums.length === 1 ? `Set ${nums[0]}: ${t}` : `${t} on ${setsWord(nums)}`);
+  const extra = c.sets.filter(x => x.change === 'extra').length, missed = c.sets.filter(x => x.change === 'not_done').length;
+  if (extra) parts.push(`+${plural(extra, 'extra set')}`);
+  if (missed) parts.push(`${plural(missed, 'set')} not done`);
+  return parts.length ? parts.join(' · ') : 'Same weights and reps as last time';
 }
 
 // headline is the completion screen's one strength result, from each exercise's vs_last:
-// {title, sub}. Strength leads; volume stays a small stat.
+// {title, sub}. Strength leads; volume stays a small stat. The sub says what changed, not a percent.
 export function headline(exercises) {
   const cmp = exercises.filter(e => e.vs_last);
   if (!cmp.length) return { title: 'Baseline set', sub: 'First time on these lifts. Next time you will see how you compare.' };
@@ -219,9 +308,12 @@ export function headline(exercises) {
   const down = cmp.filter(e => e.vs_last.trend === 'down');
   const best = up.reduce((a, b) => (!a || b.vs_last.strength_pct > a.vs_last.strength_pct ? b : a), null);
   const lifts = n => `${n} lift${n === 1 ? '' : 's'}`;
-  if (up.length && !down.length) return { title: `${lifts(up.length)} stronger`, sub: `${best.name} +${best.vs_last.strength_pct}%` };
-  if (up.length) return { title: `${up.length} stronger · ${down.length} lower`, sub: `${best.name} +${best.vs_last.strength_pct}%` };
-  if (!down.length) return { title: 'Strength held', sub: 'Same as last time. Consistency builds the next step.' };
+  const sub = best && `${best.name}: ${factLine(best.vs_last)}`;
+  if (up.length && !down.length) return { title: `${lifts(up.length)} stronger`, sub };
+  if (up.length) return { title: `${up.length} stronger · ${down.length} lower`, sub };
+  if (!down.length) return cmp.some(e => e.vs_last.trend === 'mixed')
+    ? { title: 'Strength held', sub: 'Some sets up, some down. Next time adjusts.' }
+    : { title: 'Strength held', sub: 'Same as last time. Consistency builds the next step.' };
   return { title: 'A lighter day', sub: 'Off days happen. Next time adjusts.' };
 }
 

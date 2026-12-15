@@ -3,7 +3,7 @@
 // then the reminder offer (spec step 5). Nothing else: the screen stays quiet.
 import { track } from '../api.js';
 import { el, screen, ring } from '../ui.js';
-import { dayName, volume, duration, recordLine, weekLine, streakLine, setLabel, headline, trendChip, isTimed } from '../format.js';
+import { dayName, volume, duration, recordLine, weekLine, streakLine, setLabel, headline, trendChip, factLine, isTimed } from '../format.js';
 import { icon } from '../icons.js';
 import { offerCard } from '../reminders.js';
 
@@ -24,6 +24,7 @@ function row(ex, day) {
       timed ? el('span', { class: 'trend-chip t-same' }, 'Done')
         : chip ? el('span', { class: 'trend-chip t-' + chip.trend }, chip.text) : el('span', { class: 'trend-chip t-same' }, 'Baseline')),
     timed ? el('div', { class: 'next-sets muted' }, 'Today: ' + done.map(setLabel).join(' · ')) : null,
+    !timed && chip ? el('p', { class: 'muted small' }, factLine(ex.vs_last)) : null, // what changed vs last time (D75)
     ex.next ? el('div', { class: 'next-sets' }, 'Next: ' + ex.next.sets.map(setLabel).join(' · ')) : null,
     ex.next ? el('p', { class: 'why small' }, ex.next.summary) : null);
 }

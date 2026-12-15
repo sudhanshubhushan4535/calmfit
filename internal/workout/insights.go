@@ -199,6 +199,7 @@ type DayChange struct {
 	Up        int     `json:"up"`
 	Same      int     `json:"same"`
 	Down      int     `json:"down"`
+	Mixed     int     `json:"mixed"` // some sets better, some worse
 }
 
 // exerciseInsights finds, per exercise in a completed workout, the records it set and how it
@@ -292,6 +293,8 @@ func dayChange(ctx context.Context, q querier, cfg config.Config, uid string, wo
 			dc.Up++
 		case records.TrendDown:
 			dc.Down++
+		case records.TrendMixed:
+			dc.Mixed++
 		default:
 			dc.Same++
 		}

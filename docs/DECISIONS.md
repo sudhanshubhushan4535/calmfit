@@ -970,6 +970,7 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
       22.5×6, didn't move), a lost rep on a lighter set was invisible, and the live chip compared
       today's first set with last time's heaviest set ("↓ 11% · off day" after a better set 1).
       PRs and the strength index still use the best set: they measure the top lift, not the session.
+    - *Superseded by D75* for how sets are matched, classified and shown.
     - **Display (user decision: strength leads, nothing crowded):** the completion screen's
       headline is the strength result ("2 lifts stronger" + the biggest gain, "Strength held", "A
       lighter day", or "Baseline set"), then only duration · sets · volume as small stats, records
@@ -1189,3 +1190,32 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   implicit (finish without logging), and the create card was below the routine list. Keeping `reps`
   NOT NULL with 0 avoids touching every reader and keeps rollback by image. Comparing a 60 s plank
   with a 60 kg bench makes no sense, so these never enter strength numbers.
+
+### D75. "vs last time": per-set classes, plain verdicts, facts instead of percentages
+- **Choice (user decision after the Dec 2026 audit; replaces the comparison rule in D58):**
+  - **Actual vs actual.** Today's logged sets against the previous session's logged sets of the
+    same exercise (any routine). Planned targets never enter it.
+  - **Matching.** Both sessions are ranked lightest first, fewest reps first within a weight (the
+    engine's order, R3), and paired in that order. With unequal set counts the leftover sets are the
+    ones that fit worst (order-preserving, least total weight then rep difference), so a lighter
+    back-off set or a set not reached yet doesn't shift the other pairs. Leftovers are "extra"
+    (today only) or "not done" (last time only) and count neither way.
+  - **Per set.** Neither weight nor reps lower and one higher: better (reverse: worse; both equal:
+    even); no estimate needed. A trade-off (weight up and reps down, or the reverse) goes by the
+    Epley estimate with ±2.5% even (about one rep at 8–10 reps). Across bodyweight and added
+    weight the weight decides, since body weight isn't recorded (0×12 → 5 kg×8 is better).
+  - **Verdict.** Better (some better, none worse), Lighter (the reverse), Same, or Mixed (both),
+    with "higher/lower overall" when the pairs' summed estimate moves beyond ±1.5%.
+  - **Display.** The chip says ↑ Better / = Same as last time / ↓ Lighter / ↕ Mixed; the completion
+    screen adds one fact line per exercise ("+1 rep on sets 1 and 2", "Set 1: 7.5 kg × 8 (was 10 kg
+    × 6)", "+1 extra set", "2 sets not done"). No percentages: `strength_pct` stays in the API
+    only to rank lifts for the headline. Volume stays a stat; the Progress e1RM graph is unchanged.
+  - The rule is implemented twice (Go `records.Compare` for the summary, `format.js compareSets`
+    for the live chip and history sheet); both run `internal/records/testdata/compare_cases.json`.
+- **Why:** best-set comparison hid gains and losses on other sets, and an exact per-set comparison
+  let a 1% Epley difference decide the verdict ("↓ 1% · off day" for 60×10 → 62.5×8). A
+  percentage from an estimate looked like a measurement. Volume punishes the engine's own weight
+  bumps (20×10 ×3 → 22.5×8 ×3 is −10% volume and better on every set).
+- **Known limits:** a fact line describes matched pairs, so when equal-weight sets are reordered
+  "set 3" may be matched with a different set than last time's set 3. A set whose weight jumps past
+  another set at the same weight (45×2 · 45×10 → 47.5×2 · 45×10) shifts the pairs and can read Mixed.

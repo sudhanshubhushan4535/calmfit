@@ -172,18 +172,39 @@ func Streak(weeks []Week) int {
 
 func met(w Week) bool { return w.Target > 0 && w.Done >= w.Target }
 
-// Strength comparison (D58). A set's strength score is its estimated one-rep max (Epley:
-// weight × (1 + reps/30)), so 25×12 and 27.5×10 compare fairly. Bodyweight sets (0 kg) score by
-// reps. Sessions are compared set by set (see Compare).
+// Strength comparison (D58, D75): today's logged sets against the previous session's logged sets,
+// never against a planned target. A set's strength score is its estimated one-rep max (Epley:
+// weight × (1 + reps/30)); bodyweight sets (0 kg) score by reps. The score is used for personal
+// records and, in Compare, only where a set traded weight for reps.
 
-// SameBandPct is the band treated as no change, in percent.
+// SameBandPct is the band treated as no change for a whole exercise's summed scores, in percent.
 const SameBandPct = 1.5
 
-// Trends.
+// TradeOffBandPct is the band treated as "even" when one set traded weight for reps (or the
+// reverse), in percent: about one rep's worth at 8–10 reps, the precision of an Epley estimate.
+const TradeOffBandPct = 2.5
+
+// Exercise verdicts (Change.Trend).
 const (
-	TrendUp   = "up"
-	TrendSame = "same"
-	TrendDown = "down"
+	TrendUp    = "up"    // some set better, none worse
+	TrendSame  = "same"  // no set better or worse
+	TrendDown  = "down"  // some set worse, none better
+	TrendMixed = "mixed" // some better, some worse; Change.Overall says which way it nets out
+)
+
+// Per-set classes (SetChange.Change).
+const (
+	SetBetter  = "better"
+	SetEven    = "even"
+	SetWorse   = "worse"
+	SetExtra   = "extra"    // done today, not last time
+	SetNotDone = "not_done" // done last time, not (yet) today: not a drop
+)
+
+// Overall directions of a mixed exercise (Change.Overall).
+const (
+	OverallHigher = "higher"
+	OverallLower  = "lower"
 )
 
 // Score is a set's strength score.
@@ -219,13 +240,23 @@ func Volume(sets []Set) float64 {
 	return v
 }
 
+// SetChange is one matched pair of sets.
+type SetChange struct {
+	Number int    `json:"number"`         // today's set number as logged; 0 for a set not done today
+	Prev   *Set   `json:"prev,omitempty"` // nil for an extra set
+	Cur    *Set   `json:"cur,omitempty"`  // nil for a set not done today
+	Change string `json:"change"`         // SetBetter, SetEven, SetWorse, SetExtra or SetNotDone
+}
+
 // Change compares one exercise's session with its previous one.
 type Change struct {
-	PrevBest    Set     `json:"prev_best"`
-	CurBest     Set     `json:"cur_best"`
-	StrengthPct float64 `json:"strength_pct"` // change in the compared sets' summed score, percent, 1 decimal
-	VolumePct   float64 `json:"volume_pct"`
-	Trend       string  `json:"trend"` // of strength
+	PrevBest    Set         `json:"prev_best"`
+	CurBest     Set         `json:"cur_best"`
+	StrengthPct float64     `json:"strength_pct"` // change in the compared sets' summed score, percent, 1 decimal; for ranking, not shown
+	VolumePct   float64     `json:"volume_pct"`
+	Trend       string      `json:"trend"`             // TrendUp, TrendSame, TrendDown or TrendMixed
+	Overall     string      `json:"overall,omitempty"` // a mixed exercise only: OverallHigher, OverallLower, or "" for about even
+	Sets        []SetChange `json:"sets"`              // lightest first, then extra and not-done sets
 }
 
 // pct is the change from a to b in percent, rounded to 1 decimal (0 when a is 0).
@@ -236,53 +267,211 @@ func pct(a, b float64) float64 {
 	return math.Round((b-a)/a*1000) / 10
 }
 
-// TrendOf classifies a percent change.
-func TrendOf(p float64) string {
+// beyond reports whether b is more than band percent above a (1) or below it (-1), else 0. It is
+// symmetric: swapping a and b flips the sign, so "previous" and "today" can trade places.
+func beyond(a, b, band float64) int {
+	r := 1 + band/100
 	switch {
-	case p > SameBandPct:
-		return TrendUp
-	case p < -SameBandPct:
-		return TrendDown
+	case b > a*r:
+		return 1
+	case b*r < a:
+		return -1
 	}
-	return TrendSame
+	return 0
 }
 
-// Compare returns cur against prev; nil if either has no sets. Sets are matched by set number
-// (logged contiguously from 1, so index i is set i+1), over the sets done in both: a set not yet
-// logged today is not a drop, and an extra set is not a gain (volume shows both). Each set is
-// compared by score, so more reps at the same weight, or more weight at the same reps, is better.
-// Every compared set at least as good and one better is "up"; the reverse is "down"; a mix (or no
-// change) goes by the change in the sets' summed scores, with ±SameBandPct as "same".
-// StrengthPct is that summed change, so it is positive for "up" and negative for "down".
+// ClassifySet compares one set with the set it is matched to last time.
+//   - Clear-cut: neither weight nor reps lower and one higher is better; the reverse is worse; both
+//     equal is even. No estimate is needed.
+//   - Trade-off (weight up, reps down or the reverse), both weighted: by the estimated one-rep max,
+//     within ±TradeOffBandPct even.
+//   - Trade-off across bodyweight and added weight: body weight isn't recorded, so there is no fair
+//     score; the weight decides (adding weight is better, dropping it is worse).
+func ClassifySet(prev, cur Set) string {
+	dw, dr := sign(cur.WeightG-prev.WeightG), sign(cur.Reps-prev.Reps)
+	switch {
+	case dw == 0 && dr == 0:
+		return SetEven
+	case dw >= 0 && dr >= 0:
+		return SetBetter
+	case dw <= 0 && dr <= 0:
+		return SetWorse
+	case prev.WeightG == 0 || cur.WeightG == 0:
+		if dw > 0 {
+			return SetBetter
+		}
+		return SetWorse
+	}
+	switch beyond(Score(prev), Score(cur), TradeOffBandPct) {
+	case 1:
+		return SetBetter
+	case -1:
+		return SetWorse
+	}
+	return SetEven
+}
+
+func sign(n int) int {
+	switch {
+	case n > 0:
+		return 1
+	case n < 0:
+		return -1
+	}
+	return 0
+}
+
+// lightestFirst returns the indices of sets ordered lightest first, as the progression engine
+// reads a session (R3); equal weights go fewest reps first (then logged order), so both sessions
+// are ranked easiest to hardest and one set improving can't pair the others crosswise.
+func lightestFirst(sets []Set) []int {
+	idx := make([]int, len(sets))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool {
+		x, y := sets[idx[a]], sets[idx[b]]
+		return x.WeightG < y.WeightG || x.WeightG == y.WeightG && x.Reps < y.Reps
+	})
+	return idx
+}
+
+// pair is one step of an alignment: indices into the sorted prev and cur, -1 for none.
+type pair struct{ p, c int }
+
+// align matches two sessions' sets, both already lightest first, keeping that order. With equal
+// counts it is plain lightest-first (set k with set k). When one side has more sets, the sets left
+// over are the ones that fit worst: the order-preserving matching with the least total weight
+// difference, then the least rep difference (ties go to matching the lighter sets), so a lighter
+// back-off set or the heavy sets not reached yet don't shift every other pair. Costs are integers
+// (grams, reps), so ties are exact and the JS mirror gets the same answer.
+func align(prev, cur []Set) []pair {
+	long, short, flip := prev, cur, false
+	if len(cur) > len(prev) {
+		long, short, flip = cur, prev, true
+	}
+	nL, nS := len(long), len(short)
+	const inf = math.MaxInt
+	f := make([][]int, nL+1) // f[i][j]: least cost matching long[i:] with all of short[j:]
+	for i := range f {
+		f[i] = make([]int, nS+1)
+		for j := range f[i] {
+			switch {
+			case j == nS:
+				f[i][j] = 0
+			default:
+				f[i][j] = inf
+			}
+		}
+	}
+	for i := nL - 1; i >= 0; i-- {
+		for j := nS - 1; j >= 0; j-- {
+			best := f[i+1][j] // leave long[i] unmatched
+			if m := f[i+1][j+1]; m != inf {
+				d := matchCost(long[i], short[j])
+				if m+d <= best { // prefer matching on a tie
+					best = m + d
+				}
+			}
+			f[i][j] = best
+		}
+	}
+	out := make([]pair, 0, nL)
+	j := 0
+	for i := range nL {
+		pr := pair{i, -1}
+		if j < nS && f[i+1][j+1] != inf {
+			if f[i+1][j+1]+matchCost(long[i], short[j]) == f[i][j] {
+				pr.c = j
+				j++
+			}
+		}
+		if flip {
+			pr = pair{pr.c, pr.p}
+		}
+		out = append(out, pr)
+	}
+	return out
+}
+
+// matchCost is the cost of pairing two sets in align: any weight difference outweighs every rep
+// difference (at most 50 reps × 10 sets < repScale).
+func matchCost(a, b Set) int {
+	return absInt(a.WeightG-b.WeightG)*repScale + absInt(a.Reps-b.Reps)
+}
+
+const repScale = 1024
+
+func absInt(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// Compare returns today's logged sets (cur) against the previous session's logged sets (prev); nil if
+// either has none. Planned targets play no part. Both sessions are put lightest first, as the
+// engine reads them (R3), and matched by align; each pair is classified by ClassifySet. Sets left
+// over are "extra" (today only) or "not done" (last time only) and count neither way, so a session
+// in progress is never a drop. The verdict: some better and none worse is up; the reverse is down;
+// both is mixed (Overall from the pairs' summed scores, ±SameBandPct about even); neither is same.
 func Compare(prev, cur []Set) *Change {
 	if len(prev) == 0 || len(cur) == 0 {
 		return nil
 	}
-	var ps, cs float64
-	better, worse := 0, 0
-	for i := range min(len(prev), len(cur)) {
-		a, b := Score(prev[i]), Score(cur[i])
-		ps, cs = ps+a, cs+b
-		switch {
-		case b > a+scoreEps:
-			better++
-		case b < a-scoreEps:
-			worse++
-		}
+	pi, ci := lightestFirst(prev), lightestFirst(cur)
+	ps, cs := make([]Set, len(pi)), make([]Set, len(ci))
+	for k, i := range pi {
+		ps[k] = prev[i]
 	}
-	pb, _ := BestSet(prev)
-	cb, _ := BestSet(cur)
-	c := &Change{PrevBest: pb, CurBest: cb, StrengthPct: pct(ps, cs), VolumePct: pct(Volume(prev), Volume(cur))}
+	for k, i := range ci {
+		cs[k] = cur[i]
+	}
+	c := &Change{VolumePct: pct(Volume(prev), Volume(cur))}
+	c.PrevBest, _ = BestSet(prev)
+	c.CurBest, _ = BestSet(cur)
+	var sp, sc float64 // summed scores of pairs on the same footing (both weighted or both bodyweight)
+	better, worse := 0, 0
+	for _, pr := range align(ps, cs) {
+		var ch SetChange
+		switch {
+		case pr.c < 0:
+			p := ps[pr.p]
+			ch = SetChange{Prev: &p, Change: SetNotDone}
+		case pr.p < 0:
+			n := cs[pr.c]
+			ch = SetChange{Number: ci[pr.c] + 1, Cur: &n, Change: SetExtra}
+		default:
+			p, n := ps[pr.p], cs[pr.c]
+			ch = SetChange{Number: ci[pr.c] + 1, Prev: &p, Cur: &n, Change: ClassifySet(p, n)}
+			if (p.WeightG > 0) == (n.WeightG > 0) {
+				sp, sc = sp+Score(p), sc+Score(n)
+			}
+			switch ch.Change {
+			case SetBetter:
+				better++
+			case SetWorse:
+				worse++
+			}
+		}
+		c.Sets = append(c.Sets, ch)
+	}
+	c.StrengthPct = pct(sp, sc)
 	switch {
-	case better > 0 && worse == 0:
+	case better > 0 && worse > 0:
+		c.Trend = TrendMixed
+		switch beyond(sp, sc, SameBandPct) {
+		case 1:
+			c.Overall = OverallHigher
+		case -1:
+			c.Overall = OverallLower
+		}
+	case better > 0:
 		c.Trend = TrendUp
-	case worse > 0 && better == 0:
+	case worse > 0:
 		c.Trend = TrendDown
 	default:
-		c.Trend = TrendOf(c.StrengthPct)
+		c.Trend = TrendSame
 	}
 	return c
 }
-
-// scoreEps absorbs float noise when two sets' scores are compared.
-const scoreEps = 1e-9
