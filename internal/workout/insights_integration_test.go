@@ -49,8 +49,9 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	if r := sum.Records[0]; r.Kind != records.KindBest || r.WeightG != 27500 || r.Reps != 6 || r.PrevBest.WeightG != 25000 || r.ExerciseID != inclinePress {
 		t.Fatalf("record: %+v", r)
 	}
-	// vs last time (D58): best set 25×8 (≈31.7) → 27.5×6 (33.0) is +4.2%, stronger.
-	if v := sum.Exercises[0].VsLast; v == nil || v.Trend != records.TrendUp || v.StrengthPct != 4.2 || v.CurBest.WeightG != 27500 {
+	// vs last time (D58), set by set over the 2 sets done in both: 20×12 → 20×13 and 22.5×10 → 27.5×6
+	// are both better; summed scores 58.0 → 61.7 is +6.3%, stronger. Set 3 not done today isn't a drop.
+	if v := sum.Exercises[0].VsLast; v == nil || v.Trend != records.TrendUp || v.StrengthPct != 6.3 || v.CurBest.WeightG != 27500 {
 		t.Fatalf("vs last: %+v", sum.Exercises[0].VsLast)
 	}
 	if sum.VsLastDay != nil {
@@ -98,5 +99,48 @@ func TestHistoryRecordsSummaryAndWeek(t *testing.T) {
 	}
 	if sum.Week.Done != 3 || sum.Week.Streak != 1 {
 		t.Fatalf("target met: %+v", sum.Week)
+	}
+}
+
+// The day roll-up compares volume over the exercises done in both workouts. An exercise added today
+// (not done last time) must not read as "more volume", and the set counts cover the same exercises.
+// Also the Hammer Curl report end to end: +1 rep on sets 1–2 at the same weights is "up", not "same".
+func TestDayChangeOnlyComparesSharedExercises(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "daychange")
+	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines",
+		fmt.Sprintf(`{"name":"Arms","days":[{"name":"Arms","exercises":[{"exercise_id":%q},{"exercise_id":%q}]}]}`, inclinePress, lateral), http.StatusCreated))
+	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
+
+	// Last time: only the press, 17.5×10 · 20×8 · 22.5×6.
+	_, w := e.start(t, c)
+	e.mustColdStart(t, c, w.ID, inclinePress, `{"usual_kg":17.5}`)
+	e.mustLogSet(t, c, w.ID, inclinePress, 1, 17500, 10)
+	e.mustLogSet(t, c, w.ID, inclinePress, 2, 20000, 8)
+	e.mustLogSet(t, c, w.ID, inclinePress, 3, 22500, 6)
+	e.mustComplete(t, c, w.ID)
+
+	// Today: the press with one more rep on sets 1–2, plus raises that weren't done last time.
+	_, w = e.start(t, c)
+	e.mustLogSet(t, c, w.ID, inclinePress, 1, 17500, 11)
+	e.mustLogSet(t, c, w.ID, inclinePress, 2, 20000, 9)
+	e.mustLogSet(t, c, w.ID, inclinePress, 3, 22500, 6)
+	e.mustColdStart(t, c, w.ID, lateral, `{"usual_kg":8}`)
+	e.mustLogSet(t, c, w.ID, lateral, 1, 8000, 12)
+	e.mustLogSet(t, c, w.ID, lateral, 2, 8000, 12)
+	sum := e.mustComplete(t, c, w.ID)
+
+	var press *workout.SummaryExercise
+	for i := range sum.Exercises {
+		if sum.Exercises[i].ID == inclinePress {
+			press = &sum.Exercises[i]
+		}
+	}
+	if press == nil || press.VsLast == nil || press.VsLast.Trend != records.TrendUp || press.VsLast.StrengthPct != 1.7 {
+		t.Fatalf("press vs last: %+v", press)
+	}
+	// Press volume: 175+160+135 = 470 kg → 192.5+180+135 = 507.5 kg: +8.0%. The raises are left out.
+	if d := sum.VsLastDay; d == nil || d.VolumePct != 8 || d.Sets != 3 || d.PrevSets != 3 || d.Up != 1 || d.Down != 0 {
+		t.Fatalf("day change: %+v", sum.VsLastDay)
 	}
 }

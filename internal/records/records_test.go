@@ -109,11 +109,12 @@ func TestStreakIsForgiving(t *testing.T) {
 }
 
 func TestStrengthComparison(t *testing.T) {
-	// The real incline sessions: best set 27.5×10 both times → strength the same; volume a bit lower.
+	// The real incline sessions: best set 27.5×10 both times, but set by set it is mixed (set 1
+	// lower, set 2 higher, set 3 down from 10 to 5 reps) and −3.0% summed: a lighter day, not "same".
 	prev := []Set{s(27500, 10), s(27500, 7), s(25000, 10)}
 	cur := []Set{s(25000, 12), s(27500, 10), s(25000, 5)}
 	c := Compare(prev, cur)
-	if c.Trend != TrendSame || c.StrengthPct != 0 || c.CurBest != s(27500, 10) || c.VolumePct != -2.4 {
+	if c.Trend != TrendDown || c.StrengthPct != -3 || c.CurBest != s(27500, 10) || c.VolumePct != -2.4 {
 		t.Fatalf("incline: %+v", c)
 	}
 	// 25×12 scores 35.0, 27.5×10 scores 36.7: the heavier set is better even with fewer reps.
@@ -131,5 +132,49 @@ func TestStrengthComparison(t *testing.T) {
 	}
 	if Compare(nil, cur) != nil || Compare(prev, nil) != nil {
 		t.Fatal("no comparison without both sessions")
+	}
+}
+
+// Compare matches sets by set number (sets are logged contiguously from 1), so a gain on any set
+// counts even when the best set didn't move. The Hammer Curl report: +1 rep on sets 1 and 2 at the
+// same weights, set 3 the same, was shown as "Same as last time".
+func TestCompareSetBySet(t *testing.T) {
+	hammerPrev := []Set{s(17500, 10), s(20000, 8), s(22500, 6)}
+	cases := []struct {
+		name      string
+		prev, cur []Set
+		trend     string
+	}{
+		{"hammer curl: +1 rep on sets 1–2", hammerPrev, []Set{s(17500, 11), s(20000, 9), s(22500, 6)}, TrendUp},
+		{"more reps, same weight, one set of three", hammerPrev, []Set{s(17500, 11), s(20000, 8), s(22500, 6)}, TrendUp},
+		{"more weight, same reps", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(25000, 6)}, TrendUp},
+		{"fewer reps, same weight", hammerPrev, []Set{s(17500, 10), s(20000, 7), s(22500, 6)}, TrendDown},
+		{"identical", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(22500, 6)}, TrendSame},
+		{"mixed, net about even", hammerPrev, []Set{s(17500, 11), s(20000, 7), s(22500, 6)}, TrendSame},
+		{"mixed, net clearly lower", hammerPrev, []Set{s(17500, 11), s(20000, 5), s(22500, 4)}, TrendDown},
+		{"mixed, net clearly higher", hammerPrev, []Set{s(17500, 9), s(20000, 10), s(22500, 8)}, TrendUp},
+		{"decimal weights: 22.5 → 23.75", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(23750, 6)}, TrendUp},
+		{"extra set today, first three equal", hammerPrev, []Set{s(17500, 10), s(20000, 8), s(22500, 6), s(15000, 12)}, TrendSame},
+		{"only set 1 logged so far, +1 rep", hammerPrev, []Set{s(17500, 11)}, TrendUp},
+		{"only set 1 logged so far, equal", hammerPrev, []Set{s(17500, 10)}, TrendSame},
+		{"bodyweight: +2 reps on set 2", []Set{s(0, 12), s(0, 10)}, []Set{s(0, 12), s(0, 12)}, TrendUp},
+	}
+	for _, c := range cases {
+		got := Compare(c.prev, c.cur)
+		if got == nil || got.Trend != c.trend {
+			t.Errorf("%s: %+v, want %s", c.name, got, c.trend)
+			continue
+		}
+		if c.trend == TrendUp && got.StrengthPct <= 0 || c.trend == TrendDown && got.StrengthPct >= 0 {
+			t.Errorf("%s: percent %v disagrees with trend %s", c.name, got.StrengthPct, c.trend)
+		}
+	}
+	// The best sets are still reported as they are (the history sheet and PRs use them).
+	if c := Compare(hammerPrev, []Set{s(17500, 11), s(20000, 9), s(22500, 6)}); c.PrevBest != s(22500, 6) || c.CurBest != s(22500, 6) || c.StrengthPct != 1.7 {
+		t.Fatalf("hammer curl detail: %+v", c)
+	}
+	// No previous session (first time) → nothing to compare.
+	if Compare(nil, hammerPrev) != nil {
+		t.Fatal("first session has no comparison")
 	}
 }

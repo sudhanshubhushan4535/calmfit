@@ -173,7 +173,9 @@ export function setLabel(s) {
 }
 
 // ---- Strength vs last time (D58). Mirrors internal/records: a set's score is its estimated
-// one-rep max (Epley, weight × (1 + reps/30)); bodyweight sets score by reps. ±1.5% is "same". ----
+// one-rep max (Epley, weight × (1 + reps/30)); bodyweight sets score by reps. Sessions compare set
+// by set (records.Compare): all compared sets ≥ and one > is up, the reverse down, a mix goes by
+// the summed change with ±1.5% as "same". ----
 export const SAME_BAND = 1.5;
 export function score(s) {
   return s.weight_g > 0 ? s.weight_g / 1000 * (1 + s.reps / 30) : s.reps;
@@ -184,13 +186,20 @@ export function bestSet(sets) {
 export function trendOf(pct) {
   return pct > SAME_BAND ? 'up' : pct < -SAME_BAND ? 'down' : 'same';
 }
-// compareSets returns {prev_best, cur_best, strength_pct, trend} or null.
+// compareSets returns {prev_best, cur_best, strength_pct, trend} or null. Set i is matched with
+// set i over the sets done in both, so a set not logged yet today is not a drop.
 export function compareSets(prev, cur) {
   if (!prev || !prev.length || !cur || !cur.length) return null;
   if (prev.some(isTimed) || cur.some(isTimed)) return null; // a hold has no strength score (R19)
-  const pb = bestSet(prev), cb = bestSet(cur);
-  const pct = Math.round((score(cb) - score(pb)) / score(pb) * 1000) / 10;
-  return { prev_best: pb, cur_best: cb, strength_pct: pct, trend: trendOf(pct) };
+  let ps = 0, cs = 0, better = 0, worse = 0;
+  for (let i = 0; i < Math.min(prev.length, cur.length); i++) {
+    const a = score(prev[i]), b = score(cur[i]);
+    ps += a; cs += b;
+    if (b > a + 1e-9) better++; else if (b < a - 1e-9) worse++;
+  }
+  const pct = ps > 0 ? Math.round((cs - ps) / ps * 1000) / 10 : 0;
+  const trend = better && !worse ? 'up' : worse && !better ? 'down' : trendOf(pct);
+  return { prev_best: bestSet(prev), cur_best: bestSet(cur), strength_pct: pct, trend };
 }
 
 // trendChip is the short vs-last-time label: "↑ +3.6%", "= Same as last time", "↓ 3% · off day".

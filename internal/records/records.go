@@ -174,7 +174,7 @@ func met(w Week) bool { return w.Target > 0 && w.Done >= w.Target }
 
 // Strength comparison (D58). A set's strength score is its estimated one-rep max (Epley:
 // weight × (1 + reps/30)), so 25×12 and 27.5×10 compare fairly. Bodyweight sets (0 kg) score by
-// reps. Differences within ±SameBandPct are "same": one rep is noise, not a trend.
+// reps. Sessions are compared set by set (see Compare).
 
 // SameBandPct is the band treated as no change, in percent.
 const SameBandPct = 1.5
@@ -223,7 +223,7 @@ func Volume(sets []Set) float64 {
 type Change struct {
 	PrevBest    Set     `json:"prev_best"`
 	CurBest     Set     `json:"cur_best"`
-	StrengthPct float64 `json:"strength_pct"` // change in best-set score, percent, 1 decimal
+	StrengthPct float64 `json:"strength_pct"` // change in the compared sets' summed score, percent, 1 decimal
 	VolumePct   float64 `json:"volume_pct"`
 	Trend       string  `json:"trend"` // of strength
 }
@@ -247,14 +247,42 @@ func TrendOf(p float64) string {
 	return TrendSame
 }
 
-// Compare returns cur against prev; nil if either has no sets.
+// Compare returns cur against prev; nil if either has no sets. Sets are matched by set number
+// (logged contiguously from 1, so index i is set i+1), over the sets done in both: a set not yet
+// logged today is not a drop, and an extra set is not a gain (volume shows both). Each set is
+// compared by score, so more reps at the same weight, or more weight at the same reps, is better.
+// Every compared set at least as good and one better is "up"; the reverse is "down"; a mix (or no
+// change) goes by the change in the sets' summed scores, with ±SameBandPct as "same".
+// StrengthPct is that summed change, so it is positive for "up" and negative for "down".
 func Compare(prev, cur []Set) *Change {
 	if len(prev) == 0 || len(cur) == 0 {
 		return nil
 	}
-	pb, ps := BestSet(prev)
-	cb, cs := BestSet(cur)
+	var ps, cs float64
+	better, worse := 0, 0
+	for i := range min(len(prev), len(cur)) {
+		a, b := Score(prev[i]), Score(cur[i])
+		ps, cs = ps+a, cs+b
+		switch {
+		case b > a+scoreEps:
+			better++
+		case b < a-scoreEps:
+			worse++
+		}
+	}
+	pb, _ := BestSet(prev)
+	cb, _ := BestSet(cur)
 	c := &Change{PrevBest: pb, CurBest: cb, StrengthPct: pct(ps, cs), VolumePct: pct(Volume(prev), Volume(cur))}
-	c.Trend = TrendOf(c.StrengthPct)
+	switch {
+	case better > 0 && worse == 0:
+		c.Trend = TrendUp
+	case worse > 0 && better == 0:
+		c.Trend = TrendDown
+	default:
+		c.Trend = TrendOf(c.StrengthPct)
+	}
 	return c
 }
+
+// scoreEps absorbs float noise when two sets' scores are compared.
+const scoreEps = 1e-9

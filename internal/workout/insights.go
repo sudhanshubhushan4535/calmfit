@@ -253,19 +253,28 @@ func dayChange(ctx context.Context, q querier, cfg config.Config, uid string, wo
 			done = append(done, ex.ID)
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT weight_g, reps FROM workout_sets s WHERE workout_id = $1::uuid AND exercise_id = ANY($2) AND `+repSetsOnly, prevID, done)
+	rows, err := q.Query(ctx, `SELECT exercise_id, weight_g, reps FROM workout_sets s WHERE workout_id = $1::uuid AND exercise_id = ANY($2) AND `+repSetsOnly, prevID, done)
 	if err != nil {
 		return nil, fmt.Errorf("previous day sets: %w", err)
 	}
+	inPrev := map[string]bool{}
 	prev, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (records.Set, error) {
 		var s records.Set
-		return s, r.Scan(&s.WeightG, &s.Reps)
+		var exID string
+		err := r.Scan(&exID, &s.WeightG, &s.Reps)
+		inPrev[exID] = true
+		return s, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("scan previous day sets: %w", err)
 	}
+	// Today's side covers the same exercises as prev: done in both, rep sets only (like prev). An
+	// exercise added today is not "more volume".
 	var cur []records.Set
 	for _, ex := range wo.Exercises {
+		if !inPrev[ex.ID] || ex.Measure != "reps" {
+			continue
+		}
 		for _, s := range ex.Sets {
 			cur = append(cur, records.Set{WeightG: s.WeightG, Reps: s.Reps})
 		}
@@ -275,7 +284,7 @@ func dayChange(ctx context.Context, q querier, cfg config.Config, uid string, wo
 	}
 	dc := &DayChange{PrevDate: prevAt.In(cfg.Location).Format(time.DateOnly), Sets: len(cur), PrevSets: len(prev)}
 	if c := records.Compare(prev, cur); c != nil {
-		dc.VolumePct = c.VolumePct
+		dc.VolumePct = c.VolumePct // only the volume: prev and cur are several exercises' sets end to end
 	}
 	for _, v := range vs {
 		switch v.Trend {

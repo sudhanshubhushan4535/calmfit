@@ -960,9 +960,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
     resets every set one step lighter. This replaces "set 1 decides, sets ascend one step each" and
     the building/shifted/capped phases (`docs/progression.md` R1–R16). Old stored plans stay valid
     history.
-  - **Feedback:** strength per exercise is the best set's estimated one-rep max (Epley,
-    w × (1 + r/30); bodyweight sets score by reps), compared with the previous session of that
-    exercise from any routine. ±1.5% is "same".
+  - **Feedback:** each set's strength score is its estimated one-rep max (Epley,
+    w × (1 + r/30); bodyweight sets score by reps), compared **set by set** (set 1 with set 1, over
+    the sets done in both) with the previous session of that exercise from any routine. Every
+    compared set at least as good and one better is "up"; the reverse is "down"; a mix goes by the
+    change in the summed scores, ±1.5% "same". The percent shown is that summed change.
+    - *Amended (audit, Dec 2026):* this first compared only each session's single best set, so
+      17.5×10 · 20×8 · 22.5×6 → 17.5×11 · 20×9 · 22.5×6 read "Same as last time" (the best set,
+      22.5×6, didn't move), a lost rep on a lighter set was invisible, and the live chip compared
+      today's first set with last time's heaviest set ("↓ 11% · off day" after a better set 1).
+      PRs and the strength index still use the best set: they measure the top lift, not the session.
     - **Display (user decision: strength leads, nothing crowded):** the completion screen's
       headline is the strength result ("2 lifts stronger" + the biggest gain, "Strength held", "A
       lighter day", or "Baseline set"), then only duration · sets · volume as small stats, records

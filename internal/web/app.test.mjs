@@ -180,12 +180,13 @@ test('completion copy, records and dates', () => {
 
 import { score, compareSets, trendChip, headline, trendOf } from './static/app/format.js';
 test('strength vs last time: fair across weights and reps, short and kind', () => {
-  // The real incline sessions: best set 27.5×10 both times.
+  // The real incline sessions: best set 27.5×10 both times, but set by set a mix that sums to −3%.
   const prev = [{ weight_g: 27500, reps: 10 }, { weight_g: 27500, reps: 7 }, { weight_g: 25000, reps: 10 }];
   const cur = [{ weight_g: 25000, reps: 12 }, { weight_g: 27500, reps: 10 }, { weight_g: 25000, reps: 5 }];
   const c = compareSets(prev, cur);
-  assert.equal(c.trend, 'same');
-  assert.deepEqual(trendChip(c), { trend: 'same', text: '= Same as last time' });
+  assert.equal(c.trend, 'down');
+  assert.equal(c.strength_pct, -3);
+  assert.deepEqual(trendChip(compareSets(prev, prev)), { trend: 'same', text: '= Same as last time' });
   assert.ok(score({ weight_g: 27500, reps: 10 }) > score({ weight_g: 25000, reps: 12 }));
   const up = compareSets([{ weight_g: 25000, reps: 12 }], [{ weight_g: 27500, reps: 10 }]);
   assert.equal(up.strength_pct, 4.8);
@@ -303,4 +304,25 @@ test('holds and carries read as time and distance, never as reps or strength', a
   assert.equal(f.stepSecs(5, -1), 5);
   assert.equal(f.stepMetres(45, 1), 50);
   assert.equal(f.stepMetres(50, 1), 60);
+});
+
+test('vs last time is set by set: the Hammer Curl report and the live chip mid-workout', () => {
+  const s = (w, r) => ({ weight_g: w, reps: r });
+  const prev = [s(17500, 10), s(20000, 8), s(22500, 6)];
+  const trend = cur => compareSets(prev, cur).trend;
+  // The report: +1 rep on sets 1 and 2 at the same weights was "= Same as last time".
+  const hc = compareSets(prev, [s(17500, 11), s(20000, 9), s(22500, 6)]);
+  assert.equal(hc.trend, 'up');
+  assert.equal(trendChip(hc).text, '↑ +1.7%');
+  assert.equal(trend([s(17500, 10), s(20000, 8), s(25000, 6)]), 'up');     // more weight, same reps
+  assert.equal(trend([s(17500, 10), s(20000, 7), s(22500, 6)]), 'down');   // one rep fewer
+  assert.equal(trend([s(17500, 10), s(20000, 8), s(22500, 6)]), 'same');   // identical
+  assert.equal(trend([s(17500, 11), s(20000, 7), s(22500, 6)]), 'same');   // mixed, about even
+  assert.equal(trend([s(17500, 11), s(20000, 5), s(22500, 4)]), 'down');   // mixed, clearly lower
+  assert.equal(trend([s(17500, 10), s(20000, 8), s(23750, 6)]), 'up');     // decimal weight
+  assert.equal(trend([s(17500, 10), s(20000, 8), s(22500, 6), s(15000, 12)]), 'same'); // extra set
+  // Mid-workout: only set 1 logged. It compares with set 1 last time, not last time's best set.
+  assert.equal(trend([s(17500, 11)]), 'up');
+  assert.equal(trend([s(17500, 10)]), 'same');
+  assert.equal(compareSets(null, [s(17500, 10)]), null); // first time: no chip
 });

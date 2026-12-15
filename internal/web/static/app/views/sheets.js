@@ -1,7 +1,7 @@
 // Shared bottom sheets: an exercise's history (shared across routines, D56) and its how-to.
 import { api } from '../api.js';
 import { el, sheet, thumb, empty, skeleton } from '../ui.js';
-import { kg, friendly, shortDate, setLabel, compareSets, trendOf, isTimed } from '../format.js';
+import { kg, friendly, shortDate, setLabel, compareSets, isTimed } from '../format.js';
 import { setOneChart } from '../charts.js';
 import { icon } from '../icons.js';
 
@@ -50,7 +50,7 @@ function trendLine(sessions) {
   if (recent.length < 2) return null;
   const c = compareSets(recent.at(-1).sets, recent[0].sets);
   if (!c) return null; // holds and carries have no strength trend
-  const t = trendOf(c.strength_pct);
+  const t = c.trend;
   const text = t === 'up' ? `↑ +${c.strength_pct}%` : t === 'same' ? '= Steady' : `↓ ${Math.abs(c.strength_pct)}%`;
   return el('div', { class: 'trend-row' }, el('span', { class: 'trend-chip t-' + t }, text), el('span', { class: 'muted tiny' }, `strength over your last ${recent.length} sessions`));
 }
