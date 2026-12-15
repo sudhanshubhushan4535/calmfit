@@ -67,56 +67,73 @@ func NextCustom(rx Prescription, stepG int, equipment string, last *LastSession,
 		}
 	}
 	rng := fmt.Sprintf("%d–%d", rx.RepsLow, rx.RepsHigh)
-	var weight int
-	var summary string
+	// One weight for every set, except after a session under this same prescription: then each set
+	// keeps the weight lifted on that set last time (R3), and sets beyond those logged use the last
+	// logged set's weight.
+	weights := make([]int, rx.Sets)
+	one := func(w int) {
+		for i := range weights {
+			weights[i] = w
+		}
+	}
+	perSet := func(add int) {
+		for i := range weights {
+			w := last.Done[min(i, len(last.Done)-1)].WeightG
+			weights[i] = floor(w) + add
+			if add > 0 && w < lightest {
+				weights[i] = lightest
+			}
+		}
+	}
+	var summary, rest string // rest: the why on sets after the first; "" = the summary
 
 	switch {
 	case last == nil || len(last.Done) == 0:
 		fill(rx.RepsLow)
+		rest = "Same weight as set 1"
 		switch {
 		case stepG == 0:
 			summary = fmt.Sprintf("First time: aim for %s reps", rng)
 		case cold.DontKnow:
-			weight = lightest
-			summary = "First time: starting light at " + kg(weight) + " kg"
+			one(lightest)
+			summary = "First time: starting light at " + kg(lightest) + " kg"
 		case cold.UsualWeightG > 0:
-			weight = floor(cold.UsualWeightG)
-			summary = "First time: your usual " + kg(weight) + " kg"
+			one(floor(cold.UsualWeightG))
+			summary = "First time: your usual " + kg(weights[0]) + " kg"
 		default:
 			return Plan{}, fmt.Errorf("%w: no history: give a usual weight or don't know", ErrInvalidInput)
 		}
 	case !last.SameRx:
 		// Different prescription (or the engine's): start from what was actually lifted (R14), at
 		// the bottom of this range. No increase is carried over from another rep range.
-		weight = floor(last.Done[0].WeightG)
+		one(floor(last.Done[0].WeightG))
 		fill(rx.RepsLow)
-		summary = fmt.Sprintf("From your last session: %s kg, aim for %s reps", kg(weight), rng)
+		rest = "Same weight as set 1"
+		summary = fmt.Sprintf("From your last session: %s kg, aim for %s reps", kg(weights[0]), rng)
 	default:
-		lifted := last.Done[0].WeightG
 		allTop := len(last.Done) >= rx.Sets
 		for _, s := range last.Done {
-			if s.Reps < rx.RepsHigh || s.WeightG < lifted {
+			if s.Reps < rx.RepsHigh {
 				allTop = false
 			}
 		}
 		switch {
 		case allTop && stepG > 0:
-			weight = floor(lifted) + stepG
-			if lifted < lightest {
-				weight = lightest
-			}
+			perSet(stepG)
 			fill(rx.RepsLow)
 			summary = fmt.Sprintf("+%s kg: every set hit %d last time", kg(stepG), rx.RepsHigh)
 		case allTop:
+			perSet(0)
 			fill(rx.RepsHigh)
 			summary = "Top of the range on every set: slow the reps down or add load"
 		case last.Done[0].Reps < rx.RepsLow:
-			weight = floor(lifted)
+			perSet(0)
 			fill(rx.RepsLow)
+			rest = "Same weight as last time"
 			summary = fmt.Sprintf("Hold: set 1 got %d, aim for %d", last.Done[0].Reps, rx.RepsLow)
 		default:
-			// Same weight, one more rep per set, inside the range (double progression).
-			weight = floor(lifted)
+			// Same weight on each set, one more rep, inside the range (double progression).
+			perSet(0)
 			for i := range reps {
 				r := rx.RepsLow
 				if i < len(last.Done) {
@@ -124,16 +141,17 @@ func NextCustom(rx Prescription, stepG int, equipment string, last *LastSession,
 				}
 				reps[i] = r
 			}
+			rest = "Same weight as last time"
 			summary = fmt.Sprintf("Same weight: add a rep; at %d on every set it goes up", rx.RepsHigh)
 		}
 	}
 	sets := make([]Target, rx.Sets)
 	for i := range sets {
 		why := summary
-		if i > 0 {
-			why = "Same weight as set 1"
+		if i > 0 && rest != "" {
+			why = rest
 		}
-		sets[i] = Target{WeightG: weight, Reps: reps[i], Why: why}
+		sets[i] = Target{WeightG: weights[i], Reps: reps[i], Why: why}
 	}
 	return Plan{Phase: PhaseCustom, Sets: sets, Warmups: []Set{}, Summary: summary}, nil
 }

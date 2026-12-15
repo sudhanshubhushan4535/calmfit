@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	library "github.com/sudhanshubhushan4535/calmfit/internal/exercise"
+	"github.com/sudhanshubhushan4535/calmfit/internal/progression"
 	"github.com/sudhanshubhushan4535/calmfit/internal/routine"
 	"github.com/sudhanshubhushan4535/calmfit/internal/testutil"
 	"github.com/sudhanshubhushan4535/calmfit/internal/workout"
@@ -358,4 +359,41 @@ func TestExerciseLibrarySearchAndPaging(t *testing.T) {
 	if mine := decode[library.Item](t, e.must(t, o, "POST", "/exercises", `{"name":"Zercher Carry Thing"}`, http.StatusCreated)); mine.ID == first.ID || mine.Existing {
 		t.Fatalf("other user's create: %+v", mine)
 	}
+}
+
+// A custom slot keeps each set's weight (R18, per set): 17.5×11 · 20×9 · 22.5×6 under 3 × 6–12 gives
+// 17.5×12 · 20×10 · 22.5×7, in the preview and in the started workout, not 17.5 kg on every set.
+func TestCustomSlotPerSetWeights(t *testing.T) {
+	e := setup(t)
+	c := e.user(t, "custom-perset")
+	const hammer = "Hammer_Curls"
+	rt := decode[routine.Routine](t, e.must(t, c, "POST", "/routines",
+		fmt.Sprintf(`{"name":"Arms","days":[{"name":"Arms","exercises":[{"exercise_id":%q,"sets":3,"reps_low":6,"reps_high":12}]}]}`, hammer), http.StatusCreated))
+	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
+
+	_, w := e.start(t, c)
+	if ex := e.mustColdStart(t, c, w.ID, hammer, `{"usual_kg":17.5}`); ex.Mode != "custom" || ex.Plan == nil || ex.Plan.Sets[2].WeightG != 17500 {
+		t.Fatalf("first time: %+v", ex)
+	}
+	e.mustLogSet(t, c, w.ID, hammer, 1, 17500, 11)
+	e.mustLogSet(t, c, w.ID, hammer, 2, 20000, 9)
+	e.mustLogSet(t, c, w.ID, hammer, 3, 22500, 6)
+	sum := e.mustComplete(t, c, w.ID)
+
+	want := [][2]int{{17500, 12}, {20000, 10}, {22500, 7}}
+	check := func(where string, p *progression.Plan) {
+		t.Helper()
+		if p == nil || len(p.Sets) != 3 {
+			t.Fatalf("%s: %+v", where, p)
+		}
+		for i, s := range p.Sets {
+			if s.WeightG != want[i][0] || s.Reps != want[i][1] {
+				t.Fatalf("%s: set %d is %d g × %d, want %v", where, i+1, s.WeightG, s.Reps, want)
+			}
+		}
+	}
+	check("summary next", sum.Exercises[0].Next)
+	check("preview", e.next(t, c).Exercises[0].Plan)
+	_, w = e.start(t, c)
+	check("started workout", w.Exercises[0].Plan)
 }

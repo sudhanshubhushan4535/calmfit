@@ -1219,3 +1219,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Known limits:** a fact line describes matched pairs, so when equal-weight sets are reordered
   "set 3" may be matched with a different set than last time's set 3. A set whose weight jumps past
   another set at the same weight (45×2 · 45×10 → 47.5×2 · 45×10) shifts the pairs and can read Mixed.
+
+### D76. Custom slots keep each set's weight
+- **Choice (user decision after the Dec 2026 audit; amends D55/R18):** a custom prescription slot
+  logged under the same prescription last time plans each set at the weight lifted on that set
+  (sets read lightest first, R3; rounded down to the step; sets beyond those logged use the last
+  logged weight). The rep rules are unchanged: +1 rep inside the range, hold at the low end when set
+  1 missed it, and +1 step on every set only when every prescribed set reached the top. A first
+  session, another prescription and bodyweight slots still use one weight for every set.
+- **Why:** R18 used one weight W (the lightest set) for every set. A user who lifted 17.5×11 · 20×9
+  · 22.5×6 was told 17.5 × 12/10/7: sets 2–3 silently dropped 2.5 and 5 kg while labelled "Same
+  weight as set 1", and set 3's 7 reps came from a 22.5 kg set. R3 (D58/D63) already said a set's
+  next weight comes from what was lifted on that set; custom slots only got the ordering, not the
+  weights.

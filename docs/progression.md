@@ -162,22 +162,22 @@ Custom routines can leave a slot on **CalmFit auto** or give it their own prescr
   gives the same next targets whichever routine it appears in.
 - **Custom slots** use the exercise's **most recent session from any routine** (`progression.NextCustom`):
 
-| Last session | Next session (every set at one weight W) |
+| Last session | Next session |
 |---|---|
-| None, exercise has a weight step | Ask the usual weight (R13's question). Round down to the step, at least the lightest option. Targets = low. |
+| None, exercise has a weight step | Ask the usual weight (R13's question). Round down to the step, at least the lightest option. Every set at that weight W, targets = low. |
 | None, bodyweight (no step) | 0 kg, targets = low |
-| Another prescription (or the engine's) | W = that session's **set 1** weight (R14: what was lifted), targets = low. No increase carries over from another rep range. |
-| Same prescription, **every** prescribed set logged at ≥ high | W + one step, targets = low. Bodyweight: hold at high ("slow the reps down or add load"). |
-| Same prescription, set 1 < low | Hold W, targets = low |
-| Same prescription, otherwise | Hold W, each set's target = its last reps + 1, kept inside low–high (double progression) |
+| Another prescription (or the engine's) | Every set at W = that session's **set 1** weight (R14: what was lifted, lightest first), targets = low. No increase carries over from another rep range. |
+| Same prescription, **every** prescribed set logged at ≥ high | **Each set's own weight** + one step, targets = low. Bodyweight: hold at high ("slow the reps down or add load"). |
+| Same prescription, set 1 < low | **Each set holds its own weight**, targets = low |
+| Same prescription, otherwise | **Each set holds its own weight**, each set's target = its last reps + 1, kept inside low–high (double progression) |
 
-  Custom slots have no warm-ups and no in-session adjustment; the remaining targets are the plan's.
-  Engine slots need a weight above 0; custom slots accept 0 kg (bodyweight).
-- **A user's own exercise** (no progression metadata) is never given a recommendation
-  (`progression.ManualPlan`). The last session's sets are filled in as a starting point, or the range
-  at 0 kg the first time. The summary says so.
+  Under the same prescription, "its own weight" is the weight lifted on that set last time (sets
+  read lightest first, R3), rounded down to the step and at least the lightest option; a set beyond
+  those logged uses the last logged set's weight (D76). Weights are what was lifted, so no R9-style
+  cap applies between sets.
 
 Example (4 × 8–12, dumbbell bench 20 kg): 20 × 12/12/12/12 → 22.5 × 8 ×4; 20 × 10/9/8/8 → 20 × 11/10/9/9.
+Per set (3 × 6–12, hammer curl): 17.5×11 · 20×9 · 22.5×6 → 17.5×12 · 20×10 · 22.5×7 (not 17.5 kg on every set).
 
 ## R19. Timed and distance exercises (D74)
 An exercise measures **reps** (everything above), **time** (a hold: plank, side plank, dead hang,
