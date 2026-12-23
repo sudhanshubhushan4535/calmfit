@@ -2,7 +2,7 @@
 // (positions are kept per routine), create/edit, and the exercise library.
 import { api } from '../api.js';
 import { el, screen, showError, busy, toast, thumb } from '../ui.js';
-import { dayName } from '../format.js';
+import { dayName, count } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
 import { openSwitcher } from './switcher.js';
@@ -20,7 +20,7 @@ function activeCard(app, r) {
     el('h2', { class: 'hero-title sm' }, r.name),
     el('div', { class: 'day-strip' }, r.days.map((d, i) => el('span', { class: 'day-chip' + (i === r.next_day_index ? ' next' : '') },
       i === r.next_day_index ? icon('play', 12) : null, dayName(d.name)))),
-    el('p', { class: 'hero-note' }, `Next: ${dayName(nd.name)} · ${nd.exercises.length} exercises. It waits for you; missed days never reset it.`),
+    el('p', { class: 'hero-note' }, `Next: ${dayName(nd.name)} · ${count(nd.exercises.length, 'exercise')}. It waits for you; missed days never reset it.`),
     el('div', { class: 'hero-actions' },
       el('button', { type: 'button', class: 'btn-lime', onclick: () => app.go('overview') }, icon('play', 18), 'Start next workout'),
       el('button', { type: 'button', class: 'btn-ghost-light', onclick: () => openSwitcher(app) }, icon('swap', 16), 'Switch')));
@@ -34,7 +34,7 @@ function routineCard(app, r, reload) {
     el('div', { class: 'r-head' },
       el('div', {},
         el('div', { class: 'r-name' }, r.name, r.builtin ? el('span', { class: 'tag' }, 'Built-in') : null, r.active ? el('span', { class: 'tag on' }, 'Active') : null),
-        el('div', { class: 'muted small' }, `${r.days.length} day${r.days.length === 1 ? '' : 's'} · ${exerciseCount(r)} exercises · next: ${dayName((r.days[r.next_day_index] || {}).name)}`)),
+        el('div', { class: 'muted small' }, `${r.days.length} day${r.days.length === 1 ? '' : 's'} · ${count(exerciseCount(r), 'exercise')} · next: ${dayName((r.days[r.next_day_index] || {}).name)}`)),
       el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Show days', onclick: ev => {
         open.hidden = !open.hidden;
         ev.currentTarget.replaceChildren(icon(open.hidden ? 'down' : 'up', 20));

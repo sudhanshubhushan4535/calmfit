@@ -5,7 +5,7 @@
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
 import { el, screen, stepper, toast, showError, busy } from '../ui.js';
-import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine, secs, metres, stepSecs, stepMetres } from '../format.js';
+import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine, secs, metres, stepSecs, stepMetres, count } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { starterWeight } from '../starter.js';
@@ -379,7 +379,7 @@ function render() {
       el('div', { class: 'progress-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(logged) },
         el('div', { class: 'progress-fill', style: `width:${pct}%` })),
       el('div', { class: 'wo-stats muted small' },
-        el('span', {}, `${logged} of ${total} sets`), el('span', {}, `${exDone} of ${st.wo.exercises.length} exercises`))),
+        el('span', {}, `${logged} of ${count(total, 'set')}`), el('span', {}, `${exDone} of ${count(st.wo.exercises.length, 'exercise')}`))),
     st.app.me.voice_enabled ? voicePanel(st, sync, replaceExercise, render) : null,
     st.wo.exercises.map(exerciseCard),
     finishBar());

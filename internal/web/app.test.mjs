@@ -1,7 +1,7 @@
 // node --test (make test): the app's pure modules, without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kg, target, sets, dayName, stepWeight, stepReps, friendly } from './static/app/format.js';
+import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count } from './static/app/format.js';
 import { parse } from './static/app/router.js';
 import { plateScore, scaleItem, totals, fitSize } from './static/app/photo.js';
 
@@ -357,4 +357,10 @@ test('holds and carries read as time and distance, never as reps or strength', a
   assert.equal(f.stepSecs(5, -1), 5);
   assert.equal(f.stepMetres(45, 1), 50);
   assert.equal(f.stepMetres(50, 1), 60);
+});
+
+test('count says "1 exercise", not "1 exercises"', () => {
+  assert.equal(count(1, 'exercise'), '1 exercise');
+  assert.equal(count(0, 'exercise'), '0 exercises');
+  assert.equal(count(4, 'set'), '4 sets');
 });

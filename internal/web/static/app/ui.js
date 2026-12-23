@@ -110,6 +110,20 @@ export function sheet(title, content, opts = {}) {
   return { body, close };
 }
 
+// choose asks a question in an in-app sheet instead of the browser's confirm(). choices are
+// [{label, value, primary}]; it resolves to the picked value, or dismissed (backdrop, Escape, close).
+export function choose(title, text, choices, dismissed = null) {
+  return new Promise(resolve => {
+    let picked = dismissed;
+    const s = sheet(title, el('div', { class: 'choice' },
+      text ? el('p', { class: 'muted' }, text) : null,
+      el('div', { class: 'choice-actions' }, choices.map(c => el('button', {
+        type: 'button', class: (c.primary ? 'btn-primary' : 'btn-secondary') + ' wide',
+        onclick: () => { picked = c.value; s.close(); },
+      }, c.label)))), { onClose: () => resolve(picked) });
+  });
+}
+
 // empty is a friendly empty state.
 export function empty(iconName, title, text, action) {
   return el('div', { class: 'empty' }, el('div', { class: 'empty-ico' }, icon(iconName, 28)),

@@ -3,7 +3,7 @@
 // row: every shortcut repeated a tab or the routine button on the workout card.
 import { api } from '../api.js';
 import { el, screen, ring, toast, showError, busy } from '../ui.js';
-import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume } from '../format.js';
+import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume, count } from '../format.js';
 import { icon } from '../icons.js';
 import { openSwitcher } from './switcher.js';
 
@@ -44,7 +44,7 @@ function hero(app, next) {
     el('div', { class: 'hero-meta' },
       el('span', {}, icon('clock', 16), `~${estimateMinutes(next.exercises)} min`),
       el('span', {}, icon('dumbbell', 16), `${n} exercise${n === 1 ? '' : 's'}`),
-      el('span', {}, icon('layers', 16), `${plannedSets(next.exercises)} sets`)),
+      el('span', {}, icon('layers', 16), count(plannedSets(next.exercises), 'set'))),
     groups.length ? el('div', { class: 'hero-groups' }, groups.map(g => el('span', {}, g.replace('_', ' ')))) : null,
     el('div', { class: 'hero-actions' },
       el('button', { type: 'button', class: 'btn-lime', onclick: () => (resuming ? app.go('workout') : app.go('overview')) },

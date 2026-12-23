@@ -95,6 +95,11 @@ export function estimateMinutes(exercises) {
   return Math.max(5, Math.round(s / 300) * 5);
 }
 
+// count is "1 exercise", "3 exercises": n with the word made plural (plain "s") unless n is 1.
+export function count(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 // plannedSets totals the planned sets of a workout or preview.
 export function plannedSets(exercises) {
   return exercises.reduce((a, ex) => a + (ex.planned_sets || 3), 0);

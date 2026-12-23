@@ -2,8 +2,8 @@
 // library (or your own), reorder them, and set each slot to CalmFit auto or your own sets × reps
 // and rest. Saving never touches logged workouts.
 import { api } from '../api.js';
-import { el, screen, showError, busy, toast, stepper, iconBtn } from '../ui.js';
-import { dayName } from '../format.js';
+import { el, screen, showError, busy, toast, stepper, iconBtn, choose } from '../ui.js';
+import { dayName, count } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
 import { thumbLink } from './sheets.js';
@@ -115,7 +115,7 @@ function dayCard(day, di) {
       iconBtn('down', 'Move day down', () => move(days, di, 1), di === days.length - 1 ? 'ghosted' : ''),
       iconBtn('trash', 'Delete day', () => {
         if (days.length === 1) return toast('A routine needs at least one day.');
-        if (day.exercises.length && !confirm(`Delete "${day.name}" and its ${day.exercises.length} exercises? Logged workouts are kept.`)) return;
+        if (day.exercises.length && !confirm(`Delete "${day.name}" and its ${count(day.exercises.length, 'exercise')}? Logged workouts are kept.`)) return;
         days.splice(di, 1); mark(); render();
       })),
     day.exercises.length ? el('ul', { class: 'slots' }, day.exercises.map((s, i) => slotRow(day, s, i)))
@@ -148,7 +148,10 @@ async function save(ev) {
       st.dirty = false;
       if (st.id === 'new') {
         const current = (st.routines.find(x => x.active) || {}).name || 'your current routine';
-        if (confirm(`Use "${r.name}" for your next workout?\n\nCancel keeps ${current}. You can switch anytime from Home or the Workout tab.`)) {
+        const use = await choose(`Use "${r.name}" now?`,
+          `Your next workout can come from ${r.name}, or stay on ${current}. You can switch anytime from Home or the Workout tab.`,
+          [{ label: 'Use now', value: true, primary: true }, { label: 'Keep current', value: false }], false);
+        if (use) {
           await api('POST', `/routines/${r.id}/activate`).catch(() => null);
           toast(`${r.name} saved and active.`);
         } else toast(`${r.name} saved. Still using ${current}.`);
