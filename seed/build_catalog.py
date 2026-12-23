@@ -18,9 +18,27 @@ ENGINE_EQUIPMENT = {"barbell", "dumbbell", "machine", "cable"}
 STEP = {"barbell": 2500, "dumbbell": 2500, "machine": 5000, "cable": 5000, "ez_bar": 2500, "kettlebell": 4000}
 SMALL_GROUPS = {"shoulders", "biceps", "triceps", "forearms", "core"}
 HIGH_REP_GROUPS = {"calves", "core"}
-# Rest between sets for every library exercise (user decision: 3 min). A custom routine can still
-# set its own rest per exercise.
-DEFAULT_REST_S = 180
+# Rest between sets for a newly added exercise (D78, user decision): 3:00 for the big compound
+# lifts below, 1:30 for everything else (cable and machine rows, pulldowns, isolation, core, calves,
+# holds and carries). A routine stores its own rest per slot, so saved routines keep theirs.
+LONG_REST_S = 180
+DEFAULT_REST_S = 90
+LONG_REST = {
+    # squats
+    "Barbell_Squat", "Front_Squat", "Hack_Squat", "Smith_Machine_Squat",
+    # deadlifts, incl. Romanian
+    "Barbell_Deadlift", "Sumo_Deadlift", "Trap_Bar_Deadlift", "Kettlebell_Deadlift",
+    "Romanian_Deadlift", "Dumbbell_Romanian_Deadlift", "Single-Leg_Romanian_Deadlift",
+    # hip thrusts, leg press
+    "Barbell_Hip_Thrust", "Leg_Press",
+    # bench, incline and shoulder presses
+    "Barbell_Bench_Press", "Incline_Barbell_Bench_Press", "Decline_Barbell_Bench_Press", "Close-Grip_Bench_Press",
+    "Smith_Machine_Bench_Press", "Machine_Chest_Press", "Dumbbell_Bench_Press", "Incline_Dumbbell_Press",
+    "Neutral-Grip_Dumbbell_Press", "Barbell_Overhead_Press", "Dumbbell_Shoulder_Press", "Arnold_Press",
+    "Machine_Shoulder_Press", "Landmine_Press",
+    # barbell rows, pull-ups, dips
+    "Bent_Over_Barbell_Row", "Pull-Up", "Chin-Up", "Chest_Dip", "Triceps_Dip",
+}
 
 # The original 16 keep everything they had; only the new library fields are added.
 ORIGINAL = {
@@ -439,8 +457,8 @@ ALIASES = {
 }
 
 
-def rest_for(group, movement):
-    return DEFAULT_REST_S
+def rest_for(ex_id):
+    return LONG_REST_S if ex_id in LONG_REST else DEFAULT_REST_S
 
 
 def entry(ex_id, name, equip, group, target, movement, secondary, steps, cues):
@@ -449,7 +467,7 @@ def entry(ex_id, name, equip, group, target, movement, secondary, steps, cues):
         "primary_muscles": [group.replace("_", " ")], "target_muscle": target, "movement_type": movement,
         "muscle_size": None, "rep_scheme": None, "rep_step": None, "weight_step_g": STEP.get(equip),
         "image_paths": [], "instructions": steps, "cues": cues,
-        "muscle_group": group, "secondary_muscles": secondary, "default_rest_s": rest_for(group, movement),
+        "muscle_group": group, "secondary_muscles": secondary, "default_rest_s": rest_for(ex_id),
     }
     if equip in ENGINE_EQUIPMENT:
         small = group in SMALL_GROUPS or target == "upper_traps"
@@ -467,7 +485,7 @@ def main():
     for e in original:
         e = {k: v for k, v in e.items() if k not in ("muscle_group", "secondary_muscles", "default_rest_s")}
         group, secondary, _ = ORIGINAL[e["id"]]
-        e.update(muscle_group=group, secondary_muscles=secondary, default_rest_s=DEFAULT_REST_S)
+        e.update(muscle_group=group, secondary_muscles=secondary, default_rest_s=rest_for(e["id"]))
         out.append(e)
     seen = {e["id"] for e in out}
     for row in LIB:
@@ -478,9 +496,10 @@ def main():
     for e in out:
         e["aliases"] += [a for a in ALIASES.get(e["id"], []) if a not in e["aliases"]]
         if e["id"] in MEASURE:
-            e.update(measure=MEASURE[e["id"]], muscle_size=None, rep_scheme=None, rep_step=None, default_rest_s=90)
+            e.update(measure=MEASURE[e["id"]], muscle_size=None, rep_scheme=None, rep_step=None, default_rest_s=DEFAULT_REST_S)
     assert {e["id"] for e in out} >= MEASURE.keys(), "a measure names a missing exercise"
     assert {e["id"] for e in out} >= ALIASES.keys(), "an alias names a missing exercise"
+    assert {e["id"] for e in out} >= LONG_REST, "a long rest names a missing exercise"
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     print(f"{len(out)} exercises ({len(original)} original + {len(LIB)} new)")
 

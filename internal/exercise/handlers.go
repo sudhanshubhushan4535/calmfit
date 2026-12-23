@@ -33,8 +33,9 @@ const (
 	maxQueryLen  = 60
 	maxNameLen   = 60
 	maxBodyBytes = 4 << 10
-	// DefaultRestS is the rest between sets for a user's own exercise (the library uses the same 3 min).
-	DefaultRestS = 180
+	// DefaultRestS is the rest between sets for a newly created own exercise: 1:30, like everything
+	// in the library but the big compound lifts (D78). Existing own exercises keep theirs.
+	DefaultRestS = 90
 	// CustomPrefix starts every user-made exercise id, so it can never collide with the library.
 	CustomPrefix = "custom_"
 )

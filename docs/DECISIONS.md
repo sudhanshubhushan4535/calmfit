@@ -1252,3 +1252,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Rollback:** old code accepts only 3-set stored plans, so after a 2/4/5/6-set session is logged a
   rollback by image alone breaks that exercise's next plan; roll forward instead.
 
+
+### D78. Rest: 3:00 for big compound lifts, 1:30 for the rest
+- **Choice (user decision, Dec 2026; replaces "3 min for every exercise"):** a newly added exercise
+  rests 3:00 if it is a squat (barbell, front, hack, Smith), a deadlift (incl. sumo, trap bar,
+  kettlebell and every Romanian deadlift), a hip thrust, the leg press, a bench, incline or shoulder
+  press (barbell, dumbbell, machine, Smith, close-grip, neutral-grip, Arnold, landmine), a barbell
+  row, a pull-up or chin-up, or a chest or triceps dip: 32 exercises (`LONG_REST` in
+  `seed/build_catalog.py`). Everything else rests 1:30: cable and machine rows (incl. T-bar),
+  pulldowns, isolation, core, calves, holds and carries, goblet and split squats, lunges, bench dips.
+  A new own exercise defaults to 1:30; existing own exercises keep theirs.
+- **Why:** 3:00 on curls and calf raises made sessions long for no benefit. Saved routines and
+  started workouts store their own rest per slot, so they don't change; the built-in Push/Pull/Legs
+  reads the library default, so its rest changes after the re-seed (accepted).
