@@ -85,12 +85,17 @@ type Routine struct {
 	NextDayIndex int       `json:"next_day_index"`
 	Days         []Day     `json:"days"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	// Buildup is the build-up stage (D79); nil = build-up is off.
+	Buildup *progression.BuildupStage `json:"buildup"`
 }
 
 // input is the body of POST and PUT.
 type input struct {
 	Name string `json:"name"`
 	Days []Day  `json:"days"`
+	// Buildup turns the build-up on or off (D79). Saving with it on keeps its start, so rounds
+	// already done stay done; turning it off and on again starts over.
+	Buildup bool `json:"buildup"`
 }
 
 type apiError struct {
@@ -253,8 +258,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		if err := validate(&in, meta); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO routines (user_id, name) VALUES ($1::uuid, $2) RETURNING id::text`,
-			uid, in.Name).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO routines (user_id, name, buildup_started_at) VALUES ($1::uuid, $2, CASE WHEN $3 THEN now() END)
+			RETURNING id::text`, uid, in.Name, in.Buildup).Scan(&id); err != nil {
 			return fmt.Errorf("insert routine: %w", err)
 		}
 		return writeDays(ctx, tx, id, in.Days)
@@ -299,8 +305,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE routines SET name = $2, updated_at = now(), last_completed_index = least(last_completed_index, $3)
-			WHERE id = $1::uuid`, id, in.Name, len(in.Days)-1); err != nil {
+			UPDATE routines SET name = $2, updated_at = now(), last_completed_index = least(last_completed_index, $3),
+			       buildup_started_at = CASE WHEN $4 THEN coalesce(buildup_started_at, now()) END
+			WHERE id = $1::uuid`, id, in.Name, len(in.Days)-1, in.Buildup); err != nil {
 			return fmt.Errorf("update routine: %w", err)
 		}
 		return writeDays(ctx, tx, id, in.Days)
@@ -503,5 +510,44 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 	for i := 1; i < len(out); i++ {
 		out[i].NextDayIndex = program.NextDayIndex(lasts[out[i].ID], len(out[i].Days))
 	}
+	done, err := BuildupDone(ctx, db, uid, "")
+	if err != nil {
+		return nil, err
+	}
+	for i := 1; i < len(out); i++ {
+		if n, on := done[out[i].ID]; on {
+			b := progression.Buildup(n, len(out[i].Days))
+			out[i].Buildup = &b
+		}
+	}
 	return out, nil
+}
+
+// BuildupDone returns, for each of the user's routines with build-up on (or only routineID, if
+// given), how many workouts were logged in it since build-up was turned on (D79). A routine with
+// build-up off is absent. Skipped days log no workout, so they never count.
+func BuildupDone(ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, uid, routineID string) (map[string]int, error) {
+	rows, err := q.Query(ctx, `
+		SELECT r.id::text, count(w.id)
+		FROM routines r
+		LEFT JOIN workouts w ON w.user_id = r.user_id AND w.routine_id = r.id AND w.status = 'completed'
+		                    AND w.completed_at >= r.buildup_started_at
+		WHERE r.user_id = $1::uuid AND r.buildup_started_at IS NOT NULL AND ($2 = '' OR r.id::text = $2)
+		GROUP BY r.id`, uid, routineID)
+	if err != nil {
+		return nil, fmt.Errorf("build-up counts: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }

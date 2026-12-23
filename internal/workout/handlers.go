@@ -22,6 +22,7 @@ import (
 	"github.com/sudhanshubhushan4535/calmfit/internal/outbox"
 	"github.com/sudhanshubhushan4535/calmfit/internal/program"
 	"github.com/sudhanshubhushan4535/calmfit/internal/progression"
+	"github.com/sudhanshubhushan4535/calmfit/internal/routine"
 )
 
 const (
@@ -144,6 +145,9 @@ type Preview struct {
 	// InProgressWorkoutID is set when a workout is already started; POST /workouts/start resumes it.
 	InProgressWorkoutID *string    `json:"in_progress_workout_id"`
 	Exercises           []Exercise `json:"exercises"`
+	// Buildup is the routine's build-up stage (D79); nil when it is off. While it caps, every
+	// exercise's planned sets are already capped.
+	Buildup *progression.BuildupStage `json:"buildup"`
 }
 
 // SessionResult is what was prescribed and what was done for one exercise.
@@ -275,7 +279,36 @@ func nextDay(ctx context.Context, q querier, uid string, lock bool) (p Preview, 
 	if err := rows.Err(); err != nil {
 		return Preview{}, nil, false, fmt.Errorf("iterate slots: %w", err)
 	}
+	rows.Close()
+	if p.RoutineID != nil {
+		done, err := routine.BuildupDone(ctx, q, uid, *p.RoutineID)
+		if err != nil {
+			return Preview{}, nil, false, err
+		}
+		if n, on := done[*p.RoutineID]; on {
+			b := progression.Buildup(n, p.DayCount)
+			p.Buildup = &b
+			for i := range slots {
+				slots[i] = capSets(slots[i], b)
+			}
+		}
+	}
 	return p, slots, true, nil
+}
+
+// capSets limits a slot's sets to the build-up round's cap (D79): auto and custom slots alike. The
+// rep range is kept, so a custom slot's progression carries on (R18 compares rep ranges only).
+func capSets(sl slot, b progression.BuildupStage) slot {
+	if sl.Rx != nil {
+		if n := b.Cap(sl.Rx.Sets); n != sl.Rx.Sets {
+			rx := *sl.Rx
+			rx.Sets = n
+			sl.Rx = &rx
+		}
+		return sl
+	}
+	sl.AutoSets = b.Cap(sl.autoN())
+	return sl
 }
 
 func (h *Handler) next(w http.ResponseWriter, r *http.Request) {

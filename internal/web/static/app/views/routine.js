@@ -3,7 +3,7 @@
 // and rest. Saving never touches logged workouts.
 import { api } from '../api.js';
 import { el, screen, showError, busy, toast, stepper, iconBtn, choose } from '../ui.js';
-import { dayName, count, autoTargets } from '../format.js';
+import { dayName, count, autoTargets, buildupLine } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
 import { thumbLink } from './sheets.js';
@@ -25,7 +25,21 @@ function slotFrom(it) {
 }
 
 function fromRoutine(r) {
-  return { name: r.name, days: r.days.map(d => ({ name: d.name, exercises: d.exercises.map(slotFrom) })) };
+  return { name: r.name, buildup: !!r.buildup, days: r.days.map(d => ({ name: d.name, exercises: d.exercises.map(slotFrom) })) };
+}
+
+// buildupCard turns the optional build-up on or off (D79). The stage shown is the saved one.
+function buildupCard(d) {
+  const saved = st.id !== 'new' && (st.routines.find(x => x.id === st.id) || {}).buildup;
+  const pick = on => () => { d.buildup = on; mark(); render(); };
+  return el('section', { class: 'card' },
+    el('div', { class: 'label' }, 'Build up gradually'),
+    el('div', { class: 'seg', role: 'group', 'aria-label': 'Build-up' },
+      el('button', { type: 'button', class: d.buildup ? '' : 'on', 'aria-pressed': String(!d.buildup), onclick: pick(false) }, 'Off'),
+      el('button', { type: 'button', class: d.buildup ? 'on' : '', 'aria-pressed': String(!!d.buildup), onclick: pick(true) }, 'On')),
+    el('p', { class: 'muted tiny' }, 'Rounds 1–2: 2 sets per exercise. Rounds 3–4: up to 3 sets. Then your full sets. ' +
+      `A round is ${count(d.days.length, 'logged workout')} (one per day); skipped days don't count.`),
+    d.buildup && saved ? el('p', { class: 'small' }, buildupLine(saved)) : null);
 }
 
 function presets() {
@@ -144,7 +158,7 @@ async function save(ev) {
     const d = st.draft;
     const problem = validate(d);
     if (problem) return toast(problem);
-    const body = { name: d.name.trim(), days: d.days.map(day => ({ name: day.name.trim(), exercises: day.exercises.map(s => ({
+    const body = { name: d.name.trim(), buildup: !!d.buildup, days: d.days.map(day => ({ name: day.name.trim(), exercises: day.exercises.map(s => ({
       exercise_id: s.exercise_id, sets: s.sets, reps_low: s.reps_low, reps_high: s.reps_high,
       auto_sets: s.sets == null ? s.auto_sets : null, rest_s: s.rest_s })) })) };
     try {
@@ -180,6 +194,7 @@ function render() {
       el('div', { class: 'label' }, st.id === 'new' ? 'New routine' : 'Edit routine')),
     name,
     st.id === 'new' ? presets() : null,
+    buildupCard(d),
     d.days.map(dayCard),
     el('button', { type: 'button', class: 'create-card', onclick: () => { d.days.push({ name: `Day ${d.days.length + 1}`, exercises: [] }); mark(); render(); } },
       el('span', { class: 'quick-ico' }, icon('plus', 22)), el('strong', {}, 'Add a day')),

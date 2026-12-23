@@ -183,7 +183,8 @@ Custom routines can leave a slot on **CalmFit auto** or give it their own prescr
   prescription, from **any routine**. A standard exercise has one id everywhere, so the same history
   gives the same next targets whichever routine it appears in.
 - **Custom slots** use their **own most recent session**: the latest session logged under the same
-  prescription, from any routine. Only without one do they use the exercise's **most recent session
+  prescription, from any routine. "The same prescription" means **the same rep range**, whatever
+  the set count (D79), so a build-up cap or a change from 3 to 4 sets carries the progression on. Only without one do they use the exercise's **most recent session
   of any kind** (D77). So Lat Pulldown on auto on Upper A and on 4 × 8–12 on Upper B keeps both
   progressions; before D77 the custom slot always read Upper A's auto session and restarted every
   time (`progression.NextCustom`):
@@ -193,7 +194,7 @@ Custom routines can leave a slot on **CalmFit auto** or give it their own prescr
 | None, exercise has a weight step | Ask the usual weight (R13's question). Round down to the step, at least the lightest option. Every set at that weight W, targets = low. |
 | None, bodyweight (no step) | 0 kg, targets = low |
 | Another prescription (or the engine's) | Every set at W = that session's **set 1** weight (R14: what was lifted, lightest first), targets = low. No increase carries over from another rep range. |
-| Same prescription, **every** prescribed set logged at ≥ high | **Each set's own weight** + one step, targets = low. Bodyweight: hold at high ("slow the reps down or add load"). |
+| Same prescription, **every** set that session prescribed logged at ≥ high | **Each set's own weight** + one step, targets = low. Bodyweight: hold at high ("slow the reps down or add load"). |
 | Same prescription, set 1 < low | **Each set holds its own weight**, targets = low |
 | Same prescription, otherwise | **Each set holds its own weight**, each set's target = its last reps + 1, kept inside low–high (double progression) |
 
@@ -220,3 +221,21 @@ also logs a weight, so a farmer's carry is weight + metres and a plank is second
   exercise rejects a duration or a distance, and a timed one rejects reps.
 - **Never compared with weight × reps:** records, the strength index, the weekly review, "vs last
   time" and volume read reps sets only. History, last time and the summary show the seconds or metres.
+
+## R20. Build-up (D79)
+A routine can turn on an optional **build-up** (off by default). It caps **every slot's sets**, auto
+and custom alike, by round:
+
+| Round | Sets per exercise |
+|---|---|
+| 1–2 | at most 2 |
+| 3–4 | at most 3 |
+| 5+ | the routine's full sets |
+
+A **round** is as many logged workouts **in that routine** as it has days, counted since build-up was
+turned on. Skipped days log nothing, so they don't count; a deleted workout no longer counts. Saving
+the routine with build-up on keeps its start; turning it off and on again starts over. The capped set
+count is what the workout prescribes, so the engine reads a capped session like any other count
+(R1, D77) and custom slots keep their progression (same rep range, R18). The app shows the stage, e.g.
+"Build-up: round 1 of 4 · up to 2 sets".
+

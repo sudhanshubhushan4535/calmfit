@@ -108,6 +108,13 @@ export function autoTargets(n, highRep = false) {
   return (AUTO_RANGES[n] || AUTO_RANGES[3]).map(c => tops[c]);
 }
 
+// buildupLine is a routine's build-up stage (D79) in words, or '' when build-up is off.
+export function buildupLine(b) {
+  if (!b) return '';
+  if (b.done) return 'Build-up done: full sets';
+  return `Build-up: round ${b.round} of ${b.rounds} · up to ${b.max_sets} sets`;
+}
+
 // plannedSets totals the planned sets of a workout or preview.
 export function plannedSets(exercises) {
   return exercises.reduce((a, ex) => a + (ex.planned_sets || 3), 0);

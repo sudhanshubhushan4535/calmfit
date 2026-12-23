@@ -172,13 +172,13 @@ func history(ctx context.Context, q querier, uid, exerciseID string, upTo *time.
 // lastSession returns the user's most recent completed session of an exercise from any routine
 // (history is shared by exercise id), with the prescription it was logged under. nil if none. If
 // upTo is set, only workouts completed at or before it count. If rx is set, only sessions logged
-// under exactly that prescription count (a custom slot's own state, R18/D77).
+// under its rep range count, whatever their set count (a custom slot's own state, R18/D77/D79).
 func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time, rx *progression.Prescription) (*loggedSession, error) {
 	var ls loggedSession
 	var sets, low, high *int
-	var rxSets, rxLow, rxHigh *int
+	var rxLow, rxHigh *int
 	if rx != nil {
-		rxSets, rxLow, rxHigh = &rx.Sets, &rx.RepsLow, &rx.RepsHigh
+		rxLow, rxHigh = &rx.RepsLow, &rx.RepsHigh
 	}
 	var weights, reps, secs, metres []int
 	err := q.QueryRow(ctx, `
@@ -192,13 +192,13 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 			  AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = $2)
 			  AND ($4::int IS NULL OR EXISTS (SELECT 1 FROM workout_exercises we
 			              WHERE we.workout_id = w.id AND we.exercise_id = $2
-			                AND we.sets = $4 AND we.reps_low = $5 AND we.reps_high = $6))
+			                AND we.reps_low = $4 AND we.reps_high = $5))
 			ORDER BY w.completed_at DESC, w.started_at DESC
 			LIMIT 1
 		) w
 		JOIN workout_exercises we ON we.workout_id = w.id AND we.exercise_id = $2
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
-		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo, rxSets, rxLow, rxHigh).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
+		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo, rxLow, rxHigh).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -272,7 +272,13 @@ func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Tim
 	}
 	var ls *progression.LastSession
 	if last != nil {
-		ls = &progression.LastSession{Done: last.Done, SameRx: last.Rx != nil && *last.Rx == *sl.Rx}
+		// Same rep range = same prescription (D79): a build-up cap or a set count change keeps the
+		// progression going.
+		same := last.Rx != nil && last.Rx.RepsLow == sl.Rx.RepsLow && last.Rx.RepsHigh == sl.Rx.RepsHigh
+		ls = &progression.LastSession{Done: last.Done, SameRx: same}
+		if last.Rx != nil {
+			ls.Sets = last.Rx.Sets
+		}
 	} else if cfg.WeightStepG > 0 {
 		return nil, nil // first time with weights: ask the usual weight (R13's question, R18)
 	}

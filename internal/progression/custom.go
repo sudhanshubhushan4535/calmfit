@@ -30,9 +30,11 @@ func (p Prescription) Validate() error {
 // LastSession is the most recent completed session of an exercise, from any routine (shared history).
 type LastSession struct {
 	Done []Set
-	// SameRx is true when that session used exactly this prescription, so its reps can be judged
-	// against this rep range. Otherwise it only supplies a starting weight.
+	// SameRx is true when that session used this rep range (any set count, D79), so its reps can be
+	// judged against it. Otherwise it only supplies a starting weight.
 	SameRx bool
+	// Sets is how many sets that session prescribed; 0 = as many as this prescription.
+	Sets int
 }
 
 // NextCustom returns the plan for a custom prescription (R18). stepG is the exercise's weight step;
@@ -111,7 +113,11 @@ func NextCustom(rx Prescription, stepG int, equipment string, last *LastSession,
 		rest = "Same weight as set 1"
 		summary = fmt.Sprintf("From your last session: %s kg, aim for %s reps", kg(weights[0]), rng)
 	default:
-		allTop := len(last.Done) >= rx.Sets
+		planned := rx.Sets // "every set" is every set that session prescribed (D79)
+		if last.Sets > 0 {
+			planned = last.Sets
+		}
+		allTop := len(last.Done) >= planned
 		for _, s := range last.Done {
 			if s.Reps < rx.RepsHigh {
 				allTop = false

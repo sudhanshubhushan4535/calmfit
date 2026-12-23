@@ -1265,3 +1265,16 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
 - **Why:** 3:00 on curls and calf raises made sessions long for no benefit. Saved routines and
   started workouts store their own rest per slot, so they don't change; the built-in Push/Pull/Legs
   reads the library default, so its rest changes after the re-seed (accepted).
+
+### D79. Optional build-up, counted in logged workouts; same rep range = same prescription
+- **Choice (user decision, Dec 2026):** a routine may turn on a build-up (`routines.buildup_started_at`,
+  NULL = off, the default). Rounds 1–2 cap every slot (auto and custom) at 2 sets, rounds 3–4 at 3,
+  round 5+ is full. A round is as many completed workouts in that routine as it has days, since
+  build-up was turned on; skipped days log nothing and don't count. The stage
+  (`progression.Buildup`) is on the routine and the next-workout preview, and the app shows
+  "Build-up: round 1 of 4". A custom slot's "same prescription" is now the same rep range, whatever
+  the set count, and "every set at the top" is judged against that session's own set count.
+- **Why:** calendar weeks punish missed weeks and reward none; counting logged workouts matches how
+  the rotation already works ("missed days never reset it"). Comparing the full prescription would
+  restart a custom slot's progression each time the cap changed (2 → 3 → 4 sets).
+

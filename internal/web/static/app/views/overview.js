@@ -2,7 +2,7 @@
 // the equipment needed, and each exercise's target with its how-to and history one tap away.
 import { api, track } from '../api.js';
 import { el, screen, iconBtn } from '../ui.js';
-import { dayName, estimateMinutes, plannedSets, setLabel } from '../format.js';
+import { dayName, estimateMinutes, plannedSets, setLabel, buildupLine } from '../format.js';
 import { icon } from '../icons.js';
 import { historySheet, howToSheet, thumbLink } from './sheets.js';
 
@@ -47,7 +47,8 @@ export default async function overview(app) {
         el('button', { type: 'button', class: 'icon-btn light', 'aria-label': 'Back', onclick: () => history.length > 1 ? history.back() : app.go('today') }, icon('back', 20)),
         el('span', { class: 'pill light' }, next.routine_name)),
       el('div', { class: 'hero-kicker' }, next.day_count > 1 ? `Day ${next.day_index + 1} of ${next.day_count}` : 'Workout'),
-      el('h1', { class: 'ov-title' }, dayName(next.day))),
+      el('h1', { class: 'ov-title' }, dayName(next.day)),
+      next.buildup ? el('div', { class: 'hero-kicker' }, buildupLine(next.buildup)) : null),
     el('div', { class: 'stat-tiles' },
       el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('clock', 14), 'Time'), el('div', { class: 'stat-num' }, `~${estimateMinutes(exs)}`, el('small', {}, 'min'))),
       el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('dumbbell', 14), 'Exercises'), el('div', { class: 'stat-num' }, String(exs.length))),

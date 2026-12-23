@@ -1,7 +1,7 @@
 // node --test (make test): the app's pure modules, without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count, autoTargets } from './static/app/format.js';
+import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count, autoTargets, buildupLine } from './static/app/format.js';
 import { parse } from './static/app/router.js';
 import { plateScore, scaleItem, totals, fitSize } from './static/app/photo.js';
 
@@ -371,4 +371,10 @@ test('auto rep targets for 2–6 sets match the engine (D77)', () => {
   assert.deepEqual(autoTargets(4), [12, 10, 8, 8]);
   assert.deepEqual(autoTargets(5), [12, 10, 10, 8, 8]);
   assert.deepEqual(autoTargets(6, true), [18, 18, 15, 15, 12, 12]);
+});
+
+test('build-up stage reads "round 1 of 4" (D79)', () => {
+  assert.equal(buildupLine(null), '');
+  assert.equal(buildupLine({ round: 1, rounds: 4, max_sets: 2, done: false }), 'Build-up: round 1 of 4 · up to 2 sets');
+  assert.equal(buildupLine({ round: 5, rounds: 4, max_sets: 0, done: true }), 'Build-up done: full sets');
 });
