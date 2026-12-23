@@ -1,7 +1,7 @@
 // node --test (make test): the app's pure modules, without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count } from './static/app/format.js';
+import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count, autoTargets } from './static/app/format.js';
 import { parse } from './static/app/router.js';
 import { plateScore, scaleItem, totals, fitSize } from './static/app/photo.js';
 
@@ -363,4 +363,12 @@ test('count says "1 exercise", not "1 exercises"', () => {
   assert.equal(count(1, 'exercise'), '1 exercise');
   assert.equal(count(0, 'exercise'), '0 exercises');
   assert.equal(count(4, 'set'), '4 sets');
+});
+
+test('auto rep targets for 2–6 sets match the engine (D77)', () => {
+  assert.deepEqual(autoTargets(2), [12, 10]);
+  assert.deepEqual(autoTargets(3), [12, 10, 8]);
+  assert.deepEqual(autoTargets(4), [12, 10, 8, 8]);
+  assert.deepEqual(autoTargets(5), [12, 10, 10, 8, 8]);
+  assert.deepEqual(autoTargets(6, true), [18, 18, 15, 15, 12, 12]);
 });

@@ -1232,3 +1232,23 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   weight as set 1", and set 3's 7 reps came from a 22.5 kg set. R3 (D58/D63) already said a set's
   next weight comes from what was lifted on that set; custom slots only got the ordering, not the
   weights.
+
+### D77. Auto slots give 2–6 sets; custom slots read their own last session
+- **Choice (user decision, Dec 2026; amends R1, R11, R12, R15, R18):** a CalmFit auto slot may give
+  2–6 sets (`routine_exercises.auto_sets`, copied to `workout_exercises.auto_sets`; NULL = 3, so
+  `sets IS NULL` still marks auto and every existing row keeps its meaning). The three R1 ranges are
+  spread over the sets: 2 = 12/10, 4 = 12/10/8/8, 5 = 12/10/10/8/8, 6 = 12/12/10/10/8/8 (high_rep
+  18/15/12 the same way); 3 sets are unchanged. Across sessions with different counts each set is
+  read from last time's set in the same rep range (the heaviest when there were more, the last again
+  when fewer; a missing range copies the set before). A custom slot builds on the latest session
+  logged under its own prescription, from any routine, and only falls back to the latest session of
+  any kind.
+- **Why:** the engine had `SetsPerExercise = 3` everywhere and "auto" was stored as "no sets", so
+  more sets meant leaving auto. The user runs Lat Pulldown at 4 sets on Upper A and 3 on Upper B;
+  pairing by rep range keeps the first three sets progressing exactly as a 3-set routine would, with
+  set 4 following set 3, so a count change is never a miss, a short session or a stall. Separately,
+  the custom slot of an exercise that is auto on another day always read the auto session ("another
+  prescription": every set at its set 1 weight, aim for the bottom) and never progressed.
+- **Rollback:** old code accepts only 3-set stored plans, so after a 2/4/5/6-set session is logged a
+  rollback by image alone breaks that exercise's next plan; roll forward instead.
+

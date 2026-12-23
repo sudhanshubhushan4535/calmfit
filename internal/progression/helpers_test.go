@@ -78,13 +78,14 @@ func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Sets) != SetsPerExercise {
-		t.Fatalf("plan has %d sets, want %d", len(p.Sets), SetsPerExercise)
+	n := len(p.Sets)
+	if n < MinAutoSets || n > MaxAutoSets {
+		t.Fatalf("plan has %d sets, want %d–%d", n, MinAutoSets, MaxAutoSets)
 	}
 	if p.Summary == "" {
 		t.Fatalf("plan has no summary: %+v", p)
 	}
-	top, bottom := r.ranges()
+	top, bottom := r.ranges(n)
 	for i, st := range p.Sets {
 		if st.Why == "" {
 			t.Fatalf("set %d has no why: %+v", i+1, p)
@@ -99,7 +100,13 @@ func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 	if len(hist) > 0 {
 		// R3: the logged sets are read lightest first. R14: never more than one step above what was
 		// lifted; lighter is allowed (R9 brings earlier sets down so the sets climb).
-		for k, done := range ascending(hist[len(hist)-1].Done) {
+		// With another set count last time, "the set" is the one in the same rep range (D77).
+		last := ordered(hist[len(hist)-1])
+		for k := range p.Sets {
+			done, ok := doneAt(last, counterpart(n, k, len(last.Plan.Sets)))
+			if !ok {
+				continue
+			}
 			if d := p.Sets[k].WeightG - done.WeightG; d > r.step {
 				t.Fatalf("set %d moved %d g from the %d g lifted on it; max one step %d (R14)", k+1, d, done.WeightG, r.step)
 			}

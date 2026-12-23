@@ -14,8 +14,8 @@ func AdjustInSession(cfg Config, plan Plan, done []Set) ([]Target, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(plan.Sets) != SetsPerExercise {
-		return nil, fmt.Errorf("%w: plan must have %d sets, got %d", ErrInvalidInput, SetsPerExercise, len(plan.Sets))
+	if len(plan.Sets) < MinAutoSets || len(plan.Sets) > MaxAutoSets {
+		return nil, fmt.Errorf("%w: plan must have %d–%d sets, got %d", ErrInvalidInput, MinAutoSets, MaxAutoSets, len(plan.Sets))
 	}
 	if len(done) > len(plan.Sets) {
 		return nil, fmt.Errorf("%w: %d sets done but only %d planned", ErrInvalidInput, len(done), len(plan.Sets))

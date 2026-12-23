@@ -41,10 +41,11 @@ func (h *Handler) swap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
-		_, rx, err := lockOpenExercise(ctx, tx, uid, id, oldID)
+		_, old, err := lockOpenExercise(ctx, tx, uid, id, oldID)
 		if err != nil {
 			return err
 		}
+		rx := old.Rx
 		var logged, present bool
 		var planned *string
 		var restS int
@@ -74,7 +75,9 @@ func (h *Handler) swap(w http.ResponseWriter, r *http.Request) {
 			r := swapRx
 			rx = &r
 		}
-		plan, err := planFor(ctx, tx, uid, slot{X: x, Rx: rx, RestS: restS}, nil)
+		// An auto slot swapped to another engine exercise keeps its set count (D77).
+		sl := slot{X: x, Rx: rx, AutoSets: old.AutoSets, RestS: restS}
+		plan, err := planFor(ctx, tx, uid, sl, nil)
 		if err != nil {
 			return err
 		}
@@ -89,8 +92,8 @@ func (h *Handler) swap(w http.ResponseWriter, r *http.Request) {
 			sets, low, high = &rx.Sets, &rx.RepsLow, &rx.RepsHigh
 		}
 		_, err = tx.Exec(ctx, `
-			UPDATE workout_exercises SET exercise_id = $3, planned_exercise_id = $4, plan = $5, sets = $6, reps_low = $7, reps_high = $8
-			WHERE workout_id = $1::uuid AND exercise_id = $2`, id, oldID, body.ExerciseID, planned, plan, sets, low, high)
+			UPDATE workout_exercises SET exercise_id = $3, planned_exercise_id = $4, plan = $5, sets = $6, reps_low = $7, reps_high = $8, auto_sets = $9
+			WHERE workout_id = $1::uuid AND exercise_id = $2`, id, oldID, body.ExerciseID, planned, plan, sets, low, high, sl.autoCol())
 		if err != nil {
 			return fmt.Errorf("swap: update: %w", err)
 		}

@@ -99,6 +99,8 @@ type Exercise struct {
 	NeedsUsualWeight bool
 	// Logged is how many sets are already logged; they are always sets 1..Logged.
 	Logged int
+	// Planned is how many sets the slot prescribes; 0 = the engine's default 3.
+	Planned int
 	// Remaining is the targets for sets Logged+1.. (after in-session adjustment).
 	Remaining []progression.Target
 }
@@ -166,7 +168,11 @@ func Resolve(p Parsed, workout []Exercise, hint string) (Result, error) {
 			return Result{}, fmt.Errorf("voice: exercise %s has %d sets but no plan", ex.ID, ex.Logged)
 		}
 	}
-	left := progression.SetsPerExercise - ex.Logged
+	planned := ex.Planned
+	if planned == 0 {
+		planned = progression.SetsPerExercise
+	}
+	left := planned - ex.Logged
 	if len(p.Sets) > left {
 		return Result{}, &Error{CodeTooManySets, fmt.Sprintf("%d sets heard but only %d left to log", len(p.Sets), left)}
 	}

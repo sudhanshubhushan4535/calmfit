@@ -52,7 +52,8 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 }
 
 // Slot is one exercise in a day. Sets/RepsLow/RepsHigh are all nil for "CalmFit auto" (the engine's
-// own 3-set prescription, R1); otherwise straight sets in a rep range (R18).
+// own prescription, R1, with AutoSets sets: 2–6, nil on input = 3, D77); otherwise straight sets in
+// a rep range (R18).
 type Slot struct {
 	ExerciseID  string `json:"exercise_id"`
 	Name        string `json:"name,omitempty"`
@@ -65,7 +66,8 @@ type Slot struct {
 	Sets        *int   `json:"sets"`
 	RepsLow     *int   `json:"reps_low"`
 	RepsHigh    *int   `json:"reps_high"`
-	RestS       *int   `json:"rest_s"` // nil on input = the exercise's default
+	AutoSets    *int   `json:"auto_sets"` // auto slots only; always set on output for them
+	RestS       *int   `json:"rest_s"`    // nil on input = the exercise's default
 }
 
 // Day is one workout day.
@@ -153,6 +155,10 @@ func validate(in *input, meta map[string]exerciseMeta) error {
 			switch {
 			case auto && !m.HasEngine:
 				return apiError{http.StatusBadRequest, fmt.Sprintf("%s: %s needs sets and reps", d.Name, s.ExerciseID)}
+			case auto && s.AutoSets != nil && (*s.AutoSets < progression.MinAutoSets || *s.AutoSets > progression.MaxAutoSets):
+				return apiError{http.StatusBadRequest, fmt.Sprintf("%s: CalmFit auto gives %d–%d sets", d.Name, progression.MinAutoSets, progression.MaxAutoSets)}
+			case !auto && s.AutoSets != nil:
+				return apiError{http.StatusBadRequest, fmt.Sprintf("%s: auto_sets goes only with CalmFit auto", d.Name)}
 			case !auto:
 				if s.Sets == nil || s.RepsLow == nil || s.RepsHigh == nil {
 					return apiError{http.StatusBadRequest, fmt.Sprintf("%s: give sets, reps_low and reps_high together", d.Name)}
@@ -216,10 +222,14 @@ func writeDays(ctx context.Context, tx pgx.Tx, id string, days []Day) error {
 			return fmt.Errorf("insert day: %w", err)
 		}
 		for j, s := range d.Exercises {
+			auto := s.AutoSets // NULL = the default 3 (D77)
+			if auto != nil && *auto == progression.SetsPerExercise {
+				auto = nil
+			}
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO routine_exercises (routine_id, day_position, position, exercise_id, sets, reps_low, reps_high, rest_s)
-				VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
-				id, i, j, s.ExerciseID, s.Sets, s.RepsLow, s.RepsHigh, *s.RestS); err != nil {
+				INSERT INTO routine_exercises (routine_id, day_position, position, exercise_id, sets, reps_low, reps_high, auto_sets, rest_s)
+				VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
+				id, i, j, s.ExerciseID, s.Sets, s.RepsLow, s.RepsHigh, auto, *s.RestS); err != nil {
 				return fmt.Errorf("insert slot: %w", err)
 			}
 		}
@@ -435,7 +445,8 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 			rows.Close()
 			return nil, err
 		}
-		s.HasEngine, s.RestS = true, &rest
+		three := progression.SetsPerExercise
+		s.HasEngine, s.RestS, s.AutoSets = true, &rest, &three
 		for i := range builtin.Days {
 			if builtin.Days[i].Name == day {
 				builtin.Days[i].Exercises = append(builtin.Days[i].Exercises, s)
@@ -451,7 +462,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 	rows, err = db.Query(ctx, `
 		SELECT r.id::text, r.name, r.last_completed_index, r.updated_at, d.position, d.name,
 		       e.id, e.name, coalesce(e.muscle_group, ''), coalesce(e.equipment, ''), e.rep_scheme IS NOT NULL,
-		       e.owner_id IS NOT NULL, re.sets, re.reps_low, re.reps_high, re.rest_s, coalesce(e.image_paths[1], ''), e.measure
+		       e.owner_id IS NOT NULL, re.sets, re.reps_low, re.reps_high, re.auto_sets, re.rest_s, coalesce(e.image_paths[1], ''), e.measure
 		FROM routines r
 		JOIN routine_days d ON d.routine_id = r.id
 		JOIN routine_exercises re ON re.routine_id = d.routine_id AND re.day_position = d.position
@@ -469,8 +480,12 @@ func Load(ctx context.Context, db *pgxpool.Pool, uid string) ([]Routine, error) 
 		var updated time.Time
 		var s Slot
 		if err := rows.Scan(&id, &name, &lastIdx, &updated, &dayPos, &dayName, &s.ExerciseID, &s.Name, &s.MuscleGroup,
-			&s.Equipment, &s.HasEngine, &s.Own, &s.Sets, &s.RepsLow, &s.RepsHigh, &s.RestS, &s.Image, &s.Measure); err != nil {
+			&s.Equipment, &s.HasEngine, &s.Own, &s.Sets, &s.RepsLow, &s.RepsHigh, &s.AutoSets, &s.RestS, &s.Image, &s.Measure); err != nil {
 			return nil, err
+		}
+		if s.Sets == nil && s.AutoSets == nil {
+			three := progression.SetsPerExercise
+			s.AutoSets = &three
 		}
 		if out[len(out)-1].ID != id {
 			out = append(out, Routine{ID: id, Name: name, UpdatedAt: updated, Active: active != nil && *active == id, Days: []Day{}})

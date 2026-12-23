@@ -69,9 +69,36 @@ func scanExercise(row pgx.Row, extra ...any) (exerciseInfo, error) {
 
 // slot is one exercise of a day with its prescription. Rx nil means the engine's own (CalmFit auto).
 type slot struct {
-	X     exerciseInfo
-	Rx    *progression.Prescription
-	RestS int
+	X  exerciseInfo
+	Rx *progression.Prescription
+	// AutoSets is an auto slot's set count, 2–6 (D77); 0 = the engine's default 3.
+	AutoSets int
+	RestS    int
+}
+
+// autoFrom reads a nullable auto_sets column (NULL = the default 3).
+func autoFrom(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
+}
+
+// autoCol is the auto_sets column value for a slot: NULL for the default 3 or a custom slot.
+func (sl slot) autoCol() *int {
+	if sl.Rx != nil || sl.AutoSets == 0 || sl.AutoSets == progression.SetsPerExercise {
+		return nil
+	}
+	n := sl.AutoSets
+	return &n
+}
+
+// autoN is an auto slot's set count.
+func (sl slot) autoN() int {
+	if sl.AutoSets == 0 {
+		return progression.SetsPerExercise
+	}
+	return sl.AutoSets
 }
 
 // rxFrom builds a prescription from nullable columns (NULL sets = the engine's).
@@ -83,11 +110,11 @@ func rxFrom(sets, low, high *int) *progression.Prescription {
 }
 
 // plannedSets is how many sets a slot prescribes.
-func plannedSets(rx *progression.Prescription) int {
-	if rx == nil {
-		return progression.SetsPerExercise
+func (sl slot) plannedSets() int {
+	if sl.Rx == nil {
+		return sl.autoN()
 	}
-	return rx.Sets
+	return sl.Rx.Sets
 }
 
 // history returns the user's last two completed sessions of an exercise, oldest first (R17).
@@ -144,10 +171,15 @@ func history(ctx context.Context, q querier, uid, exerciseID string, upTo *time.
 
 // lastSession returns the user's most recent completed session of an exercise from any routine
 // (history is shared by exercise id), with the prescription it was logged under. nil if none. If
-// upTo is set, only workouts completed at or before it count.
-func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time) (*loggedSession, error) {
+// upTo is set, only workouts completed at or before it count. If rx is set, only sessions logged
+// under exactly that prescription count (a custom slot's own state, R18/D77).
+func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time, rx *progression.Prescription) (*loggedSession, error) {
 	var ls loggedSession
 	var sets, low, high *int
+	var rxSets, rxLow, rxHigh *int
+	if rx != nil {
+		rxSets, rxLow, rxHigh = &rx.Sets, &rx.RepsLow, &rx.RepsHigh
+	}
 	var weights, reps, secs, metres []int
 	err := q.QueryRow(ctx, `
 		SELECT we.sets, we.reps_low, we.reps_high,
@@ -158,12 +190,15 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 			WHERE w.user_id = $1::uuid AND w.status = 'completed'
 			  AND ($3::timestamptz IS NULL OR w.completed_at <= $3)
 			  AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = $2)
+			  AND ($4::int IS NULL OR EXISTS (SELECT 1 FROM workout_exercises we
+			              WHERE we.workout_id = w.id AND we.exercise_id = $2
+			                AND we.sets = $4 AND we.reps_low = $5 AND we.reps_high = $6))
 			ORDER BY w.completed_at DESC, w.started_at DESC
 			LIMIT 1
 		) w
 		JOIN workout_exercises we ON we.workout_id = w.id AND we.exercise_id = $2
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
-		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
+		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo, rxSets, rxLow, rxHigh).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -189,7 +224,7 @@ type loggedSession struct {
 func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Time) (*progression.Plan, error) {
 	cfg := sl.X.Cfg
 	if sl.X.Timed() { // R19: last time's durations or distances, never the engine
-		last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo)
+		last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +232,7 @@ func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Tim
 		if last != nil {
 			prev = last.Done
 		}
-		p, err := progression.TimedPlan(plannedSets(sl.Rx), sl.X.Measure, prev)
+		p, err := progression.TimedPlan(sl.plannedSets(), sl.X.Measure, prev)
 		if err != nil {
 			return nil, fmt.Errorf("progression.TimedPlan(%s): %w", cfg.ExerciseID, err)
 		}
@@ -211,13 +246,19 @@ func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Tim
 		if len(hist) == 0 {
 			return nil, nil
 		}
-		p, err := progression.Next(cfg, hist, progression.ColdStart{})
+		p, err := progression.NextSets(cfg, sl.autoN(), hist, progression.ColdStart{})
 		if err != nil {
-			return nil, fmt.Errorf("progression.Next(%s): %w", cfg.ExerciseID, err)
+			return nil, fmt.Errorf("progression.NextSets(%s): %w", cfg.ExerciseID, err)
 		}
 		return &p, nil
 	}
-	last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo)
+	// A custom slot builds on its own last session (same prescription, from any routine), so an
+	// exercise on auto one day and custom another keeps both progressions (D77). Without one it
+	// starts from the latest session of any kind (R18).
+	last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo, sl.Rx)
+	if err == nil && last == nil {
+		last, err = lastSession(ctx, q, uid, cfg.ExerciseID, upTo, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +332,7 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT `+exerciseCols+`, we.plan, we.sets, we.reps_low, we.reps_high, we.rest_s, coalesce(pe.name, '')
+		SELECT `+exerciseCols+`, we.plan, we.sets, we.reps_low, we.reps_high, we.auto_sets, we.rest_s, coalesce(pe.name, '')
 		FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id
 		LEFT JOIN exercises pe ON pe.id = we.planned_exercise_id
 		WHERE we.workout_id = $1::uuid
@@ -303,14 +344,14 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 	byID := map[string]int{}
 	for rows.Next() {
 		var plan *progression.Plan
-		var sets, low, high, rest *int
+		var sets, low, high, auto, rest *int
 		var swappedFrom string
-		x, err := scanExercise(rows, &plan, &sets, &low, &high, &rest, &swappedFrom)
+		x, err := scanExercise(rows, &plan, &sets, &low, &high, &auto, &rest, &swappedFrom)
 		if err != nil {
 			rows.Close()
 			return Workout{}, nil, fmt.Errorf("scan workout exercise: %w", err)
 		}
-		sl := slot{X: x, Rx: rxFrom(sets, low, high), RestS: x.RestS}
+		sl := slot{X: x, Rx: rxFrom(sets, low, high), AutoSets: autoFrom(auto), RestS: x.RestS}
 		if rest != nil {
 			sl.RestS = *rest
 		}

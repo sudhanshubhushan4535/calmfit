@@ -3,7 +3,7 @@
 // and rest. Saving never touches logged workouts.
 import { api } from '../api.js';
 import { el, screen, showError, busy, toast, stepper, iconBtn, choose } from '../ui.js';
-import { dayName, count } from '../format.js';
+import { dayName, count, autoTargets } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
 import { thumbLink } from './sheets.js';
@@ -18,6 +18,7 @@ function slotFrom(it) {
   return {
     exercise_id: it.exercise_id || it.id, name: it.name, muscle_group: it.muscle_group, equipment: it.equipment,
     image: it.image || '', has_engine: !!it.has_engine, own: !!it.own, measure: it.measure || 'reps',
+    auto_sets: auto ? it.auto_sets ?? 3 : null,
     sets: auto ? null : it.sets ?? 3, reps_low: auto ? null : it.reps_low ?? (it.equipment ? 8 : 10),
     reps_high: auto ? null : it.reps_high ?? (it.equipment ? 12 : 15), rest_s: it.rest_s ?? it.default_rest_s ?? 180,
   };
@@ -51,10 +52,12 @@ function rxEditor(slot) {
   return el('div', { class: 'rx' },
     slot.has_engine ? el('div', { class: 'seg', role: 'group', 'aria-label': 'Progression' },
       el('button', { type: 'button', class: auto ? 'on' : '', 'aria-pressed': String(auto),
-        onclick: () => { Object.assign(slot, { sets: null, reps_low: null, reps_high: null }); mark(); render(); } }, 'CalmFit auto'),
+        onclick: () => { Object.assign(slot, { sets: null, reps_low: null, reps_high: null, auto_sets: slot.auto_sets ?? 3 }); mark(); render(); } }, 'CalmFit auto'),
       el('button', { type: 'button', class: auto ? '' : 'on', 'aria-pressed': String(!auto),
         onclick: () => { Object.assign(slot, { sets: slot.sets ?? 3, reps_low: slot.reps_low ?? 8, reps_high: slot.reps_high ?? 12 }); mark(); render(); } }, 'My sets × reps')) : null,
-    auto ? el('p', { class: 'muted tiny' }, '3 sets, 12/10/8 (or 18/15/12), weights chosen by the progression engine.')
+    auto ? el('div', { class: 'rx-grid' },
+        el('div', {}, el('div', { class: 'label' }, 'Sets'), stepper('sets', String(slot.auto_sets), d => set('auto_sets', Math.min(6, Math.max(2, slot.auto_sets + d))))),
+        el('p', { class: 'muted tiny rx-note' }, `${autoTargets(slot.auto_sets).join('/')} reps (or ${autoTargets(slot.auto_sets, true).join('/')}), weights chosen by the progression engine.`))
       : slot.measure !== 'reps' ? el('div', { class: 'rx-grid' },
         el('div', {}, el('div', { class: 'label' }, 'Sets'), stepper('sets', String(slot.sets), d => set('sets', Math.min(10, Math.max(1, slot.sets + d))))),
         el('p', { class: 'muted tiny rx-note' }, slot.measure === 'time'
@@ -74,7 +77,7 @@ function rxEditor(slot) {
 
 function rxSummary(slot) {
   const rest = `${Math.floor(slot.rest_s / 60)}:${String(slot.rest_s % 60).padStart(2, '0')} rest`;
-  if (slot.sets == null) return `Auto · 3 sets · ${rest}`;
+  if (slot.sets == null) return `Auto · ${count(slot.auto_sets, 'set')} · ${rest}`;
   if (slot.measure === 'time') return `${slot.sets} ${slot.sets === 1 ? 'hold' : 'holds'} · timed · ${rest}`;
   if (slot.measure === 'distance') return `${slot.sets} ${slot.sets === 1 ? 'carry' : 'carries'} · metres · ${rest}`;
   return `${slot.sets} × ${slot.reps_low === slot.reps_high ? slot.reps_low : `${slot.reps_low}–${slot.reps_high}`} · ${rest}`;
@@ -142,7 +145,8 @@ async function save(ev) {
     const problem = validate(d);
     if (problem) return toast(problem);
     const body = { name: d.name.trim(), days: d.days.map(day => ({ name: day.name.trim(), exercises: day.exercises.map(s => ({
-      exercise_id: s.exercise_id, sets: s.sets, reps_low: s.reps_low, reps_high: s.reps_high, rest_s: s.rest_s })) })) };
+      exercise_id: s.exercise_id, sets: s.sets, reps_low: s.reps_low, reps_high: s.reps_high,
+      auto_sets: s.sets == null ? s.auto_sets : null, rest_s: s.rest_s })) })) };
     try {
       const r = st.id === 'new' ? await api('POST', '/routines', body) : await api('PUT', '/routines/' + st.id, body);
       st.dirty = false;

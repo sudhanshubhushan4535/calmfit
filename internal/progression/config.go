@@ -44,7 +44,9 @@ const (
 
 // Limits (R1, R4, R15).
 const (
-	SetsPerExercise = 3
+	SetsPerExercise = 3 // the default auto prescription (R1)
+	MinAutoSets     = 2 // an auto slot may give 2–6 sets (D77)
+	MaxAutoSets     = 6
 	MinReps         = 1
 	MaxReps         = 50
 	WarmupReps      = 2
@@ -106,6 +108,73 @@ func Targets(s RepScheme, repStep int, shifted bool) ([]int, error) {
 	return []int{top, top - repStep, top - 2*repStep}, nil
 }
 
+// setRanges maps each set of an n-set auto prescription to one of the three rep ranges (R1):
+// 0 = set 1's (10–12), 1 = set 2's (8–10), 2 = set 3's (6–8). Every set stays inside those ranges.
+var setRanges = map[int][]int{
+	2: {0, 1},
+	3: {0, 1, 2},
+	4: {0, 1, 2, 2},
+	5: {0, 1, 1, 2, 2},
+	6: {0, 0, 1, 1, 2, 2},
+}
+
+func rangesOf(n int) ([]int, error) {
+	cls, ok := setRanges[n]
+	if !ok {
+		return nil, fmt.Errorf("%w: auto sets must be %d–%d, got %d", ErrInvalidInput, MinAutoSets, MaxAutoSets, n)
+	}
+	return cls, nil
+}
+
+// TargetsFor returns the per-set rep targets of an n-set auto prescription (R1): the three targets of
+// Targets spread over n sets, so 4 sets are 12/10/8/8 (or 10/8/6/6 when shifted).
+func TargetsFor(s RepScheme, repStep int, shifted bool, n int) ([]int, error) {
+	t, err := Targets(s, repStep, shifted)
+	if err != nil {
+		return nil, err
+	}
+	cls, err := rangesOf(n)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]int, n)
+	for i, c := range cls {
+		out[i] = t[c]
+	}
+	return out, nil
+}
+
+// counterpart returns the set of an m-set layout in the same rep range as set k of an n-set layout
+// (D77), or -1 if the m-set layout has no set in that range. When the m-set layout has more sets in
+// the range, the heaviest ones are used (sets are read lightest first, R3), so a lower set count
+// never follows a lighter set; when it has fewer, its last set in the range is repeated.
+func counterpart(n, k, m int) int {
+	a, b := setRanges[n], setRanges[m]
+	c := a[k]
+	occ, na := 0, 0 // k's position among n's sets in range c, and how many there are
+	for i, x := range a {
+		if x == c {
+			if i < k {
+				occ++
+			}
+			na++
+		}
+	}
+	var in []int // m's sets in range c
+	for i, x := range b {
+		if x == c {
+			in = append(in, i)
+		}
+	}
+	if len(in) == 0 {
+		return -1
+	}
+	if na <= len(in) {
+		return in[occ+len(in)-na]
+	}
+	return in[min(occ, len(in)-1)]
+}
+
 // rules is a validated Config with its derived numbers.
 type rules struct {
 	cfg      Config
@@ -139,8 +208,8 @@ func (c Config) rules() (rules, error) {
 	return rules{cfg: c, top: top, repStep: c.RepStep, step: step, lightest: lightestFor(c.Equipment, step)}, nil
 }
 
-// targets is Targets for an already-validated config.
-func (r rules) targets(shifted bool) []int {
-	t, _ := Targets(r.cfg.Scheme, r.repStep, shifted)
+// targets is TargetsFor for an already-validated config and set count.
+func (r rules) targets(shifted bool, n int) []int {
+	t, _ := TargetsFor(r.cfg.Scheme, r.repStep, shifted, n)
 	return t
 }

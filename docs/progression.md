@@ -2,7 +2,7 @@
 
 This file is the **single source of truth** for how CalmFit picks weights and reps. The engine in
 `internal/progression` implements exactly these rules. Its tests are named after the rule IDs
-below (R1–R17), and every worked example here is also a test case. If you change a rule, change
+below (R1–R19, D77), and every worked example here is also a test case. If you change a rule, change
 this file, the code and the tests together.
 
 The engine is a deterministic, pure function. It does no I/O, reads no clock (dates are passed
@@ -12,13 +12,32 @@ session's targets.
 ---
 
 ## R1. Sets and rep ranges
-Every exercise has **3 working sets**. Each set has its own **rep range**: the top is the scheme's
-target and the bottom is the top − rep_step.
+An auto slot has **3 working sets** by default, or **2–6** if the routine says so (D77). Each set has
+its own **rep range**: the top is the scheme's target and the bottom is the top − rep_step.
 
 | Scheme | rep_step | Set 1 | Set 2 | Set 3 |
 |---|---|---|---|---|
 | `standard` | 2 | 10–12 | 8–10 | 6–8 |
 | `high_rep` | 3 | 15–18 | 12–15 | 9–12 |
+
+Other set counts spread the same three ranges over the sets, so every set stays inside them (rep tops
+shown; lowered targets such as 10/8/6 extend the same way, 4 sets = 10/8/6/6):
+
+| Sets | `standard` | `high_rep` |
+|---|---|---|
+| 2 | 12 / 10 | 18 / 15 |
+| 3 | 12 / 10 / 8 | 18 / 15 / 12 |
+| 4 | 12 / 10 / 8 / 8 | 18 / 15 / 12 / 12 |
+| 5 | 12 / 10 / 10 / 8 / 8 | 18 / 15 / 15 / 12 / 12 |
+| 6 | 12 / 12 / 10 / 10 / 8 / 8 | 18 / 18 / 15 / 15 / 12 / 12 |
+
+**Another set count last time (D77).** History is shared by exercise, so the last session may have
+had a different count (4 sets on Upper A, 3 on Upper B). Each set is read from last time's set **in
+the same rep range**: with more sets in that range last time, the heaviest ones (sets are read
+lightest first, R3); with fewer, the last one again. A set whose range wasn't in last time's layout
+(3 sets after 2) copies the next target of the set before it, kept inside its range. A change in set
+count is never a missed set, a short session or a stall, and never lowers a weight by itself.
+Example: 4 sets 60×11 · 60×9 · 60×7 · 62.5×7, then 3 sets → 60×12 · 60×10 · 62.5×8.
 
 `rep_step` comes from the exercise config and must match its scheme; a mismatch is a config error.
 `progression.Targets` holds the tops; `ranges()` derives the bottoms. Every target the engine gives
@@ -96,13 +115,14 @@ set 1 = 27.5 × 9 → set 2 becomes 27.5.
 A session **progressed** compared with the previous one on that exercise if some set is heavier
 than the same set last time and none is lighter, or the weights are the same and the total reps
 are higher. Mixed heavier/lighter sets are decided by total reps. Only sets logged in **both**
-sessions are compared (D63), so a short session isn't "fewer reps".
+sessions are compared (D63), so a short session isn't "fewer reps". With different set counts, "the
+same set" is the set in the same rep range (R1, D77), taken over the session with fewer sets.
 
 ## R12. Stall
 Three sessions in a row without progress (needs 4 sessions of history): `stalled = true`, and every
 set goes **one step lighter** (not below the lightest option) aiming for the top of its range, to
 build back up. The counter resets after any session that progressed. A **short session** (fewer
-sets than prescribed) leaves the counter as it was: it neither counts as a stall nor resets it (D63).
+sets than that session prescribed) leaves the counter as it was: it neither counts as a stall nor resets it (D63).
 
 ## R13. Cold start (no history)
 The user gives their **usual weight**. It is rounded down to the step and raised to the lightest
@@ -119,7 +139,9 @@ aiming for the top of each range (12/10/8); from the next session R3–R9 apply 
 These are rejected with an `ErrInvalidInput` error:
 - weight ≤ 0;
 - reps < 1 or > 50;
-- 0 or more than 3 logged sets in a session (1–3 is fine; set 1 is required; a missing set uses R8);
+- a stored plan with other than 2–6 sets, or 0 or more logged sets than it prescribed (set 1 is
+  required; a missing set uses R8);
+- an auto set count other than 2–6;
 - sessions out of date order (the same date is allowed);
 - a session without its prescribed plan;
 - a cold start with no usual weight and no "don't know".
@@ -160,7 +182,11 @@ Custom routines can leave a slot on **CalmFit auto** or give it their own prescr
 - **Auto slots use R1–R17 unchanged.** The engine only reads sessions logged under its own
   prescription, from **any routine**. A standard exercise has one id everywhere, so the same history
   gives the same next targets whichever routine it appears in.
-- **Custom slots** use the exercise's **most recent session from any routine** (`progression.NextCustom`):
+- **Custom slots** use their **own most recent session**: the latest session logged under the same
+  prescription, from any routine. Only without one do they use the exercise's **most recent session
+  of any kind** (D77). So Lat Pulldown on auto on Upper A and on 4 × 8–12 on Upper B keeps both
+  progressions; before D77 the custom slot always read Upper A's auto session and restarted every
+  time (`progression.NextCustom`):
 
 | Last session | Next session |
 |---|---|

@@ -182,14 +182,14 @@ func newExercise(sl slot, plan *progression.Plan) (Exercise, error) {
 	ex := Exercise{
 		ID: x.Cfg.ExerciseID, Name: x.Name, TargetMuscle: x.TargetMuscle, MovementType: x.MovementType,
 		Equipment: x.Cfg.Equipment, RepScheme: string(x.Cfg.Scheme), WeightStepG: x.Cfg.WeightStepG,
-		MuscleGroup: x.MuscleGroup, Measure: string(x.Measure), Image: x.Image, Prescription: sl.Rx, PlannedSets: plannedSets(sl.Rx), RestS: sl.RestS, Own: x.Own,
+		MuscleGroup: x.MuscleGroup, Measure: string(x.Measure), Image: x.Image, Prescription: sl.Rx, PlannedSets: sl.plannedSets(), RestS: sl.RestS, Own: x.Own,
 		NeedsUsualWeight: plan == nil, Plan: plan, Sets: []LoggedSet{}, Remaining: []progression.Target{},
 	}
 	switch {
 	case x.Timed(): // R19: the plan's durations or distances are the targets
 		ex.Mode, ex.RepTargets = "timed", []int{}
 	case sl.Rx == nil:
-		targets, err := progression.Targets(x.Cfg.Scheme, x.Cfg.RepStep, false)
+		targets, err := progression.TargetsFor(x.Cfg.Scheme, x.Cfg.RepStep, false, sl.autoN())
 		if err != nil {
 			return Exercise{}, fmt.Errorf("rep targets for %s: %w", x.Cfg.ExerciseID, err)
 		}
@@ -234,7 +234,7 @@ func nextDay(ctx context.Context, q querier, uid string, lock bool) (p Preview, 
 		p.DayIndex = program.NextDayIndex(last, len(days))
 		p.Day, p.DayCount = days[p.DayIndex], len(days)
 		rows, err = q.Query(ctx, `
-			SELECT `+exerciseCols+`, NULL::int, NULL::int, NULL::int, NULL::int
+			SELECT `+exerciseCols+`, NULL::int, NULL::int, NULL::int, NULL::int, NULL::int
 			FROM template_exercises te JOIN exercises e ON e.id = te.exercise_id
 			WHERE te.template_id = $1 AND te.day = $2
 			ORDER BY te.position`, p.TemplateID, p.Day)
@@ -251,7 +251,7 @@ func nextDay(ctx context.Context, q querier, uid string, lock bool) (p Preview, 
 		p.DayIndex = program.NextDayIndex(last, len(days))
 		p.Day, p.DayCount = days[p.DayIndex], len(days)
 		rows, err = q.Query(ctx, `
-			SELECT `+exerciseCols+`, re.sets, re.reps_low, re.reps_high, re.rest_s
+			SELECT `+exerciseCols+`, re.sets, re.reps_low, re.reps_high, re.auto_sets, re.rest_s
 			FROM routine_exercises re JOIN exercises e ON e.id = re.exercise_id
 			WHERE re.routine_id = $1::uuid AND re.day_position = $2
 			ORDER BY re.position`, *p.RoutineID, p.DayIndex)
@@ -261,12 +261,12 @@ func nextDay(ctx context.Context, q querier, uid string, lock bool) (p Preview, 
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var sets, low, high, rest *int
-		x, err := scanExercise(rows, &sets, &low, &high, &rest)
+		var sets, low, high, auto, rest *int
+		x, err := scanExercise(rows, &sets, &low, &high, &auto, &rest)
 		if err != nil {
 			return Preview{}, nil, false, fmt.Errorf("scan slot: %w", err)
 		}
-		sl := slot{X: x, Rx: rxFrom(sets, low, high), RestS: x.RestS}
+		sl := slot{X: x, Rx: rxFrom(sets, low, high), AutoSets: autoFrom(auto), RestS: x.RestS}
 		if rest != nil {
 			sl.RestS = *rest
 		}
@@ -370,9 +370,9 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 				sets, low, high = &sl.Rx.Sets, &sl.Rx.RepsLow, &sl.Rx.RepsHigh
 			}
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO workout_exercises (workout_id, exercise_id, position, plan, sets, reps_low, reps_high, rest_s)
-				VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
-				id, sl.X.Cfg.ExerciseID, pos, plan, sets, low, high, sl.RestS); err != nil {
+				INSERT INTO workout_exercises (workout_id, exercise_id, position, plan, sets, reps_low, reps_high, auto_sets, rest_s)
+				VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)`,
+				id, sl.X.Cfg.ExerciseID, pos, plan, sets, low, high, sl.autoCol(), sl.RestS); err != nil {
 				return fmt.Errorf("insert workout exercise %s: %w", sl.X.Cfg.ExerciseID, err)
 			}
 		}
@@ -429,27 +429,28 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 // lockOpenExercise locks the user's workout, checks it is still open and contains the exercise,
-// and returns the exercise's stored plan (nil before a cold-start answer) and prescription (nil = engine).
-func lockOpenExercise(ctx context.Context, tx pgx.Tx, uid, id, exerciseID string) (*progression.Plan, *progression.Prescription, error) {
+// and returns the exercise's stored plan (nil before a cold-start answer) and its slot's prescription
+// (Rx nil = engine, with AutoSets sets).
+func lockOpenExercise(ctx context.Context, tx pgx.Tx, uid, id, exerciseID string) (*progression.Plan, slot, error) {
 	lw, err := lockWorkout(ctx, tx, uid, id)
 	if err != nil {
-		return nil, nil, err
+		return nil, slot{}, err
 	}
 	if lw.Status != statusInProgress {
-		return nil, nil, apiError{http.StatusConflict, errWorkoutCompleted}
+		return nil, slot{}, apiError{http.StatusConflict, errWorkoutCompleted}
 	}
 	var plan *progression.Plan
-	var sets, low, high *int
+	var sets, low, high, auto *int
 	err = tx.QueryRow(ctx, `
-		SELECT plan, sets, reps_low, reps_high FROM workout_exercises WHERE workout_id = $1::uuid AND exercise_id = $2`,
-		id, exerciseID).Scan(&plan, &sets, &low, &high)
+		SELECT plan, sets, reps_low, reps_high, auto_sets FROM workout_exercises WHERE workout_id = $1::uuid AND exercise_id = $2`,
+		id, exerciseID).Scan(&plan, &sets, &low, &high, &auto)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil, apiError{http.StatusNotFound, errExerciseNotFound}
+		return nil, slot{}, apiError{http.StatusNotFound, errExerciseNotFound}
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("load workout exercise: %w", err)
+		return nil, slot{}, fmt.Errorf("load workout exercise: %w", err)
 	}
-	return plan, rxFrom(sets, low, high), nil
+	return plan, slot{Rx: rxFrom(sets, low, high), AutoSets: autoFrom(auto)}, nil
 }
 
 // writeExercise responds with one exercise's current view (sets and remaining targets).
@@ -492,10 +493,11 @@ func (h *Handler) coldStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
-		_, rx, err := lockOpenExercise(ctx, tx, uid, id, exerciseID)
+		_, sl, err := lockOpenExercise(ctx, tx, uid, id, exerciseID)
 		if err != nil {
 			return err
 		}
+		rx := sl.Rx
 		var logged bool
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM workout_sets WHERE workout_id = $1::uuid AND exercise_id = $2)`,
@@ -511,7 +513,7 @@ func (h *Handler) coldStart(w http.ResponseWriter, r *http.Request) {
 		}
 		var plan progression.Plan
 		if rx != nil { // custom prescription: only when the exercise has never been done (R18)
-			last, err := lastSession(ctx, tx, uid, exerciseID, nil)
+			last, err := lastSession(ctx, tx, uid, exerciseID, nil, nil)
 			if err != nil {
 				return err
 			}
@@ -536,7 +538,7 @@ func (h *Handler) coldStart(w http.ResponseWriter, r *http.Request) {
 		if len(hist) > 0 {
 			return apiError{http.StatusConflict, errHasHistory}
 		}
-		plan, err = progression.Next(x.Cfg, nil, cold)
+		plan, err = progression.NextSets(x.Cfg, sl.autoN(), nil, cold)
 		if errors.Is(err, progression.ErrInvalidInput) {
 			return apiError{http.StatusBadRequest, err.Error()}
 		}
@@ -635,10 +637,11 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
-		plan, rx, err := lockOpenExercise(ctx, tx, uid, id, body.ExerciseID)
+		plan, sl, err := lockOpenExercise(ctx, tx, uid, id, body.ExerciseID)
 		if err != nil {
 			return err
 		}
+		rx := sl.Rx
 		if plan == nil {
 			return apiError{http.StatusConflict, errNeedsUsualWeight}
 		}
@@ -649,7 +652,7 @@ func (h *Handler) logSet(w http.ResponseWriter, r *http.Request) {
 		if msg := measureError(measure, body.Reps, body.DurationS, body.DistanceM); msg != "" {
 			return apiError{http.StatusBadRequest, msg}
 		}
-		if n := plannedSets(rx); body.SetNumber > n {
+		if n := sl.plannedSets(); body.SetNumber > n {
 			return apiError{http.StatusBadRequest, fmt.Sprintf("set_number must be 1–%d", n)}
 		}
 		if rx == nil && measure == progression.MeasureReps && body.WeightG == 0 { // the engine needs a real weight (R15); 0 kg is bodyweight

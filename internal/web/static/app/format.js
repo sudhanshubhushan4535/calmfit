@@ -100,6 +100,14 @@ export function count(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
+// autoTargets is CalmFit auto's rep targets for n sets (D77, progression.TargetsFor): the three
+// ranges spread over 2–6 sets, so 4 sets are 12/10/8/8.
+const AUTO_RANGES = { 2: [0, 1], 3: [0, 1, 2], 4: [0, 1, 2, 2], 5: [0, 1, 1, 2, 2], 6: [0, 0, 1, 1, 2, 2] };
+export function autoTargets(n, highRep = false) {
+  const tops = highRep ? [18, 15, 12] : [12, 10, 8];
+  return (AUTO_RANGES[n] || AUTO_RANGES[3]).map(c => tops[c]);
+}
+
 // plannedSets totals the planned sets of a workout or preview.
 export function plannedSets(exercises) {
   return exercises.reduce((a, ex) => a + (ex.planned_sets || 3), 0);

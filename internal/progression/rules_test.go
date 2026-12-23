@@ -33,7 +33,7 @@ func TestR1_TargetsAndRanges(t *testing.T) {
 		wantTop, wantBot []int
 	}{{squat, []int{12, 10, 8}, []int{10, 8, 6}}, {calf, []int{18, 15, 12}, []int{15, 12, 9}}} {
 		r, _ := c.cfg.rules()
-		top, bot := r.ranges()
+		top, bot := r.ranges(SetsPerExercise)
 		if !slices.Equal(top, c.wantTop) || !slices.Equal(bot, c.wantBot) {
 			t.Errorf("%s ranges = %v/%v, want %v/%v", c.cfg.ExerciseID, top, bot, c.wantTop, c.wantBot)
 		}
@@ -222,7 +222,9 @@ func TestR10_InSession(t *testing.T) {
 
 // R11: progress means heavier sets (none lighter), or the same weights with more total reps.
 func TestR11_Progress(t *testing.T) {
-	ss := func(sets ...Set) Session { return Session{Done: sets} }
+	ss := func(sets ...Set) Session {
+		return Session{Plan: Plan{Sets: make([]Target, SetsPerExercise)}, Done: sets}
+	}
 	tests := []struct {
 		name      string
 		cur, prev Session

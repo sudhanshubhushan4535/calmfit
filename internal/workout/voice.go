@@ -104,7 +104,7 @@ func (h *Handler) voiceParse(w http.ResponseWriter, r *http.Request) {
 		var view []voice.Exercise
 		for _, ex := range wo.Exercises {
 			view = append(view, voice.Exercise{ID: ex.ID, NeedsUsualWeight: ex.NeedsUsualWeight,
-				Logged: len(ex.Sets), Remaining: ex.Remaining})
+				Logged: len(ex.Sets), Planned: ex.PlannedSets, Remaining: ex.Remaining})
 		}
 		var res voice.Result
 		if res, err = voice.Resolve(parsed, view, body.ExerciseID); err == nil {
