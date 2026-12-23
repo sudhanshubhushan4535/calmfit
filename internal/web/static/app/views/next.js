@@ -16,7 +16,7 @@ function row(ex, day) {
     return el('li', { class: 'nt-row' }, el('div', { class: 'nt-head' }, el('span', { class: 'nt-name' }, ex.name)),
       el('p', { class: 'muted small' }, `Skipped today. It's back on your next ${day} day.`));
   }
-  const chip = trendChip(ex.vs_last);
+  const chip = trendChip(ex.vs_last, ex.this_session && ex.this_session.plan);
   const done = ex.this_session && ex.this_session.done;
   const timed = done && done.some(isTimed); // holds and carries: what you did, not a strength trend (R19)
   return el('li', { class: 'nt-row' },

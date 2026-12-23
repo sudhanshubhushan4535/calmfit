@@ -2,7 +2,7 @@
 
 This file is the **single source of truth** for how CalmFit picks weights and reps. The engine in
 `internal/progression` implements exactly these rules. Its tests are named after the rule IDs
-below (R1–R19, D77), and every worked example here is also a test case. If you change a rule, change
+below (R1–R22, D77), and every worked example here is also a test case. If you change a rule, change
 this file, the code and the tests together.
 
 The engine is a deterministic, pure function. It does no I/O, reads no clock (dates are passed
@@ -41,7 +41,7 @@ Example: 4 sets 60×11 · 60×9 · 60×7 · 62.5×7, then 3 sets → 60×12 · 6
 
 `rep_step` comes from the exercise config and must match its scheme; a mismatch is a config error.
 `progression.Targets` holds the tops; `ranges()` derives the bottoms. Every target the engine gives
-is inside its set's range.
+is inside its set's range (or R22's wider one, when the next weight is a big jump).
 
 ## R2. Weight step
 Each exercise stores its step as `weight_step_g` (integer grams). The engine uses that value and
@@ -81,6 +81,8 @@ Examples: barbell squat 60 kg → 30 kg × 2, 45 kg × 2. Dumbbell press 5 kg �
 A set that reached the **top** of its range (or more) goes up **one step** next session, aiming for
 the **bottom** of its range. Example: set 1 at 60 kg × 12 → 62.5 kg × 10.
 
+A set whose next weight is a **big jump** waits for more reps first (R22).
+
 ## R6. Inside the range: one more rep
 A set inside its range keeps its weight and aims for **one more rep** (never above the top).
 Example: 60 × 10 · 60 × 8 · 60 × 6 → 60 × 11 · 60 × 9 · 60 × 7.
@@ -106,7 +108,10 @@ Example: 60×11 · 60×10 · 60×7 → set 2 earned +2.5 kg but set 3 holds at 6
 ## R10. In-session adjustment (all exercises)
 While the workout is open, after each logged set:
 - if the set **missed its target reps**, later sets are **not heavier** than the weight just lifted;
-- otherwise later sets are at most **one step above** the weight just lifted.
+- otherwise, if the set was **lighter than planned**, later sets are at most **one step above** the
+  weight just lifted;
+- a set done **as planned** changes nothing: sets the lifter really did more than one step apart
+  (65 / 75 / 80) stay apart (D84). R14 still bounds each set by what was lifted on that set.
 
 Reps targets don't change. Example (planned 27.5 / 30 / 32.5): set 1 = 25 × 12 → set 2 becomes 27.5;
 set 1 = 27.5 × 9 → set 2 becomes 27.5.
@@ -121,7 +126,8 @@ same set" is the set in the same rep range (R1, D77), taken over the session wit
 ## R12. Stall
 Three sessions in a row without progress (needs 4 sessions of history): `stalled = true`, and every
 set goes **one step lighter** (not below the lightest option) aiming for the top of its range, to
-build back up. The counter resets after any session that progressed. A **short session** (fewer
+build back up. A light lift whose next step is a big jump keeps its weight and
+eases off by reps instead (R22). The counter resets after any session that progressed. A **short session** (fewer
 sets than that session prescribed) leaves the counter as it was: it neither counts as a stall nor resets it (D63).
 
 ## R13. Cold start (no history)
@@ -132,7 +138,7 @@ aiming for the top of each range (12/10/8); from the next session R3–R9 apply 
 ## R14. Safety
 - Each set's next weight is at most **one step above** the weight actually lifted on that set
   (sets read lightest first, R3). Lighter is always allowed (R7, R9, R12).
-- Within a session, sets rise by at most one step (R10).
+- Within a session, after a set lighter than planned the next rises by at most one step (R10).
 - **Logged weights are the truth.**
 
 ## R15. Input validation
@@ -164,7 +170,7 @@ Examples:
   "Not heavier: set 1 missed its reps" (in-session)
 
 ## R17. Determinism and state
-- The engine never calls `time.Now()`.
+- The engine never calls `time.Now()`. R21 is given the number of days off.
 - Each logged session stores the plan it was given: phase, targets, failure streak and
   no-progress count. The engine reads only the **last two sessions**, so changing a rule later
   never reinterprets old sessions.
@@ -239,3 +245,48 @@ count is what the workout prescribes, so the engine reads a capped session like 
 (R1, D77) and custom slots keep their progression (same rep range, R18). The app shows the stage, e.g.
 "Build-up: round 1 of 4 · up to 2 sets".
 
+## R21. Comeback after time off (D81)
+Counted **per exercise**, in whole days since it was last done in any routine:
+
+| Days since the exercise | Next session |
+|---|---|
+| under 14 | the normal plan |
+| 14–27 | the same weights and reps as last time, no increase |
+| 28–55 | about **10%** lighter, aiming for the top of each range |
+| 56 or more | about **20%** lighter, top of each range, and **one set fewer** (auto keeps at least 2) |
+
+- Lighter weights round to the nearest step (ties down), never below the lightest option. If that is
+  the same weight as last time (10% of a 10 kg dumbbell), the reps aim for the bottom of the range instead.
+- It applies to auto (R1–R17) and custom slots (R18), not to timed exercises (R19) or a user's own.
+- The plan stores `comeback` (days, percent, whether a set was taken off). A comeback session is neither
+  a stall nor progress (R12): the counter starts again at 0. The next session builds up from what was lifted.
+- The user can turn it off for one workout ("Use my old weights").
+
+Example (squat, last done 65×12 · 75×9 · 80×6): 13 days → 67.5×10 · 75×10 · 80×7; 14 days →
+65×12 · 75×9 · 80×6; 28 days → 57.5×12 · 67.5×10 · 72.5×8; 56 days → 52.5×12 · 60×10.
+
+The cut-offs are a cautious product choice, not a published standard. A review of trained athletes
+(McMaster et al., Sports Med 2013) found strength held for up to about 3 weeks without training and falling
+faster after that; other apps ease off from about 10 days.
+
+## R22. Earn a big jump (D82)
+One step is 4% of a 60 kg squat but 25% of a 10 kg lateral raise. A set only goes up when it has the
+reps that make the next weight manageable:
+
+- **Reps to earn** = the reps at this weight that match the **bottom of the range at the next weight** by the
+  Epley estimate: smallest r with `w × (30 + r) ≥ (w + step) × (30 + bottom)`. If that is no more than the
+  top of the range, nothing changes (R5). Otherwise the range's top becomes r, at most **8 past** the usual top.
+- Such a set's range also starts **one rep_step lower** (never below 6), and a raise lands there. So the
+  first sessions at the new weight are inside the range, not a failure (R7).
+- **Stall (R12):** a set like this keeps its weight and aims for rep_step fewer reps than last time.
+- Each target carries `earn_reps` and `next_g`, so the app can show what the next weight is waiting for.
+- Custom slots (R18) keep the user's own rep range and don't use this rule.
+
+| Weight and step | Set 1 | Set 2 | Set 3 |
+|---|---|---|---|
+| squat 60 kg, 2.5 kg | 10–12 | 8–10 | 6–8 |
+| dumbbell press 25 kg, 2.5 kg | 8–14 | 6–12 | 6–10 |
+| lateral raise 12.5 kg, 2.5 kg | 8–18 | 6–16 | 6–14 |
+| lateral raise 10 kg, 2.5 kg | 8–20 | 6–18 | 6–15 |
+
+Example (lateral raise 12.5 kg): 12 · 11 · 9 → 12.5 × 13/12/10; 18 · 16 · 14 → 15 × 8/6/6.

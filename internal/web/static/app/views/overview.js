@@ -2,7 +2,7 @@
 // the equipment needed, and each exercise's target with its how-to and history one tap away.
 import { api, track } from '../api.js';
 import { el, screen, iconBtn } from '../ui.js';
-import { dayName, estimateMinutes, plannedSets, setLabel, buildupLine } from '../format.js';
+import { dayName, minutesFor, plannedSets, setLabel, buildupLine } from '../format.js';
 import { icon } from '../icons.js';
 import { historySheet, howToSheet, thumbLink } from './sheets.js';
 
@@ -36,7 +36,7 @@ function row(ex, i) {
 }
 
 export default async function overview(app) {
-  const next = await api('GET', '/workouts/next');
+  const next = await api('GET', '/workouts/next' + (app.usualWeights ? '?weights=usual' : ''));
   track('next_target_viewed'); // every exercise's next target is on screen (D48)
   const exs = next.exercises;
   const equipment = [...new Set(exs.map(e => e.equipment || ''))];
@@ -50,7 +50,7 @@ export default async function overview(app) {
       el('h1', { class: 'ov-title' }, dayName(next.day)),
       next.buildup ? el('div', { class: 'hero-kicker' }, buildupLine(next.buildup)) : null),
     el('div', { class: 'stat-tiles' },
-      el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('clock', 14), 'Time'), el('div', { class: 'stat-num' }, `~${estimateMinutes(exs)}`, el('small', {}, 'min'))),
+      el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('clock', 14), 'Time'), el('div', { class: 'stat-num' }, `~${minutesFor(next)}`, el('small', {}, 'min'))),
       el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('dumbbell', 14), 'Exercises'), el('div', { class: 'stat-num' }, String(exs.length))),
       el('div', { class: 'stat-tile' }, el('div', { class: 'label' }, icon('layers', 14), 'Sets'), el('div', { class: 'stat-num' }, String(plannedSets(exs))))),
     el('section', { class: 'section' }, el('div', { class: 'label section-label' }, "You'll need"),

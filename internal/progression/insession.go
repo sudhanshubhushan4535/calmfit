@@ -6,9 +6,10 @@ import (
 )
 
 // AdjustInSession returns the targets for the sets not yet done, given the sets done so far (R10).
-// For every exercise: a set that missed its reps never leads to a heavier next set, and a set is
-// never more than one step above the weight actually lifted on the set before it (R14). Reps
-// targets are unchanged.
+// For every exercise: a set that missed its reps never leads to a heavier next set, and after a set
+// lifted lighter than planned the next is at most one step above it. A set done as planned leaves the
+// rest of the plan alone, even when its sets are more than one step apart (D84). Reps targets are
+// unchanged.
 func AdjustInSession(cfg Config, plan Plan, done []Set) ([]Target, error) {
 	r, err := cfg.rules()
 	if err != nil {
@@ -37,7 +38,7 @@ func AdjustInSession(cfg Config, plan Plan, done []Set) ([]Target, error) {
 		case prevDone && done[k-1].Reps < cur[k-1].Reps && cur[k].WeightG > prevW:
 			cur[k].WeightG = prevW
 			cur[k].Why = fmt.Sprintf("Not heavier: set %d missed its reps", k)
-		case cur[k].WeightG > prevW+r.step:
+		case prevW < plan.Sets[k-1].WeightG && cur[k].WeightG > prevW+r.step:
 			cur[k].WeightG = prevW + r.step
 			cur[k].Why = fmt.Sprintf("At most one step (+%s kg) above set %d", kg(r.step), k)
 		}

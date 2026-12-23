@@ -408,3 +408,49 @@ test('direct sets scale to days per week and count auto sets', () => {
   assert.deepEqual(weeklyDirectSets(twoDays, 3), { total: 12, muscles: [['chest', 8], ['quads', 5]] }); // 7.5 and 4.5 round half up
   assert.deepEqual(weeklyDirectSets([], 3), { total: 0, muscles: [] });
 });
+
+// Comeback card and "Next time" box (D81–D83)
+import { comeback, nextCard, minutesFor } from './static/app/format.js';
+
+const eased = (name, days, pct, from, to, fewer = false) => ({ name, plan: { sets: [{ weight_g: to, reps: 12 }], comeback: { days, ease_pct: pct, from_g: from, fewer_sets: fewer } } });
+const normal = name => ({ name, plan: { sets: [{ weight_g: 50000, reps: 10 }] } });
+
+test('comeback card: nothing without a break', () => {
+  assert.equal(comeback([normal('Squat'), { name: 'New', plan: null }]), null);
+});
+
+test('comeback card: lighter lifts one by one, the rest together', () => {
+  const c = comeback([eased('Barbell Squat', 28, 10, 65000, 57500), eased('Hip Thrust', 19, 0, 60000, 60000), eased('Leg Extension', 18, 0, 70000, 70000)]);
+  assert.equal(c.title, "You're coming back, so today starts lighter");
+  assert.deepEqual(c.rows, [
+    { name: 'Barbell Squat', note: '28 days off', to: '65 → 57.5 kg' },
+    { name: 'Other 2 lifts', note: '19 days off', to: 'Same weights' }]);
+  assert.equal(comeback([eased('Raise', 60, 20, 10000, 7500, true)]).rows[0].to, '10 → 7.5 kg, 1 set less');
+  assert.equal(comeback([eased('Raise', 30, 10, 10000, 10000)]).rows[0].to, '10 kg, fewer reps');
+});
+
+test('lighter after a break is as planned, not a drop', () => {
+  assert.equal(trendChip({ trend: 'down' }, { comeback: { days: 28 } }).text, 'Lighter, as planned');
+  assert.equal(trendChip({ trend: 'down' }, {}).text, '↓ Lighter');
+});
+
+test('comeback card: one skipped lift is not a comeback', () => {
+  const c = comeback([eased('Barbell Squat', 28, 10, 65000, 57500), normal('A'), normal('B')]);
+  assert.equal(c.title, 'Easing back into Barbell Squat');
+  assert.equal(c.many, false);
+});
+
+test('next box: earn a big jump, or list the sets', () => {
+  const n = nextCard({ summary: 'x', sets: [13, 12, 10].map((reps, i) => ({ weight_g: 12500, reps, earn_reps: 18 - 2 * i, next_g: 15000 })) });
+  assert.equal(n.title, 'Stay at 12.5 kg, aim for 13 reps');
+  assert.match(n.why, /15 kg\. That is 20% heavier/);
+  assert.deepEqual(n.ladder, { now: 12, goal: 18, next: '15 kg at 18 reps' });
+  const up = nextCard({ summary: '+2.5 kg on set 1', sets: [{ weight_g: 62500, reps: 10 }, { weight_g: 60000, reps: 10 }] });
+  assert.equal(up.ladder, null);
+  assert.equal(up.title.replaceAll('\u00a0', ' '), '62.5 kg × 10 · 60 kg × 10');
+});
+
+test('expected minutes: yours when known', () => {
+  assert.equal(minutesFor({ usual_min: 75, exercises: [] }), 75);
+  assert.ok(minutesFor({ usual_min: 0, exercises: [{ planned_sets: 3, rest_s: 180 }] }) >= 5);
+});

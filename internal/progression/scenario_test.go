@@ -40,14 +40,14 @@ func kgList(p Plan) []float64 {
 	return out
 }
 
-// A lifter climbing a dumbbell press over several sessions: per-set double progression.
+// A lifter climbing a squat over several sessions: per-set double progression.
 func TestScenario_DoubleProgressionClimb(t *testing.T) {
-	play(t, incline, usual(20), []turn{
-		{want{weights: []float64{20, 20, 20}, reps: []int{12, 10, 8}}, reps(12, 10, 8)},
-		{want{weights: []float64{22.5, 22.5, 22.5}, reps: []int{10, 8, 6}}, reps(11, 9, 7)},
-		{want{weights: []float64{22.5, 22.5, 22.5}, reps: []int{12, 10, 8}}, reps(12, 9, 8)},
-		{want{weights: []float64{22.5, 22.5, 25}, reps: []int{12, 10, 6}}, reps(12, 10, 7)}, // set 3 leads (R9)
-		{want{weights: []float64{25, 25, 25}, reps: []int{10, 8, 8}}, nil},
+	play(t, squat, usual(60), []turn{
+		{want{weights: []float64{60, 60, 60}, reps: []int{12, 10, 8}}, reps(12, 10, 8)},
+		{want{weights: []float64{62.5, 62.5, 62.5}, reps: []int{10, 8, 6}}, reps(11, 9, 7)},
+		{want{weights: []float64{62.5, 62.5, 62.5}, reps: []int{12, 10, 8}}, reps(12, 9, 8)},
+		{want{weights: []float64{62.5, 62.5, 65}, reps: []int{12, 10, 6}}, reps(12, 10, 7)}, // set 3 leads (R9)
+		{want{weights: []float64{65, 65, 65}, reps: []int{10, 8, 8}}, nil},
 	})
 }
 
@@ -55,15 +55,15 @@ func TestScenario_DoubleProgressionClimb(t *testing.T) {
 func TestScenario_RealIncline(t *testing.T) {
 	play(t, incline, usual(25), []turn{
 		{want{weights: []float64{25, 25, 25}}, lifted(s(25, 12))},
-		{want{weights: []float64{25, 25, 25}, reps: []int{12, 10, 8}}, lifted(s(27.5, 10), s(27.5, 7), s(25, 10))},
-		{want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 10, 8}}, lifted(s(25, 12), s(27.5, 10), s(25, 5))},
-		{want{weights: []float64{25, 25, 30}, reps: []int{12, 8, 6}}, nil},
+		{want{weights: []float64{25, 25, 25}, reps: []int{13, 10, 8}}, lifted(s(27.5, 10), s(27.5, 7), s(25, 10))},
+		{want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 11, 8}}, lifted(s(25, 12), s(27.5, 10), s(25, 5))},
+		{want{weights: []float64{25, 25, 30}, reps: []int{13, 6, 6}}, nil},
 	})
 }
 
 // Sanity: every rule test file references a rule documented in docs/progression.md.
 func TestRuleIDsAreDocumented(t *testing.T) {
-	ids := []string{"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17"}
+	ids := []string{"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R21", "R22"}
 	doc := readDoc(t)
 	for _, id := range ids {
 		if !slices.ContainsFunc(doc, func(line string) bool { return strings.HasPrefix(line, "## "+id+". ") }) {

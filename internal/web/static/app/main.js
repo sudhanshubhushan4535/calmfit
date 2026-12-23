@@ -26,6 +26,7 @@ export const views = { signin, onboarding, today, workout, next, plate, progress
 export const app = {
   me: null,
   summary: null, // the last completion summary, shown once by #/next
+  usualWeights: false, // "Use my old weights": plan the next workout without easing off (D81)
   params: {},    // the current route's {id}
   go: router.go,
   startWorkout: () => router.go('workout'),

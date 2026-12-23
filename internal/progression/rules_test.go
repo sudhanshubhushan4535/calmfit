@@ -59,10 +59,10 @@ func TestR3_PerSetAnchoring(t *testing.T) {
 	runRuleTable(t, []ruleCase{
 		{name: "incline press after 27.5×10 · 27.5×7 · 25×10", cfg: incline, cold: usual(25),
 			steps: steps(lifted(s(25, 12)), lifted(s(27.5, 10), s(27.5, 7), s(25, 10))),
-			want:  want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 10, 8}}},
+			want:  want{weights: []float64{25, 27.5, 27.5}, reps: []int{11, 11, 8}}},
 		{name: "incline press after 25×12 · 27.5×10 · 25×5", cfg: incline, cold: usual(25),
 			steps: steps(lifted(s(27.5, 10), s(27.5, 7), s(25, 10)), lifted(s(25, 12), s(27.5, 10), s(25, 5))),
-			want:  want{weights: []float64{25, 25, 30}, reps: []int{12, 8, 6}}},
+			want:  want{weights: []float64{25, 25, 30}, reps: []int{13, 6, 6}}},
 		{name: "a lighter last set is read as set 1", cfg: squat, cold: usual(60),
 			steps: steps(lifted(s(60, 11), s(60, 9), s(50, 7))),
 			want:  want{weights: []float64{50, 62.5, 62.5}, reps: []int{10, 8, 6}}},
@@ -124,9 +124,9 @@ func TestR5_Increase(t *testing.T) {
 		{name: "only set 3 at the top", cfg: squat, cold: usual(60), steps: steps(reps(11, 9, 8)),
 			want: want{weights: []float64{60, 60, 62.5}, reps: []int{12, 10, 6}, why: "+2.5 kg on set 3"}},
 		{name: "above the top counts", cfg: lateral, cold: usual(5), steps: steps(reps(15, 9, 7)),
-			want: want{weights: []float64{5, 5, 5}, reps: []int{12, 10, 8}}}, // set 1 waits: the sets climb (R9)
+			want: want{weights: []float64{5, 5, 5}, reps: []int{16, 10, 8}}}, // 7.5 kg is a big jump: more reps first (R22)
 		{name: "high-rep machine", cfg: calf, cold: usual(40), steps: steps(reps(18, 14, 12)),
-			want: want{weights: []float64{40, 40, 45}, reps: []int{18, 15, 9}}},
+			want: want{weights: []float64{40, 40, 40}, reps: []int{19, 15, 13}, why: "build reps first"}},
 	})
 }
 
@@ -159,7 +159,7 @@ func TestR7_Failure(t *testing.T) {
 func TestR8_MissingSet(t *testing.T) {
 	runRuleTable(t, []ruleCase{
 		{name: "only set 1 logged: sets 2 and 3 keep their targets", cfg: incline, cold: usual(25), steps: steps(lifted(s(25, 12))),
-			want: want{weights: []float64{25, 25, 25}, reps: []int{12, 10, 8}}}, // set 1 waits for sets 2 and 3 (R9)
+			want: want{weights: []float64{25, 25, 25}, reps: []int{13, 10, 8}}}, // 27.5 kg needs 14 reps first (R22)
 		{name: "one heavy set doesn't move the sets not done", cfg: squat, cold: usual(60), steps: steps(steady, lifted(s(70, 8))),
 			want: want{weights: []float64{60, 60, 60}, reps: []int{12, 10, 8}}},
 	})
@@ -190,9 +190,33 @@ func TestR9_Shape(t *testing.T) {
 }
 
 // R10: in-session: a missed set never leads to a heavier next set; never more than one step above
-// what was lifted on the set before. All exercises.
+// a set that was lighter than planned. All exercises.
 func TestR10_InSession(t *testing.T) {
 	plan := Plan{Phase: PhaseNormal, Sets: []Target{{WeightG: g(27.5), Reps: 12, Why: "a"}, {WeightG: g(30), Reps: 10, Why: "b"}, {WeightG: g(32.5), Reps: 8, Why: "c"}}}
+	// D84: the lifter's own sets can be more than one step apart; doing them as planned keeps them.
+	wide := Plan{Phase: PhaseNormal, Sets: []Target{{WeightG: g(57.5), Reps: 12}, {WeightG: g(67.5), Reps: 10}, {WeightG: g(72.5), Reps: 8}}}
+	for _, tt := range []struct {
+		done []Set
+		want []int
+	}{
+		{nil, []int{g(57.5), g(67.5), g(72.5)}},
+		{[]Set{s(57.5, 12)}, []int{g(67.5), g(72.5)}},
+		{[]Set{s(60, 12)}, []int{g(67.5), g(72.5)}},
+		{[]Set{s(55, 12)}, []int{g(57.5), g(60)}},
+		{[]Set{s(57.5, 11)}, []int{g(57.5), g(60)}},
+	} {
+		got, err := AdjustInSession(squat, wide, tt.done)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ws []int
+		for _, st := range got {
+			ws = append(ws, st.WeightG)
+		}
+		if !slices.Equal(ws, tt.want) {
+			t.Errorf("wide plan after %v: %v, want %v", tt.done, ws, tt.want)
+		}
+	}
 	tests := []struct {
 		name string
 		cfg  Config

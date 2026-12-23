@@ -77,7 +77,7 @@ func (h *Handler) swap(w http.ResponseWriter, r *http.Request) {
 		}
 		// An auto slot swapped to another engine exercise keeps its set count (D77).
 		sl := slot{X: x, Rx: rx, AutoSets: old.AutoSets, RestS: restS}
-		plan, err := planFor(ctx, tx, uid, sl, nil)
+		sl, plan, err := planSlot(ctx, tx, uid, sl, false)
 		if err != nil {
 			return err
 		}
@@ -88,7 +88,7 @@ func (h *Handler) swap(w http.ResponseWriter, r *http.Request) {
 			planned = nil
 		}
 		var sets, low, high *int
-		if rx != nil {
+		if rx = sl.Rx; rx != nil {
 			sets, low, high = &rx.Sets, &rx.RepsLow, &rx.RepsHigh
 		}
 		_, err = tx.Exec(ctx, `

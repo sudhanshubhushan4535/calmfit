@@ -182,7 +182,7 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 	}
 	var weights, reps, secs, metres []int
 	err := q.QueryRow(ctx, `
-		SELECT we.sets, we.reps_low, we.reps_high,
+		SELECT w.completed_at, we.sets, we.reps_low, we.reps_high,
 		       array_agg(s.weight_g ORDER BY s.set_number), array_agg(s.reps ORDER BY s.set_number),
 		       array_agg(coalesce(s.duration_s, 0) ORDER BY s.set_number), array_agg(coalesce(s.distance_m, 0) ORDER BY s.set_number)
 		FROM (
@@ -198,7 +198,7 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 		) w
 		JOIN workout_exercises we ON we.workout_id = w.id AND we.exercise_id = $2
 		JOIN workout_sets s ON s.workout_id = w.id AND s.exercise_id = $2
-		GROUP BY w.id, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo, rxLow, rxHigh).Scan(&sets, &low, &high, &weights, &reps, &secs, &metres)
+		GROUP BY w.id, w.completed_at, we.sets, we.reps_low, we.reps_high`, uid, exerciseID, upTo, rxLow, rxHigh).Scan(&ls.At, &sets, &low, &high, &weights, &reps, &secs, &metres)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -214,14 +214,51 @@ func lastSession(ctx context.Context, q querier, uid, exerciseID string, upTo *t
 
 // loggedSession is one completed session of an exercise and the prescription it was logged under.
 type loggedSession struct {
+	At   time.Time
 	Rx   *progression.Prescription // nil = the engine's
 	Done []progression.Set
 }
 
+// daysOff is how many whole days ago the user last did an exercise in any routine (R21). at is the
+// date of the session a plan builds on: only when that is long enough ago to matter is the latest
+// session of any kind looked up, since the exercise may have been done since under another prescription.
+func daysOff(ctx context.Context, q querier, uid, exerciseID string, upTo *time.Time, at time.Time) (int, error) {
+	now := time.Now()
+	if upTo != nil {
+		now = *upTo
+	}
+	days := func(t time.Time) int { return int(now.Sub(t).Hours() / 24) }
+	if days(at) < progression.ComebackRepeatDays {
+		return 0, nil
+	}
+	last, err := lastSession(ctx, q, uid, exerciseID, upTo, nil)
+	if err != nil || last == nil {
+		return 0, err
+	}
+	return days(last.At), nil
+}
+
+// planSlot is planFor for a workout about to start: the plan eased after time off (R21) unless the
+// user asked for their usual weights, and the slot with the plan's own set count.
+func planSlot(ctx context.Context, q querier, uid string, sl slot, usual bool) (slot, *progression.Plan, error) {
+	plan, err := planFor(ctx, q, uid, sl, nil, !usual)
+	if err != nil || plan == nil || plan.Comeback == nil || !plan.Comeback.FewerSets {
+		return sl, plan, err
+	}
+	if sl.Rx != nil {
+		rx := *sl.Rx
+		rx.Sets = len(plan.Sets)
+		sl.Rx = &rx
+	} else {
+		sl.AutoSets = len(plan.Sets)
+	}
+	return sl, plan, nil
+}
+
 // planFor returns a slot's plan, or nil when a cold-start answer is needed first. Engine slots use
 // the engine's own history (R17); custom prescriptions use R18 with the shared last session; a
-// user's own exercise gets ManualPlan. upTo bounds history (nil = everything).
-func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Time) (*progression.Plan, error) {
+// user's own exercise gets ManualPlan. upTo bounds history (nil = everything). ease applies R21.
+func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Time, ease bool) (*progression.Plan, error) {
 	cfg := sl.X.Cfg
 	if sl.X.Timed() { // R19: last time's durations or distances, never the engine
 		last, err := lastSession(ctx, q, uid, cfg.ExerciseID, upTo, nil)
@@ -249,6 +286,16 @@ func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Tim
 		p, err := progression.NextSets(cfg, sl.autoN(), hist, progression.ColdStart{})
 		if err != nil {
 			return nil, fmt.Errorf("progression.NextSets(%s): %w", cfg.ExerciseID, err)
+		}
+		if ease {
+			last := hist[len(hist)-1]
+			days, err := daysOff(ctx, q, uid, cfg.ExerciseID, upTo, last.Date)
+			if err != nil {
+				return nil, err
+			}
+			if p, err = progression.EaseBack(cfg, p, last, days); err != nil {
+				return nil, fmt.Errorf("progression.EaseBack(%s): %w", cfg.ExerciseID, err)
+			}
 		}
 		return &p, nil
 	}
@@ -285,6 +332,17 @@ func planFor(ctx context.Context, q querier, uid string, sl slot, upTo *time.Tim
 	p, err := progression.NextCustom(*sl.Rx, cfg.WeightStepG, cfg.Equipment, ls, progression.ColdStart{})
 	if err != nil {
 		return nil, fmt.Errorf("progression.NextCustom(%s): %w", cfg.ExerciseID, err)
+	}
+	if ease && ls != nil {
+		days, err := daysOff(ctx, q, uid, cfg.ExerciseID, upTo, last.At)
+		if err != nil {
+			return nil, err
+		}
+		from := ls.Done
+		if !ls.SameRx { // the plan starts every set from set 1's weight (R18)
+			from = []progression.Set{{WeightG: p.Sets[0].WeightG, Reps: p.Sets[0].Reps}}
+		}
+		p = progression.EaseBackCustom(*sl.Rx, p, cfg.WeightStepG, cfg.Equipment, from, days)
 	}
 	return &p, nil
 }
@@ -413,7 +471,64 @@ func loadWorkout(ctx context.Context, q querier, uid, id string) (Workout, map[s
 			return Workout{}, nil, fmt.Errorf("adjust %s: %w", ex.ID, err)
 		}
 	}
+	for i := range w.Exercises { // the last planned set is in: show next time's targets now (D83)
+		ex := &w.Exercises[i]
+		if w.Status != statusInProgress || ex.Plan == nil || len(ex.Sets) < len(ex.Plan.Sets) {
+			continue
+		}
+		if ex.Next, err = nextAfter(ctx, q, uid, infos[ex.ID], *ex.Plan, done(ex.Sets)); err != nil {
+			return Workout{}, nil, err
+		}
+	}
 	return w, infos, nil
+}
+
+// nextAfter is the plan after today's sets of a finished exercise, before the workout is completed:
+// the same one planFor gives once it is. nil for timed and own exercises, which have no progression.
+func nextAfter(ctx context.Context, q querier, uid string, sl slot, plan progression.Plan, sets []progression.Set) (*progression.Plan, error) {
+	cfg := sl.X.Cfg
+	if sl.X.Timed() || sl.X.Own {
+		return nil, nil
+	}
+	var p progression.Plan
+	var err error
+	if sl.Rx != nil {
+		p, err = progression.NextCustom(*sl.Rx, cfg.WeightStepG, cfg.Equipment,
+			&progression.LastSession{Done: sets, SameRx: true, Sets: sl.Rx.Sets}, progression.ColdStart{})
+	} else {
+		var hist []progression.Session
+		if hist, err = history(ctx, q, uid, cfg.ExerciseID, nil); err != nil {
+			return nil, err
+		}
+		hist = append(hist[max(0, len(hist)-1):], progression.Session{Date: time.Now(), Plan: plan, Done: sets})
+		p, err = progression.NextSets(cfg, sl.autoN(), hist, progression.ColdStart{})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("next after %s: %w", cfg.ExerciseID, err)
+	}
+	return &p, nil
+}
+
+// usualMinutes is the median length of the user's last 3 workouts of a routine's day (D83), rounded
+// to 5 minutes; 0 until there are 3. Workouts over 4 hours were left open by mistake and don't count.
+func usualMinutes(ctx context.Context, q querier, uid string, routineID *string, dayIndex int) (int, error) {
+	var n int
+	var secs *float64
+	err := q.QueryRow(ctx, `
+		SELECT count(*), percentile_cont(0.5) WITHIN GROUP (ORDER BY secs) FROM (
+			SELECT extract(epoch FROM completed_at - started_at)::float8 AS secs
+			FROM workouts
+			WHERE user_id = $1::uuid AND status = 'completed' AND day_index = $3
+			  AND routine_id IS NOT DISTINCT FROM $2::uuid AND ($2::uuid IS NOT NULL OR template_id IS NOT NULL)
+			  AND completed_at - started_at BETWEEN interval '5 minutes' AND interval '4 hours'
+			ORDER BY completed_at DESC LIMIT 3) t`, uid, routineID, dayIndex).Scan(&n, &secs)
+	if err != nil {
+		return 0, fmt.Errorf("usual minutes: %w", err)
+	}
+	if n < 3 || secs == nil {
+		return 0, nil
+	}
+	return max(5, int(*secs/300+0.5)*5), nil
 }
 
 // done converts logged sets (contiguous from set 1) to engine sets.

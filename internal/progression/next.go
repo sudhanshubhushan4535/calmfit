@@ -45,6 +45,10 @@ type Target struct {
 	DurationS int    `json:"duration_s,omitempty"` // timed exercises (R19)
 	DistanceM int    `json:"distance_m,omitempty"` // distance exercises (R19)
 	Why       string `json:"why"`
+	// EarnReps is set while the next weight is too big a jump (R22): reps to reach at this weight
+	// before it goes up to NextG. Both 0 otherwise.
+	EarnReps int `json:"earn_reps,omitempty"`
+	NextG    int `json:"next_g,omitempty"`
 }
 
 // Plan is the engine's output for one session. It is also stored with the logged session as the
@@ -59,6 +63,8 @@ type Plan struct {
 	FailStreak int `json:"fail_streak"`
 	// NoProgress counts consecutive sessions without progress before this one (R12).
 	NoProgress int `json:"no_progress"`
+	// Comeback is set when the plan was eased after time off (R21).
+	Comeback *Comeback `json:"comeback,omitempty"`
 }
 
 // Session is one logged session of this exercise: what was prescribed and what was done.
@@ -163,6 +169,7 @@ type setOutcome int
 
 const (
 	outHold setOutcome = iota // inside the range: same weight, one more rep (R6)
+	outEarn                   // past the top, but the next weight is too big a jump: one more rep (R22)
 	outUp                     // top of the range: one step up (R5)
 	outFail                   // below the range: same weight (R7)
 	outDrop                   // below the range twice at the same weight: one step down (R7)
@@ -176,6 +183,8 @@ func (r rules) next(last Session, prev *Session, n int) Plan {
 	top, bottom := r.ranges(n)
 	noProgress := 0
 	switch {
+	case last.Plan.Comeback != nil: // R21: a restart is neither a stall nor progress
+		noProgress = 0
 	case len(last.Done) < len(last.Plan.Sets): // R12: a short session neither stalls nor resets
 		noProgress = last.Plan.NoProgress
 	case prev != nil && !progressed(last, *prev):
@@ -191,18 +200,35 @@ func (r rules) next(last Session, prev *Session, n int) Plan {
 
 	// R12: three sessions without progress: one step lighter on every set, build back up.
 	if noProgress >= 3 {
+		lighter := false
 		for k := range sets {
-			w := sets[max(k-1, 0)].WeightG
+			w, got := sets[max(k-1, 0)].WeightG, 0
 			if d, ok := doneAt(last, from[k]); ok {
-				w = d.WeightG
+				w, got = d.WeightG, d.Reps
+			}
+			// R22: where one step is a big share of the weight, dropping it would undo months of work.
+			// Ease off by reps instead and build back up at the same weight.
+			if lo, hi := r.span(n, k, w); hi > top[k] && got > 0 {
+				sets[k] = Target{WeightG: w, Reps: min(max(got-r.repStep, lo), hi), Why: "Reset: same weight, fewer reps, build back up",
+					EarnReps: hi, NextG: w + r.step}
+				continue
 			}
 			nw := max(w-r.step, r.lightest)
 			if nw > w {
 				nw = w
 			}
+			lighter = lighter || nw < w
 			sets[k] = Target{WeightG: nw, Reps: top[k], Why: "Reset: one step lighter, build back up"}
 		}
+		for k := n - 1; k > 0; k-- { // R9
+			sets[k-1].WeightG = min(sets[k-1].WeightG, sets[k].WeightG)
+		}
 		why := fmt.Sprintf("Stalled 3 sessions: -%s kg on every set, then build back up", kg(r.step))
+		if !lighter {
+			why = "Stalled 3 sessions: same weights, a few fewer reps, then build back up"
+		} else if slices.ContainsFunc(sets, func(t Target) bool { return t.EarnReps > 0 }) {
+			why = "Stalled 3 sessions: ease off a little, then build back up"
+		}
 		return Plan{Phase: PhaseNormal, Sets: sets, Warmups: r.warmups(sets[0].WeightG), Summary: why, Stalled: true}
 	}
 
@@ -215,32 +241,42 @@ func (r rules) next(last Session, prev *Session, n int) Plan {
 			if from[k] >= 0 {
 				t, why = last.Plan.Sets[from[k]], "Not done last time: same target again"
 			}
-			sets[k] = Target{WeightG: t.WeightG, Reps: min(max(t.Reps, bottom[k]), top[k]), Why: why}
+			lo, hi := r.span(n, k, t.WeightG)
+			sets[k] = Target{WeightG: t.WeightG, Reps: min(max(t.Reps, lo), hi), Why: why}
 			outs[k] = outNew
 			continue
 		}
 		w, got := d.WeightG, d.Reps
+		lo, hi := r.span(n, k, w) // R1, or wider when the next weight is a big jump (R22)
 		var t Target
 		switch {
-		case got >= top[k]: // R5
+		case got >= hi: // R5
 			t = Target{WeightG: w + r.step, Reps: bottom[k],
-				Why: fmt.Sprintf("+%s kg: %d reps hit the top of %d–%d", kg(r.step), got, bottom[k], top[k])}
+				Why: fmt.Sprintf("+%s kg: %d reps hit the top of %d–%d", kg(r.step), got, lo, hi)}
+			if hi > top[k] { // R22: a big jump lands lower in the new weight's range
+				t.Reps, _ = r.span(n, k, t.WeightG)
+				t.Why = fmt.Sprintf("+%s kg: you earned it with %d reps", kg(r.step), got)
+			}
 			outs[k] = outUp
-		case got >= bottom[k]: // R6
-			t = Target{WeightG: w, Reps: min(top[k], got+1), Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, min(top[k], got+1))}
+		case got >= top[k]: // R22
+			t = Target{WeightG: w, Reps: got + 1,
+				Why: fmt.Sprintf("Same weight: %s kg is a big jump, so reach %d reps first", kg(w+r.step), hi)}
+			outs[k] = outEarn
+		case got >= lo: // R6
+			t = Target{WeightG: w, Reps: got + 1, Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, got+1)}
 			outs[k] = outHold
 		default: // R7
 			twice := false
 			if prev != nil {
 				p, ok := doneAt(*prev, counterpart(n, k, len(prev.Plan.Sets)))
-				twice = ok && p.WeightG == w && p.Reps < bottom[k]
+				twice = ok && p.WeightG == w && p.Reps < lo
 			}
 			if twice && w-r.step >= r.lightest {
 				t = Target{WeightG: w - r.step, Reps: bottom[k],
-					Why: fmt.Sprintf("-%s kg: under %d reps two sessions in a row", kg(r.step), bottom[k])}
+					Why: fmt.Sprintf("-%s kg: under %d reps two sessions in a row", kg(r.step), lo)}
 				outs[k] = outDrop
 			} else {
-				t = Target{WeightG: w, Reps: bottom[k], Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, bottom[k])}
+				t = Target{WeightG: w, Reps: lo, Why: fmt.Sprintf("Same weight: %d last time, aim for %d", got, lo)}
 				outs[k] = outFail
 			}
 		}
@@ -255,7 +291,8 @@ func (r rules) next(last Session, prev *Session, n int) Plan {
 			if got, ok := doneAt(last, from[j]); ok { // reps from what was done on this set at this weight
 				switch {
 				case got.WeightG == w:
-					t.Reps = min(top[j], got.Reps+1)
+					_, hi := r.span(n, j, w)
+					t.Reps = min(hi, got.Reps+1)
 				case got.WeightG > w:
 					t.Reps = top[j]
 				}
@@ -266,7 +303,30 @@ func (r rules) next(last Session, prev *Session, n int) Plan {
 			}
 		}
 	}
+	for k := range sets { // R22: tell the app what the next weight is waiting for
+		if _, hi := r.span(n, k, sets[k].WeightG); hi > top[k] {
+			sets[k].EarnReps, sets[k].NextG = hi, sets[k].WeightG+r.step
+		}
+	}
 	return Plan{Phase: PhaseNormal, Sets: sets, Warmups: r.warmups(sets[0].WeightG), Summary: summarize(r, outs), NoProgress: noProgress}
+}
+
+// span is set k's rep range at weight w. Normally it is R1's range. When the next weight is a big
+// jump (R22), the set must first reach the reps that make it manageable: as many as it takes for w to
+// match the bottom of the range at the next weight by the Epley estimate, w × (30 + reps), capped at
+// maxStretch past the top. The bottom drops by one rep_step, so the first sessions after a jump count
+// as inside the range instead of a failure.
+func (r rules) span(n, k, w int) (low, high int) {
+	top, bottom := r.ranges(n)
+	low, high = bottom[k], top[k]
+	if w <= 0 {
+		return low, high
+	}
+	need := ((w+r.step)*(30+bottom[k])+w-1)/w - 30 // rounded up
+	if need <= high {
+		return low, high
+	}
+	return max(low-r.repStep, minLow), min(need, high+maxStretch)
 }
 
 // doneAt is set j as logged in s, if j is a set of s's layout and it was logged.
@@ -296,12 +356,15 @@ func summarize(r rules, outs []setOutcome) string {
 		parts = append(parts, fmt.Sprintf("+%s kg on %s: you hit the top of the range", kg(r.step), setList(u)))
 	}
 	if len(parts) == 0 {
+		if len(pick(outEarn)) > 0 {
+			return "Same weights: the next step is a big jump, so build reps first"
+		}
 		if len(pick(outFail)) == len(outs) {
 			return "Same weights: a tough session, aim for the bottom of each range"
 		}
 		return "Same weights: add a rep on each set"
 	}
-	if len(pick(outHold))+len(pick(outFail)) > 0 {
+	if len(pick(outHold))+len(pick(outFail))+len(pick(outEarn)) > 0 {
 		parts = append(parts, "same weight, one more rep on the rest")
 	}
 	return strings.Join(parts, "; ")

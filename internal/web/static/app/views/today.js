@@ -3,14 +3,15 @@
 // row: every shortcut repeated a tab or the routine button on the workout card.
 import { api } from '../api.js';
 import { el, screen, ring, toast, showError, busy } from '../ui.js';
-import { dayName, estimateMinutes, plannedSets, weekLine, streakLine, shortDate, volume, count } from '../format.js';
+import { dayName, minutesFor, comeback, plannedSets, weekLine, streakLine, shortDate, volume, count } from '../format.js';
 import { icon } from '../icons.js';
 import { openSwitcher } from './switcher.js';
 
-function greeting(me) {
+function greeting(me, back) {
   const h = new Date().getHours();
   const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const first = (me.name || '').split(' ')[0];
+  if (back) return first ? `Welcome back, ${first}` : 'Welcome back';
   return first ? `${part}, ${first}` : part;
 }
 
@@ -18,17 +19,30 @@ function today() {
   return new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function header(app, next) {
+function header(app, next, back) {
   const initial = ((app.me.name || app.me.email || '?')[0] || '?').toUpperCase();
   const day = dayName(next.day);
   return el('header', { class: 'home-head' },
-    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me)),
+    el('div', {}, el('div', { class: 'eyebrow muted-eyebrow' }, today()), el('h1', { class: 'hello' }, greeting(app.me, back)),
       el('p', { class: 'today-line' }, el('span', { class: 'today-dot', 'aria-hidden': 'true' }),
         next.in_progress_workout_id ? ['Today: finish your ', el('b', {}, day), ' workout'] : ['Today\'s step: ', el('b', {}, day)])),
     el('a', { class: 'avatar', href: '#/account', 'aria-label': 'Profile and settings' }, initial));
 }
 
-function hero(app, next) {
+// comebackCard explains a lighter start before it surprises anyone (R21, D81), with a way out.
+function comebackCard(app, next, cb) {
+  if (next.in_progress_workout_id) return null;
+  const flip = (on, text) => el('button', { type: 'button', class: 'cb-flip', onclick: () => { app.usualWeights = on; app.render(); } }, text);
+  if (app.usualWeights) return el('p', { class: 'cb-off' }, 'Using your usual weights. ', flip(false, 'Start lighter instead'));
+  if (!cb) return null;
+  return el('div', { class: 'cb-card' },
+    el('strong', { class: 'cb-title' }, cb.title),
+    el('ul', { class: 'cb-rows' }, cb.rows.map(r => el('li', {},
+      el('span', {}, el('b', {}, r.name), `, ${r.note}`), el('b', { class: 'cb-to' }, r.to)))),
+    el('div', { class: 'cb-foot' }, el('span', {}, 'You build back up from here.'), flip(true, 'Use my old weights')));
+}
+
+function hero(app, next, cb) {
   const resuming = !!next.in_progress_workout_id;
   const n = next.exercises.length;
   const groups = [...new Set(next.exercises.map(e => e.muscle_group).filter(Boolean))].slice(0, 4);
@@ -42,10 +56,11 @@ function hero(app, next) {
     resuming ? el('div', { class: 'hero-kicker' }, 'Pick up where you left off') : null,
     el('h2', { class: 'hero-title' }, dayName(next.day)),
     el('div', { class: 'hero-meta' },
-      el('span', {}, icon('clock', 16), `~${estimateMinutes(next.exercises)} min`),
+      el('span', {}, icon('clock', 16), `~${minutesFor(next)} min`),
       el('span', {}, icon('dumbbell', 16), `${n} exercise${n === 1 ? '' : 's'}`),
       el('span', {}, icon('layers', 16), count(plannedSets(next.exercises), 'set'))),
     groups.length ? el('div', { class: 'hero-groups' }, groups.map(g => el('span', {}, g.replace('_', ' ')))) : null,
+    comebackCard(app, next, cb),
     el('div', { class: 'hero-actions' },
       el('button', { type: 'button', class: 'btn-lime', onclick: () => (resuming ? app.go('workout') : app.go('overview')) },
         icon('play', 18), resuming ? 'Resume workout' : 'Start workout'),
@@ -108,14 +123,15 @@ function plateCard(plate) {
 
 export default async function home(app) {
   const [next, week, plate, recent] = await Promise.all([
-    api('GET', '/workouts/next'),
+    api('GET', '/workouts/next' + (app.usualWeights ? '?weights=usual' : '')),
     api('GET', '/week').catch(() => null),
     api('GET', '/plate').catch(() => null),
     api('GET', '/workouts/recent?limit=1').catch(() => ({ workouts: [] })),
   ]);
+  const cb = comeback(next.exercises);
   screen(
-    header(app, next),
-    hero(app, next),
+    header(app, next, !!cb && cb.many),
+    hero(app, next, cb),
     weekCard(week),
     el('div', { class: 'tile-grid' }, lastCard(app, recent.workouts[0]), plateCard(plate)));
 }

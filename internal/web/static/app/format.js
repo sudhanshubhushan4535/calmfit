@@ -308,8 +308,10 @@ export function compareSets(prev, cur) {
 }
 
 // trendChip is the short vs-last-time label: facts carry the detail, so no percentages.
-export function trendChip(c) {
+// After a break the plan itself was lighter (R21), so lighter isn't marked as a drop.
+export function trendChip(c, plan) {
   if (!c) return null;
+  if (c.trend === 'down' && plan && plan.comeback) return { trend: 'same', text: 'Lighter, as planned' };
   if (c.trend === 'up') return { trend: 'up', text: '↑ Better' };
   if (c.trend === 'down') return { trend: 'down', text: '↓ Lighter' };
   if (c.trend === 'mixed') return { trend: 'mixed', text: '↕ Mixed' + (c.overall ? ` · ${c.overall} overall` : '') };
@@ -397,4 +399,47 @@ export function togglePart(chosen, part, max = 3) {
   let next = chosen.includes(part) ? (chosen.length > 1 ? chosen.filter(p => p !== part) : chosen) : [...chosen, part];
   if (next.length > max) next = next.slice(next.length - max);
   return next;
+}
+
+// comeback is Home's "today starts lighter" card (R21, D81), from the preview's exercises: null when no
+// plan was eased. Exercises that get lighter are listed one by one; those that only repeat last time's
+// weights share one row. Someone who trains often but skipped a lift isn't "coming back".
+export function comeback(exercises) {
+  const eased = exercises.filter(e => e.plan && e.plan.comeback);
+  if (!eased.length) return null;
+  const lighter = eased.filter(e => e.plan.comeback.ease_pct > 0);
+  const same = eased.filter(e => !e.plan.comeback.ease_pct);
+  const many = eased.length * 2 > exercises.length;
+  const rows = lighter.map(e => {
+    const c = e.plan.comeback, w = e.plan.sets[0].weight_g;
+    const to = !w ? 'fewer reps' : w < c.from_g ? `${kg(c.from_g)} → ${kg(w)} kg` : `${kg(w)} kg, fewer reps`;
+    return { name: e.name, note: `${c.days} days off`, to: c.fewer_sets ? `${to}, 1 set less` : to };
+  });
+  if (same.length) {
+    rows.push({ name: same.length === 1 ? same[0].name : `${lighter.length ? 'Other ' : ''}${same.length} lifts`,
+      note: `${Math.max(...same.map(e => e.plan.comeback.days))} days off`, to: 'Same weights' });
+  }
+  const title = many ? `You're coming back, so ${lighter.length ? 'today starts lighter' : 'no extra weight today'}`
+    : eased.length === 1 ? `Easing back into ${eased[0].name}` : `Easing back into ${eased.length} exercises`;
+  return { title, rows, many };
+}
+
+// nextCard is the "Next time" box on a finished exercise (D83), from next time's plan. When set 1 waits
+// for more reps before a big jump (R22) it says so and gives the ladder to draw; otherwise it lists the sets.
+export function nextCard(next) {
+  const s = next.sets[0];
+  if (s.earn_reps && s.earn_reps > s.reps && next.sets.every(x => x.earn_reps)) {
+    const pct = Math.round((s.next_g - s.weight_g) * 100 / s.weight_g);
+    return {
+      title: `Stay at ${kg(s.weight_g)} kg, aim for ${s.reps} reps`,
+      why: `The next weight is ${kg(s.next_g)} kg. That is ${pct}% heavier, a big jump, so earn it with more reps first.`,
+      ladder: { now: s.reps - 1, goal: s.earn_reps, next: `${kg(s.next_g)} kg at ${s.earn_reps} reps` },
+    };
+  }
+  return { title: next.sets.map(s => setLabel(s).replaceAll(' ', '\u00a0')).join(' · '), why: next.summary, ladder: null };
+}
+
+// minutesFor is a workout's expected length: what this day usually takes you (D83), else the estimate.
+export function minutesFor(next) {
+  return next.usual_min || estimateMinutes(next.exercises);
 }

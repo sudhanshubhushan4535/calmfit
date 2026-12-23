@@ -5,7 +5,7 @@
 // set n after set n-1 (D52). Nothing here can lose a logged set.
 import { api } from '../api.js';
 import { el, screen, stepper, toast, showError, busy } from '../ui.js';
-import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine, secs, metres, stepSecs, stepMetres, count } from '../format.js';
+import { kg, dayName, stepReps, friendly, setLabel, compareSets, trendChip, changeLine, nextCard, secs, metres, stepSecs, stepMetres, count } from '../format.js';
 import { Queue, safeStorage, memoryStorage, flush } from '../pending.js';
 import * as timer from '../timer.js';
 import { starterWeight } from '../starter.js';
@@ -260,7 +260,7 @@ function lastLine(ex) {
   }
   // One row (D65): last time's sets, and once a set is logged, how today compares (D58). Tapping it
   // opens the full history (it replaced a separate History button).
-  const chip = trendChip(compareSets(st.lastSets.get(ex.id), ex.sets));
+  const chip = trendChip(compareSets(st.lastSets.get(ex.id), ex.sets), ex.plan);
   return el('button', { type: 'button', class: 'last-time', 'aria-label': 'History of ' + ex.name,
     onclick: () => historySheet(ex, ex.plan ? ex.plan.sets : null) },
     el('span', { class: 'last-top' }, icon('history', 15), span, icon('next', 15, 'last-go')), // the clock says "last time"
@@ -277,6 +277,20 @@ function saveSkipped() {
 // plannedTotal is the sets still meant for today: skipped exercises leave the progress bar.
 const plannedTotal = () => st.wo.exercises.reduce((a, ex) => a + (isSkipped(ex) ? 0 : setsOf(ex)), 0);
 const isSkipped = ex => st.skipped.has(ex.id) && ex.sets.length === 0 && !st.queue.list().some(q => q.exercise_id === ex.id);
+
+// nextBox is next time's plan, shown as soon as the exercise's last planned set is in (D83).
+function nextBox(ex) {
+  if (!ex.next || !ex.next.sets.length) return null;
+  const n = nextCard(ex.next);
+  const from = n.ladder ? Math.min(n.ladder.now, n.ladder.goal - 6) : 0;
+  return el('div', { class: 'next-box' },
+    el('div', { class: 'next-kicker' }, 'Next time'),
+    el('div', { class: 'next-title' }, n.title),
+    el('p', { class: 'next-why' }, n.why),
+    n.ladder ? el('div', { class: 'ladder', role: 'img', 'aria-label': `${n.ladder.now} reps so far, ${n.ladder.next}` },
+      Array.from({ length: n.ladder.goal - from + 1 }, (_, i) => from + i).map(r => el('span', { class: r <= n.ladder.now ? 'on' : '' }, String(r)))) : null,
+    n.ladder ? el('div', { class: 'ladder-goal' }, n.ladder.next) : null);
+}
 
 function skippedCard(ex) {
   return el('section', { class: 'card exercise skipped' },
@@ -322,6 +336,8 @@ function exerciseCard(ex, i) {
       ex.plan.warmups.map(w => `${kg(w.weight_g)} kg × ${w.reps}`).join(' · ')));
   }
   for (let k = 1; k <= n; k++) card.append(...[restGap(ex, k), setRow(ex, k)].filter(Boolean)); // DOM append would print "null"
+  const box = nextBox(ex);
+  if (box) card.append(box);
   return card;
 }
 
@@ -388,7 +404,8 @@ function render() {
 }
 
 export default async function workout(app) {
-  const wo = await api('POST', '/workouts/start'); // resumes the in-progress workout if there is one
+  const wo = await api('POST', '/workouts/start' + (app.usualWeights ? '?weights=usual' : '')); // resumes the in-progress workout if there is one
+  app.usualWeights = false; // for one workout only (D81)
   st = { app, wo, queue: new Queue(storage(), wo.id), drafts: {}, flushing: false, finishArmed: false, lastLog: null, last: new Map(), lastSets: new Map(), hold: null, skipped: new Set() };
   try { st.skipped = new Set(JSON.parse(localStorage.getItem(SKIP_KEY()) || '[]')); } catch {}
   try { st.lastLog = JSON.parse(sessionStorage.getItem(LAST_KEY()) || 'null'); } catch {}

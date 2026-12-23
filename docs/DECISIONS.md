@@ -1290,3 +1290,38 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   are left out to keep it a plain count. Checked against the user's Upper Lower Upper at 3 days a
   week: 23/24/23 sets per day, 70 a week; chest 10, back 10, traps 3, shoulders 12, biceps 5,
   triceps 3, quads 8, hamstrings 7, calves 6, core 6.
+
+### D81. Comeback: lighter after time off, per exercise
+- **Choice (Dec 2026; adds R21):** the plan looks at the days since each exercise was last done. From 14
+  days it repeats last time, from 28 it is about 10% lighter, from 56 about 20% lighter with one set
+  fewer. Home says so before the workout ("You're coming back, so today starts lighter") and offers "Use my
+  old weights" for that workout (`?weights=usual` on `GET /workouts/next` and `POST /workouts/start`).
+- **Why:** the engine ignored dates. The pilot user's squat, last done 28 days before, was told to go **up**
+  to 67.5 kg, while the landing page promises "resume easily after a break". Per exercise, not per
+  workout, because a skipped exercise can be weeks older than the day it belongs to.
+- **Not a schema change:** the plan JSON gains an optional `comeback`; older plans read as nil. With one set
+  fewer, the workout stores the smaller set count, like a build-up cap (D79).
+
+### D82. Reps before a big weight jump
+- **Choice (Dec 2026; adds R22, amends R5, R7 and R12):** a set earns the next weight with the reps that
+  match it by the Epley estimate, up to 8 past the usual top. Its range starts one rep_step lower, and a
+  stalled light lift eases off by reps instead of weight.
+- **Why:** one step is 25% of a 10 kg lateral raise. In a 60-session simulation of a lifter gaining 0.3% a
+  session, the old rule raised that lift 35 times and dropped it 33 times; the new one never drops it.
+  A 60 kg squat is unchanged. Without the stall change, the step-down in R12 undid the gains.
+- **Trade-off:** light lifts change weight less often. The exercise card shows the reps still to earn.
+
+### D83. "Next time" on the exercise card; time from your own workouts
+- **Choice (Dec 2026):** when an exercise's last planned set is logged, its card shows the next targets at
+  once (`exercises[].next`, the same plan the completion screen shows). The estimated time uses the median of
+  the user's last 3 workouts of that day (`usual_min`, workouts over 4 hours ignored) once there are 3.
+- **Why:** the result of a set is most interesting right after it. The formula said ~35 min for a Legs
+  day that took 71, 74 and 97.
+
+### D84. The in-session cap doesn't touch a set done as planned (amends R10)
+- **Choice (Dec 2026):** the "at most one step above the last set" cap applies only after a set that was
+  lighter than planned or missed its reps.
+- **Why:** plans follow what was lifted on each set, so 65 / 75 / 80 is a normal plan. Doing set 1 exactly
+  as planned still cut set 2 to 67.5, and next time's plan was then built on the cut set. On a comeback
+  (57.5 / 67.5 / 72.5) it eased the later sets twice.
+- **Safety:** each set is still at most one step above what was lifted on that same set last time (R14).

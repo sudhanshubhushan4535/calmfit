@@ -85,13 +85,13 @@ func checkInvariants(t *testing.T, cfg Config, hist []Session, p Plan) {
 	if p.Summary == "" {
 		t.Fatalf("plan has no summary: %+v", p)
 	}
-	top, bottom := r.ranges(n)
 	for i, st := range p.Sets {
+		low, high := r.span(n, i, st.WeightG) // R1, or R22's wider range before a big jump
 		if st.Why == "" {
 			t.Fatalf("set %d has no why: %+v", i+1, p)
 		}
-		if st.Reps < bottom[i] || st.Reps > top[i] {
-			t.Fatalf("set %d targets %d reps, outside its range %d–%d (R1): %+v", i+1, st.Reps, bottom[i], top[i], p.Sets)
+		if st.Reps < low || st.Reps > high {
+			t.Fatalf("set %d targets %d reps, outside its range %d–%d (R1): %+v", i+1, st.Reps, low, high, p.Sets)
 		}
 		if i > 0 && st.WeightG < p.Sets[i-1].WeightG {
 			t.Fatalf("set %d is lighter than set %d: the sets must climb (R9): %+v", i+1, i, p.Sets)

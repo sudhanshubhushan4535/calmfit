@@ -118,6 +118,8 @@ type Exercise struct {
 	Sets             []LoggedSet       `json:"sets"`
 	// Remaining is the targets for the sets not yet logged (R10); empty once completed.
 	Remaining []progression.Target `json:"remaining"`
+	// Next is next time's plan, once every planned set is logged in an open workout (D83).
+	Next *progression.Plan `json:"next,omitempty"`
 }
 
 // Workout is a started or completed workout.
@@ -148,6 +150,8 @@ type Preview struct {
 	// Buildup is the routine's build-up stage (D79); nil when it is off. While it caps, every
 	// exercise's planned sets are already capped.
 	Buildup *progression.BuildupStage `json:"buildup"`
+	// UsualMin is how long this day usually takes the user (D83); 0 until there are 3 workouts of it.
+	UsualMin int `json:"usual_min"`
 }
 
 // SessionResult is what was prescribed and what was done for one exercise.
@@ -313,7 +317,7 @@ func capSets(sl slot, b progression.BuildupStage) slot {
 
 func (h *Handler) next(w http.ResponseWriter, r *http.Request) {
 	uid, _ := auth.UserID(r.Context())
-	p, ok, err := Next(r.Context(), h.DB, uid)
+	p, ok, err := preview(r.Context(), h.DB, uid, usualWeights(r))
 	if err != nil {
 		httpx.InternalError(w, "workout: next", err)
 		return
@@ -329,6 +333,13 @@ func (h *Handler) next(w http.ResponseWriter, r *http.Request) {
 // GET /workouts/next returns it. The reminder sender uses it too, so a reminder can never disagree
 // with the app. ok=false means the user isn't onboarded.
 func Next(ctx context.Context, q querier, uid string) (Preview, bool, error) {
+	return preview(ctx, q, uid, false)
+}
+
+// usualWeights reports ?weights=usual: plan this workout without easing off after a break (D81).
+func usualWeights(r *http.Request) bool { return r.URL.Query().Get("weights") == "usual" }
+
+func preview(ctx context.Context, q querier, uid string, usual bool) (Preview, bool, error) {
 	p, xs, ok, err := nextDay(ctx, q, uid, false)
 	if err != nil || !ok {
 		return Preview{}, ok, err
@@ -342,9 +353,12 @@ func Next(ctx context.Context, q querier, uid string) (Preview, bool, error) {
 		return Preview{}, false, fmt.Errorf("in-progress lookup: %w", err)
 	}
 
+	if p.UsualMin, err = usualMinutes(ctx, q, uid, p.RoutineID, p.DayIndex); err != nil {
+		return Preview{}, false, err
+	}
 	p.Exercises = []Exercise{}
 	for _, sl := range xs {
-		plan, err := planFor(ctx, q, uid, sl, nil)
+		sl, plan, err := planSlot(ctx, q, uid, sl, usual)
 		if err != nil {
 			return Preview{}, false, fmt.Errorf("preview plan: %w", err)
 		}
@@ -394,7 +408,7 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("insert workout: %w", err)
 		}
 		for pos, sl := range xs {
-			plan, err := planFor(ctx, tx, uid, sl, nil)
+			sl, plan, err := planSlot(ctx, tx, uid, sl, usualWeights(r))
 			if err != nil {
 				return err
 			}
@@ -888,7 +902,7 @@ func summarize(ctx context.Context, q querier, cfg config.Config, uid, id string
 			continue
 		}
 		se.ThisSession = &SessionResult{Plan: *ex.Plan, Done: done(ex.Sets)}
-		next, err := planFor(ctx, q, uid, infos[ex.ID], wo.CompletedAt)
+		next, err := planFor(ctx, q, uid, infos[ex.ID], wo.CompletedAt, true)
 		if err != nil {
 			return Summary{}, err
 		}

@@ -45,10 +45,10 @@ func TestLatPulldownAutoOneDayCustomAnother(t *testing.T) {
 		{"name":"Upper B","exercises":[{"exercise_id":%q,"sets":4,"reps_low":8,"reps_high":12}]}]}`, latPulldown, latPulldown), http.StatusCreated))
 	e.must(t, c, "POST", "/routines/"+rt.ID+"/activate", "", http.StatusOK)
 
-	// 1. Upper A (auto): cold start at 50 kg, every set at the top of its range.
+	// 1. Upper A (auto): cold start at 50 kg, every set with the reps that earn 55 kg (R22).
 	_, w := e.start(t, c)
 	e.mustColdStart(t, c, w.ID, latPulldown, `{"usual_kg":50}`)
-	e.logAll(t, c, w, latPulldown, [2]int{50000, 12}, [2]int{50000, 10}, [2]int{50000, 8})
+	e.logAll(t, c, w, latPulldown, [2]int{50000, 14}, [2]int{50000, 12}, [2]int{50000, 10})
 
 	// 2. Upper B (custom): no session under 4 × 8–12 yet, so it starts from the auto session's set 1.
 	_, w = e.start(t, c)
@@ -57,10 +57,10 @@ func TestLatPulldownAutoOneDayCustomAnother(t *testing.T) {
 	}
 	e.logAll(t, c, w, latPulldown, [2]int{50000, 10}, [2]int{50000, 9}, [2]int{50000, 9}, [2]int{50000, 8})
 
-	// 3. Upper A (auto) reads only auto sessions: every set hit the top, so +5 kg at the bottom (R5).
+	// 3. Upper A (auto) reads only auto sessions: every set earned the jump, so +5 kg (R5, R22).
 	_, w = e.start(t, c)
-	if ws, rs := planOf(t, w.Exercises[0].Plan); !slices.Equal(ws, []int{55000, 55000, 55000}) || !slices.Equal(rs, []int{10, 8, 6}) {
-		t.Fatalf("Upper A second time: %v × %v, want 55 kg × 10/8/6", ws, rs)
+	if ws, rs := planOf(t, w.Exercises[0].Plan); !slices.Equal(ws, []int{55000, 55000, 55000}) || !slices.Equal(rs, []int{8, 6, 6}) {
+		t.Fatalf("Upper A second time: %v × %v, want 55 kg × 8/6/6", ws, rs)
 	}
 	e.finish(t, c, w)
 

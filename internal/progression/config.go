@@ -50,6 +50,9 @@ const (
 	MinReps         = 1
 	MaxReps         = 50
 	WarmupReps      = 2
+	// Big weight jumps (R22): the most reps past the top of a range, and the lowest a range can start.
+	maxStretch = 8
+	minLow     = 6
 	// MaxWeightG caps a logged weight at the API (1000 kg: far above any real lift, keeps grams
 	// well inside int4). The engine itself only requires weight > 0.
 	MaxWeightG = 1_000_000
