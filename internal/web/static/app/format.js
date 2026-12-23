@@ -115,6 +115,37 @@ export function buildupLine(b) {
   return `Build-up: round ${b.round} of ${b.rounds} · up to ${b.max_sets} sets`;
 }
 
+// Direct sets (D80): each slot's sets count for its primary muscle group only; shrugs count as traps,
+// not back. A slot's sets are its own (custom) or CalmFit auto's count (2–6, default 3).
+export const MUSCLE_ORDER = ['chest', 'back', 'traps', 'shoulders', 'biceps', 'triceps', 'forearms',
+  'quads', 'hamstrings', 'glutes', 'calves', 'core', 'full_body'];
+export function slotSets(s) {
+  return s.sets ?? s.auto_sets ?? 3;
+}
+export function directMuscle(s) {
+  if (/shrug/i.test(`${s.exercise_id || ''} ${s.name || ''}`)) return 'traps';
+  return s.muscle_group || 'other';
+}
+export function daySets(day) {
+  return day.exercises.reduce((a, s) => a + slotSets(s), 0);
+}
+// weeklyDirectSets scales one pass through the routine to perWeek workouts (≈): a 3-day routine at
+// 3 days a week counts once, at 6 twice. Returns {total, muscles: [[muscle, sets]]} in body order.
+export function weeklyDirectSets(days, perWeek) {
+  const scale = days.length ? (perWeek || days.length) / days.length : 0;
+  const per = {};
+  let total = 0;
+  for (const d of days) for (const s of d.exercises) {
+    const m = directMuscle(s);
+    per[m] = (per[m] || 0) + slotSets(s);
+    total += slotSets(s);
+  }
+  const rank = m => { const i = MUSCLE_ORDER.indexOf(m); return i < 0 ? MUSCLE_ORDER.length : i; };
+  const muscles = Object.keys(per).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(m => [m, Math.round(per[m] * scale)]);
+  return { total: Math.round(total * scale), muscles };
+}
+
 // plannedSets totals the planned sets of a workout or preview.
 export function plannedSets(exercises) {
   return exercises.reduce((a, ex) => a + (ex.planned_sets || 3), 0);

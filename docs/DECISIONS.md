@@ -1278,3 +1278,15 @@ Oracle A1 obtained (2 OCPU / 12 GB after resize), no hosting fallback needed.
   the rotation already works ("missed days never reset it"). Comparing the full prescription would
   restart a custom slot's progression each time the cap changed (2 → 3 → 4 sets).
 
+
+### D80. The builder shows sets per day and weekly direct sets per muscle
+- **Choice (user decision, Dec 2026):** each day in the routine builder shows its total sets, and a
+  "Weekly direct sets" card shows ≈ sets per muscle: every slot's sets (custom sets, or CalmFit
+  auto's 2–6) count for its primary muscle group only, shrugs count as traps (not back), and one
+  pass through the routine is scaled to the user's workouts per week (`GET /week` target), rounded.
+  Computed in the app (`format.js weeklyDirectSets`), live while editing; build-up caps are ignored
+  (it shows the routine's full design).
+- **Why:** a rotation isn't a calendar week, so the number is an estimate ("≈"), and secondary muscles
+  are left out to keep it a plain count. Checked against the user's Upper Lower Upper at 3 days a
+  week: 23/24/23 sets per day, 70 a week; chest 10, back 10, traps 3, shoulders 12, biceps 5,
+  triceps 3, quads 8, hamstrings 7, calves 6, core 6.

@@ -781,3 +781,9 @@ button.photo-card { width: 100%; text-align: left; align-items: center; gap: .8r
 
 /* choose(): an in-app question sheet */
 .choice-actions { display: grid; gap: .6rem; margin-top: 1rem; }
+
+/* routine builder: sets per day and weekly direct sets (D80) */
+.day-sets { white-space: nowrap; }
+.muscle-sets { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem 1rem; }
+.muscle-sets li { display: flex; justify-content: space-between; gap: .5rem; }
+

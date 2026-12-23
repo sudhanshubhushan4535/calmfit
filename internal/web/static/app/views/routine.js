@@ -3,7 +3,7 @@
 // and rest. Saving never touches logged workouts.
 import { api } from '../api.js';
 import { el, screen, showError, busy, toast, stepper, iconBtn, choose } from '../ui.js';
-import { dayName, count, autoTargets, buildupLine } from '../format.js';
+import { dayName, count, autoTargets, buildupLine, daySets, weeklyDirectSets } from '../format.js';
 import { icon } from '../icons.js';
 import { openPicker } from './picker.js';
 import { thumbLink } from './sheets.js';
@@ -128,6 +128,7 @@ function dayCard(day, di) {
   return el('section', { class: 'card day-card' },
     el('div', { class: 'day-head' },
       el('span', { class: 'day-n' }, String(di + 1)), name,
+      el('span', { class: 'muted small day-sets' }, count(daySets(day), 'set')),
       iconBtn('up', 'Move day up', () => move(days, di, -1), di === 0 ? 'ghosted' : ''),
       iconBtn('down', 'Move day down', () => move(days, di, 1), di === days.length - 1 ? 'ghosted' : ''),
       iconBtn('trash', 'Delete day', () => {
@@ -142,6 +143,19 @@ function dayCard(day, di) {
       isAdded: id => day.exercises.some(s => s.exercise_id === id),
       onPick: it => { day.exercises.push(slotFrom(it)); mark(); render(); },
     }) }, icon('plus', 18), 'Add exercise'));
+}
+
+// weeklyCard shows the routine's direct sets per muscle in a week (D80): primary muscle only, one
+// pass through the routine scaled to the user's workouts per week, so it is approximate.
+function weeklyCard(d) {
+  const per = st.perWeek || d.days.length;
+  const w = weeklyDirectSets(d.days, per);
+  if (!w.total) return null;
+  const label = m => (m.charAt(0).toUpperCase() + m.slice(1)).replace('_', ' ');
+  return el('section', { class: 'card weekly-sets' },
+    el('div', { class: 'label' }, 'Weekly direct sets'),
+    el('p', { class: 'muted tiny' }, `≈ ${w.total} sets at ${count(per, 'workout')} a week. Each exercise counts for its main muscle only.`),
+    el('ul', { class: 'muscle-sets' }, w.muscles.map(([m, n]) => el('li', {}, el('span', {}, label(m)), el('strong', {}, `≈ ${n}`)))));
 }
 
 function validate(d) {
@@ -196,6 +210,7 @@ function render() {
     st.id === 'new' ? presets() : null,
     buildupCard(d),
     d.days.map(dayCard),
+    weeklyCard(d),
     el('button', { type: 'button', class: 'create-card', onclick: () => { d.days.push({ name: `Day ${d.days.length + 1}`, exercises: [] }); mark(); render(); } },
       el('span', { class: 'quick-ico' }, icon('plus', 22)), el('strong', {}, 'Add a day')),
     st.id !== 'new' ? el('button', { type: 'button', class: 'btn-ghost danger wide', onclick: ev => busy(ev.currentTarget, async () => {
@@ -212,7 +227,7 @@ export default async function routine(app) {
   // 'copy' starts a new routine from the built-in Push Pull Legs with its sets in your hands.
   const copy = app.params.id === 'copy';
   const id = copy ? 'new' : app.params.id || 'new';
-  const { routines } = await api('GET', '/routines');
+  const [{ routines }, perWeek] = await Promise.all([api('GET', '/routines'), api('GET', '/week').then(w => w.target, () => null)]);
   const builtin = routines.find(r => r.builtin);
   let draft;
   if (id === 'new') draft = { name: 'My routine', days: [{ name: 'Day 1', exercises: [] }] };
@@ -221,7 +236,7 @@ export default async function routine(app) {
     if (!r || r.builtin) return app.go('routines');
     draft = fromRoutine(r);
   }
-  st = { app, id, draft, builtin, routines, dirty: false, open: null };
+  st = { app, id, draft, builtin, routines, perWeek, dirty: false, open: null };
   if (copy && builtin) {
     st.draft = fromRoutine(builtin);
     st.draft.name = 'My Push Pull Legs';

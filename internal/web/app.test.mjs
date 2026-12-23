@@ -1,7 +1,7 @@
 // node --test (make test): the app's pure modules, without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count, autoTargets, buildupLine } from './static/app/format.js';
+import { kg, target, sets, dayName, stepWeight, stepReps, friendly, count, autoTargets, buildupLine, daySets, weeklyDirectSets } from './static/app/format.js';
 import { parse } from './static/app/router.js';
 import { plateScore, scaleItem, totals, fitSize } from './static/app/photo.js';
 
@@ -377,4 +377,34 @@ test('build-up stage reads "round 1 of 4" (D79)', () => {
   assert.equal(buildupLine(null), '');
   assert.equal(buildupLine({ round: 1, rounds: 4, max_sets: 2, done: false }), 'Build-up: round 1 of 4 · up to 2 sets');
   assert.equal(buildupLine({ round: 5, rounds: 4, max_sets: 0, done: true }), 'Build-up done: full sets');
+});
+
+// The user's "Upper Lower Upper" routine as saved (null sets = CalmFit auto, 3 sets).
+const slotOf = (exercise_id, muscle_group, sets = null) => ({ exercise_id, muscle_group, sets, auto_sets: sets == null ? 3 : null });
+const upperLowerUpper = [
+  { name: 'Upper A', exercises: [slotOf('Incline_Dumbbell_Press', 'chest', 4), slotOf('Close-Grip_Front_Lat_Pulldown', 'back', 4),
+    slotOf('Side_Lateral_Raise', 'shoulders'), slotOf('Overhead_Cable_Triceps_Extension', 'triceps'), slotOf('Hammer_Curls', 'biceps'),
+    slotOf('Dumbbell_Shrug', 'back'), slotOf('Cable_Crunch', 'core')] },
+  { name: 'Lower', exercises: [slotOf('Barbell_Squat', 'quads', 4), slotOf('Romanian_Deadlift', 'hamstrings'), slotOf('Leg_Extensions', 'quads', 4),
+    slotOf('Seated_Leg_Curl', 'hamstrings', 4), slotOf('Standing_Calf_Raise', 'calves', 6), slotOf('Cable_Crunch', 'core')] },
+  { name: 'Upper B', exercises: [slotOf('Barbell_Bench_Press', 'chest'), slotOf('Seated_Cable_Rows', 'back'), slotOf('Dumbbell_Shoulder_Press', 'shoulders'),
+    slotOf('Close-Grip_Front_Lat_Pulldown', 'back'), slotOf('Butterfly', 'chest'), slotOf('Reverse_Machine_Flyes', 'shoulders', 4),
+    slotOf('Side_Lateral_Raise', 'shoulders', 2), slotOf('Two-Arm_Dumbbell_Preacher_Curl', 'biceps', 2)] },
+];
+
+test('direct sets: Upper Lower Upper at 3 days a week (D80)', () => {
+  assert.deepEqual(upperLowerUpper.map(daySets), [23, 24, 23]);
+  const w = weeklyDirectSets(upperLowerUpper, 3);
+  assert.equal(w.total, 70);
+  assert.deepEqual(Object.fromEntries(w.muscles), {
+    chest: 10, back: 10, traps: 3, shoulders: 12, biceps: 5, triceps: 3, quads: 8, hamstrings: 7, calves: 6, core: 6,
+  });
+  assert.deepEqual(w.muscles.map(m => m[0]).slice(0, 4), ['chest', 'back', 'traps', 'shoulders']); // body order
+});
+
+test('direct sets scale to days per week and count auto sets', () => {
+  const twoDays = [{ exercises: [slotOf('Barbell_Squat', 'quads')] }, { exercises: [{ ...slotOf('Barbell_Bench_Press', 'chest'), auto_sets: 5 }] }];
+  assert.deepEqual(weeklyDirectSets(twoDays, 4), { total: 16, muscles: [['chest', 10], ['quads', 6]] });
+  assert.deepEqual(weeklyDirectSets(twoDays, 3), { total: 12, muscles: [['chest', 8], ['quads', 5]] }); // 7.5 and 4.5 round half up
+  assert.deepEqual(weeklyDirectSets([], 3), { total: 0, muscles: [] });
 });
